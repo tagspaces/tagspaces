@@ -447,9 +447,12 @@ type MarkerClusterGroupProps = {
   children?: ReactNode;
   disableClusteringAtZoom?: number;
   spiderfyOnMaxZoom?: boolean;
+  /** Scales the length of the lines of a fanned-out (spiderfied) group. */
+  spiderfyDistanceMultiplier?: number;
   showCoverageOnHover?: boolean;
   zoomToBoundsOnClick?: boolean;
-  maxClusterRadius?: number;
+  /** Pixels, or a function of the zoom level returning pixels. */
+  maxClusterRadius?: number | ((zoom: number) => number);
 };
 
 /** Clustering from leaflet.markercluster (MIT). Child markers join the group. */
