@@ -51,7 +51,15 @@ const initialize = () => {
   }
 
   protocol.handle(mediaProtocol, async (request: any) => {
-    const pathname = requestUrlToFilesystemPath(request.url, mediaProtocol);
+    let pathname: string;
+    try {
+      pathname = requestUrlToFilesystemPath(request.url, mediaProtocol);
+    } catch {
+      // Malformed URL, e.g. a raw `%` that is not a valid percent-escape.
+      // Answer like a missing file instead of failing the request with
+      // ERR_UNEXPECTED.
+      return withCors(new Response('', { status: 400 }), request);
+    }
     const asFileUrl = pathToFileURL(pathname).toString();
 
     // Pre-check existence: net.fetch on a missing file yields ERR_UNEXPECTED

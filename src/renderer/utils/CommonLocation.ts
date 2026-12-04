@@ -18,6 +18,7 @@ import { getUuid, loadJSONString } from '@tagspaces/tagspaces-common/utils-io';
 import { isResolvedWebViewUrl } from '-/services/capacitor-io-utils';
 import { getFulfilledResults, getMimeType } from '-/services/utils-io';
 import { TS } from '-/tagspaces.namespace';
+import { encodeLocalPathForUrl } from '-/utils/mediaUrl';
 import { offlineRejectionIfRemote } from '-/utils/OfflineError';
 import * as capacitorIO from '-/services/io-capacitor';
 
@@ -213,7 +214,12 @@ export class CommonLocation implements TS.Location {
     //    tsfile://server/share/… — the protocol handler then recovers the UNC
     //    path via fileURLToPath('file://server/share/…') on Windows. Producing
     //    tsfile:////server/… (empty authority + //-prefixed path) breaks that.
+    //    `%` and `#` in file/folder names are escaped, otherwise the URL is
+    //    malformed (`50%off.jpg`) or truncated at the fragment (`a#b.jpg`).
+    //    Use mediaUrlToPath() to get the filesystem path back - never
+    //    substring the protocol off by hand.
     if (!protocol && AppConfig.isElectron) {
+      rest = encodeLocalPathForUrl(rest);
       if (isUnc) {
         return AppConfig.mediaProtocol + '://' + rest.replace(/^\/+/, '');
       }

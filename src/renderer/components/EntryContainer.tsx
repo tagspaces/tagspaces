@@ -47,6 +47,7 @@ import { CLOSE_ENTRY_REQUEST_EVENT } from '-/services/mobileBackAction';
 import { getResizedImageThumbnail } from '-/services/thumbsgenerator';
 import { TS } from '-/tagspaces.namespace';
 import { base64ToUint8Array } from '-/utils/dom';
+import { mediaUrlToPath } from '-/utils/mediaUrl';
 import useEventListener from '-/utils/useEventListener';
 import { useMediaQuery } from '@mui/material';
 import Box from '@mui/material/Box';
@@ -235,9 +236,7 @@ function EntryContainer() {
               const data = base64ToUint8Array(base64Image);
 
               const rawThumbPath = cLocation.getThumbEntryPath(openedEntry);
-              const thumbPath = rawThumbPath.startsWith('tsfile://')
-                ? rawThumbPath.substring(AppConfig.isWin ? 10 : 9)
-                : rawThumbPath;
+              const thumbPath = mediaUrlToPath(rawThumbPath);
               saveBinaryFilePromise(
                 { path: thumbPath },
                 data, //new Blob([data]), //data.buffer ? data.buffer :
