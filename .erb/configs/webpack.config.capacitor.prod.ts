@@ -10,6 +10,7 @@ import webpack from 'webpack';
 import { BundleAnalyzerPlugin } from 'webpack-bundle-analyzer';
 import merge from 'webpack-merge';
 import deleteSourceMaps from '../scripts/delete-source-maps';
+import PdfjsWasmPlugin from './pdfjsWasmPlugin';
 import baseConfig from './webpack.config.base';
 import webpackPaths from './webpack.paths';
 
@@ -93,6 +94,7 @@ const configuration: webpack.Configuration = {
   },
 
   plugins: [
+    new PdfjsWasmPlugin(),
     new MiniCssExtractPlugin({
       filename: 'style.css',
     }),

@@ -9,6 +9,7 @@ import { merge } from 'webpack-merge';
 import ReactRefreshWebpackPlugin from '@pmmmwh/react-refresh-webpack-plugin';
 import { execSync, spawn } from 'child_process';
 import checkNodeEnv from '../scripts/check-node-env';
+import PdfjsWasmPlugin from './pdfjsWasmPlugin';
 import baseConfig from './webpack.config.base';
 import webpackPaths from './webpack.paths';
 
@@ -113,6 +114,7 @@ const configuration: webpack.Configuration = {
     ],
   },
   plugins: [
+    new PdfjsWasmPlugin(),
     //new NodePolyfillPlugin(),
     ...(skipDLLs
       ? []

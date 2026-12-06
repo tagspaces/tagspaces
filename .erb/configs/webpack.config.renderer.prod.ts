@@ -12,6 +12,7 @@ import { BundleAnalyzerPlugin } from 'webpack-bundle-analyzer';
 import { merge } from 'webpack-merge';
 import checkNodeEnv from '../scripts/check-node-env';
 import deleteSourceMaps from '../scripts/delete-source-maps';
+import PdfjsWasmPlugin from './pdfjsWasmPlugin';
 import baseConfig from './webpack.config.base';
 import webpackPaths from './webpack.paths';
 
@@ -84,6 +85,7 @@ const configuration: webpack.Configuration = {
   },
 
   plugins: [
+    new PdfjsWasmPlugin(),
     /**
      * Create global constants which can be configured at compile time.
      *

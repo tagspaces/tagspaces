@@ -204,7 +204,7 @@
     "open-location-code": "1.0.3",
     "open-location-code-typescript": "1.5.0",
     "papaparse": "5.5.3",
-    "pdfjs-dist": "^5.4.530",
+    "pdfjs-dist": "^6.5.438",
     "qrcode.react": "4.2.0",
     "rc-table": "7.55.1",
     "react": "19.3.1",

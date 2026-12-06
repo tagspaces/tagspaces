@@ -32,6 +32,29 @@ import('pdfjs-dist/build/pdf.worker.min.mjs');
 let maxSize = AppConfig.maxThumbSize;
 const pdfMaxSize = 1000;
 
+// Replaced by webpack with the bundle's runtime publicPath.
+declare const __webpack_public_path__: string;
+
+/**
+ * pdf.js decodes JPEG2000, JBIG2 and (since v6) CCITT fax images through wasm
+ * modules it fetches from `wasmUrl` at runtime. Without it those images render
+ * as nothing, so scanned PDFs get blank thumbnails. The files are copied next
+ * to the bundle by .erb/configs/pdfjsWasmPlugin.ts (PDFJS_WASM_DIR there).
+ * Resolved against publicPath because the bundle does not always sit beside
+ * the HTML document (Capacitor: ./dist/, web: ../dist/).
+ */
+const pdfWasmUrl: string | undefined = (() => {
+  try {
+    const publicPath =
+      typeof __webpack_public_path__ === 'string'
+        ? __webpack_public_path__
+        : '';
+    return new URL(publicPath + 'pdfjs-wasm/', document.baseURI).href;
+  } catch (e) {
+    return undefined;
+  }
+})();
+
 export const supportedMisc = ['url', 'html', 'htm'];
 export const supportedImgs = AppConfig.SearchTypeGroups?.images;
 export const supportedContainers = [
@@ -189,7 +212,11 @@ export async function extractPDFcontent(
   let extractedText = '';
   if (arrayBuffer) {
     try {
-      const pdfDocument = await getDocument(arrayBuffer).promise;
+      const pdfDocument = await getDocument({
+        data: arrayBuffer,
+        wasmUrl: pdfWasmUrl,
+        isEvalSupported: false,
+      }).promise;
       for (let i = 1; i <= pdfDocument.numPages; i++) {
         const page = await pdfDocument.getPage(i);
         const textContent = await page.getTextContent();
@@ -204,6 +231,21 @@ export async function extractPDFcontent(
   return extractedText;
 }
 
+/** True if every pixel is (near) white, i.e. nothing was drawn. */
+function isBlankCanvas(
+  context: OffscreenCanvasRenderingContext2D,
+  width: number,
+  height: number,
+): boolean {
+  const { data } = context.getImageData(0, 0, width, height);
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i] < 250 || data[i + 1] < 250 || data[i + 2] < 250) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export async function generatePDFThumbnail(
   arrayBuffer: ArrayBuffer,
   maxSize: number = AppConfig.maxThumbSize,
@@ -213,7 +255,11 @@ export async function generatePDFThumbnail(
 
   try {
     // Load the PDF document
-    loadingTask = getDocument({ data: arrayBuffer });
+    loadingTask = getDocument({
+      data: arrayBuffer,
+      wasmUrl: pdfWasmUrl,
+      isEvalSupported: false,
+    });
     const pdf = await loadingTask.promise;
 
     // Get the first page
@@ -247,6 +293,15 @@ export async function generatePDFThumbnail(
       canvasContext: context,
       viewport: viewport,
     }).promise;
+
+    // pdf.js only warns when an image decoder fails and renders the page
+    // without it. Saving that white page would stick: the thumb is newer than
+    // the PDF, so it is never regenerated. Return '' instead (nothing is saved,
+    // the default icon shows, and the next pass retries).
+    if (isBlankCanvas(context, canvas.width, canvas.height)) {
+      console.log('PDF thumb rendered blank, not saving it');
+      return '';
+    }
 
     // Export to Base64
     const blob = await canvas.convertToBlob({
