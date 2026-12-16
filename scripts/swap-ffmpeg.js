@@ -9,8 +9,8 @@
  * Activated by setting STRIP_PROPRIETARY_CODECS=1 in the environment when
  * running a `package-*` script.
  *
- * Usage in resources/builder.json:
- *   "afterPack": "scripts/swap-ffmpeg.js"
+ * Called from scripts/after-pack.js, the afterPack hook in
+ * resources/builder.json.
  */
 
 /* eslint-disable @typescript-eslint/no-var-requires */

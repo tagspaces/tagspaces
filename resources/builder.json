@@ -4,7 +4,7 @@
     "runAsNode": false,
     "resetAdHocDarwinSignature": true
   },
-  "afterPack": "scripts/swap-ffmpeg.js",
+  "afterPack": "scripts/after-pack.js",
   "asar": true,
   "asarUnpack": ["**\\*.{node,dll}", "**/node_modules/wasm-vips/**/*"],
   "files": [
