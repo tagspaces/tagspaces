@@ -37,7 +37,7 @@ import { mergeByProp } from '-/services/utils-io';
 type ExtensionsContextData = {
   extensions: TS.Extension[];
   addExtensions: (newExt: TS.Extension[]) => void;
-  removeExtension: (extensionId: string) => void;
+  removeExtension: (extensionId: string) => Promise<void>;
   updateExtension: (extension: TS.Extension) => void;
   enableExtension: (extensionId: string, enabled: boolean) => void;
 };
@@ -127,15 +127,15 @@ export const ExtensionsContextProvider = ({
     forceUpdate();
   }
 
-  function removeExtension(extensionId: string) {
+  async function removeExtension(extensionId: string): Promise<void> {
+    if (!AppConfig.isElectron) {
+      throw new Error('remove extensions is supported only on Electron.');
+    }
+    // Rejects if the files could not be deleted: keep the extension listed then
+    await window.electronIO.ipcRenderer.invoke('removeExtension', extensionId);
     extensions.current = extensions.current.filter(
       (ext) => ext.extensionId !== extensionId,
     );
-    if (AppConfig.isElectron) {
-      window.electronIO.ipcRenderer.sendMessage('removeExtension', extensionId);
-    } else {
-      console.error('remove extensions is supported only on Electron.');
-    }
     forceUpdate();
   }
 

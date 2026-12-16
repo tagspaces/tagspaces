@@ -1,6 +1,54 @@
 import fs from 'fs';
 import path from 'path';
 import { Extensions } from './types';
+
+/** Packages scanned for user-installed extensions, relative to tsplugins. */
+export const EXTERNAL_EXTENSION_PACKAGES = [
+  '@tagspaces/extensions',
+  '@tagspacespro/extensions',
+];
+
+/**
+ * Folder of a user-installed extension: `<pluginsRoot>/<package>/<name>`.
+ *
+ * The id comes from the extension's own package.json, so it is untrusted. It
+ * has to name exactly one extension folder — being inside pluginsRoot is not
+ * enough, as '@tagspaces/extensions' would match every installed extension.
+ * Whatever follows the name (the build folder) is ignored. Throws otherwise.
+ */
+export function resolveExternalExtensionDir(
+  pluginsRoot: string,
+  extensionId: unknown,
+): string {
+  const segments =
+    typeof extensionId === 'string' ? extensionId.split(/[\\/]/) : [];
+  const packagePath = segments.slice(0, 2).join('/');
+  const name = segments[2];
+  if (
+    !EXTERNAL_EXTENSION_PACKAGES.includes(packagePath) ||
+    !name ||
+    // getExtensions skips dot folders; this also covers '.' and '..'
+    name.startsWith('.') ||
+    // Windows drops trailing dots and spaces, leaving an empty segment
+    /^[\s.]+$/.test(name) ||
+    name.includes('\0') ||
+    segments.includes('..')
+  ) {
+    throw new Error('Invalid extension id: ' + JSON.stringify(extensionId));
+  }
+  return path.join(pluginsRoot, packagePath, name);
+}
+
+/** Delete a user-installed extension. Rejects if it could not be deleted. */
+export async function removeExternalExtension(
+  pluginsRoot: string,
+  extensionId: unknown,
+): Promise<void> {
+  await fs.promises.rm(resolveExternalExtensionDir(pluginsRoot, extensionId), {
+    recursive: true,
+  });
+}
+
 /**
  * todo move in common-node
  * @param nodeModulesPath

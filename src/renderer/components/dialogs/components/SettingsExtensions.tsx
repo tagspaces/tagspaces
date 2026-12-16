@@ -44,7 +44,7 @@ function SettingsExtensions() {
   const { t } = useTranslation();
   const { extensions, removeExtension, enableExtension } =
     useExtensionsContext();
-  const { openConfirmDialog } = useNotificationContext();
+  const { openConfirmDialog, showNotification } = useNotificationContext();
   const { findLocalLocation } = useCurrentLocationContext();
   const { uploadFilesAPI } = useIOActionsContext();
   const { openFileUploadDialog } = useFileUploadDialogContext();
@@ -61,8 +61,21 @@ function SettingsExtensions() {
         }),
         (result) => {
           if (result) {
-            dispatch(SettingsActions.removeSupportedFileTypes(ext.extensionId));
-            removeExtension(ext.extensionId);
+            removeExtension(ext.extensionId)
+              .then(() =>
+                dispatch(
+                  SettingsActions.removeSupportedFileTypes(ext.extensionId),
+                ),
+              )
+              .catch((error) => {
+                console.error('removeExtension', error);
+                showNotification(
+                  t('core:deletingEntriesFailed', {
+                    dirPath: ext.extensionName,
+                  }),
+                  'error',
+                );
+              });
           }
         },
         'cancelRemoveExtDialogTID',

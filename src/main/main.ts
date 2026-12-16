@@ -28,10 +28,11 @@ import i18nInit from '../renderer/services/i18nInit';
 import buildDockMenu from './electron-dock-menu';
 import buildDesktopMenu from './electron-menus';
 import buildTrayMenu from './electron-tray-menu';
-import { getExtensions } from './extension-utils';
+import { EXTERNAL_EXTENSION_PACKAGES, getExtensions } from './extension-utils';
 import loadMainEvents from './mainEvents';
 import protocol from './protocol';
 import { Extensions } from './types';
+import { buildAppWindowUrl, isExternalUrlAllowed } from './url-utils';
 import { resolveHtmlPath } from './util';
 import { attachWorker, detachWorker } from './wsClient';
 
@@ -315,8 +316,10 @@ function createNewWindowInstance(url?: string) {
     mainWindow.descriptionChanged = false;
   }
   newWindowInstance.setMenuBarVisibility(false);
-  if (url) newWindowInstance.loadURL(url);
-  else newWindowInstance.loadURL(resolveHtmlPath('index.html'));
+  // The url can come from the renderer (create-new-window)
+  newWindowInstance.loadURL(
+    buildAppWindowUrl(resolveHtmlPath('index.html'), url),
+  );
 }
 
 // --- Menu Binding ---
@@ -503,12 +506,6 @@ const createWindow = async (i18n: any) => {
   } catch (ex) {
     console.log('buildMenus', ex);
   }
-
-  // Open urls in the user's browser
-  mainWindow.webContents.setWindowOpenHandler((edata) => {
-    shell.openExternal(edata.url);
-    return { action: 'deny' };
-  });
 };
 
 // --- Electron App Events ---
@@ -571,6 +568,17 @@ app.on('quit', () => {
 });
 
 app.on('web-contents-created', (event, contents) => {
+  // Open urls in the user's browser. Registered here rather than on the main
+  // window so that every window is covered.
+  contents.setWindowOpenHandler(({ url }) => {
+    if (isExternalUrlAllowed(url)) {
+      shell.openExternal(url);
+    } else {
+      console.warn('window open: blocked url:', url);
+    }
+    return { action: 'deny' };
+  });
+
   contents.on('will-navigate', (event) => {
     // The renderer never performs a legitimate top-level navigation: routing
     // is in-page (hash router) and reloads go through webContents.reload() /
@@ -657,7 +665,7 @@ app
       ipcMain.on('load-extensions', () => {
         getExtensions(
           path.join(app.getPath('userData'), 'tsplugins'),
-          ['@tagspaces/extensions', '@tagspacespro/extensions'],
+          EXTERNAL_EXTENSION_PACKAGES,
           true,
         )
           .then(({ extensions, supportedFileTypes }) => {

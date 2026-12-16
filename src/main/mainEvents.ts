@@ -42,7 +42,9 @@ import {
   ollamaPostRequest,
   postRequest,
 } from './util';
+import { removeExternalExtension } from './extension-utils';
 import { readMacOSTags } from './macUserTags';
+import { isExternalUrlAllowed, isHttpUrl } from './url-utils';
 import os from 'os';
 import registerSecureStorageEvents from './secureStorage';
 
@@ -122,17 +124,6 @@ function browserHeaders(url: string): Record<string, string> {
   return headers;
 }
 
-// Only allow http/https downloads. Without this, net.fetch would also resolve
-// file:// (local file read) and other schemes — an SSRF / local-file-read risk,
-// especially since image URLs are taken from fetched (untrusted) page content.
-function isHttpUrl(url: string): boolean {
-  try {
-    const { protocol } = new URL(url);
-    return protocol === 'http:' || protocol === 'https:';
-  } catch (e) {
-    return false;
-  }
-}
 const controllers = new Map(); // requestId -> AbortController
 
 function isSafePath(filePath) {
@@ -151,6 +142,9 @@ export default function loadMainEvents() {
   });
 
   ipcMain.handle('fetchTile', async (_event, url: string) => {
+    if (!isHttpUrl(url)) {
+      throw new Error('Unsupported URL scheme (only http/https allowed)');
+    }
     const response = await net.fetch(url, {
       headers: { Referer: 'https://tagspaces.org' },
     });
@@ -728,27 +722,10 @@ export default function loadMainEvents() {
       });
   });
   ipcMain.on('openUrl', async (event, url) => {
-    // Scheme allowlist: shell.openExternal hands the URL to the OS, which
-    // means a malicious file:// or custom scheme (ms-msdt:, search-ms:, etc.)
-    // could trigger arbitrary code execution. Only forward URLs whose scheme
-    // is on the allowlist below. ts:// links are routed inside the renderer
-    // and must never reach this handler.
-    if (typeof url !== 'string' || url.length === 0) {
-      console.warn('openUrl: ignored non-string url');
-      return;
-    }
-    let parsed: URL;
-    try {
-      parsed = new URL(url);
-    } catch (e) {
-      console.warn('openUrl: ignored unparseable url:', url);
-      return;
-    }
-    const allowed = new Set(['http:', 'https:', 'mailto:', 'tel:']);
-    if (!allowed.has(parsed.protocol)) {
-      console.warn(
-        'openUrl: blocked scheme ' + parsed.protocol + ' for url: ' + url,
-      );
+    // ts:// links are routed inside the renderer and must never reach this
+    // handler.
+    if (!isExternalUrlAllowed(url)) {
+      console.warn('openUrl: blocked url:', url);
       return;
     }
     await shell.openExternal(url);
@@ -767,25 +744,14 @@ export default function loadMainEvents() {
     return false;
   });
 
-  ipcMain.on('removeExtension', (e, extensionId) => {
-    try {
-      const extBuildIndex = extensionId.indexOf('/build');
-      fs.rmSync(
-        path.join(
-          app.getPath('userData'),
-          'tsplugins',
-          extBuildIndex > -1
-            ? extensionId.substring(0, extBuildIndex)
-            : extensionId,
-        ),
-        {
-          recursive: true,
-        },
-      );
-    } catch (e) {
-      console.debug(e);
-    }
-  });
+  // Rejects on failure so the renderer doesn't report a removal that never
+  // happened.
+  ipcMain.handle('removeExtension', (_event, extensionId) =>
+    removeExternalExtension(
+      path.join(app.getPath('userData'), 'tsplugins'),
+      extensionId,
+    ),
+  );
 
   ipcMain.handle('getUserDataDir', () => {
     return app.getPath('userData');
