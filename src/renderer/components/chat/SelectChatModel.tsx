@@ -24,7 +24,7 @@ import {
 } from '-/components/CommonIcons';
 import TsIconButton from '-/components/TsIconButton';
 import TsSelect from '-/components/TsSelect';
-import { AIProvider } from '-/components/chat/ChatTypes';
+import { AIProvider, ModelResponse } from '-/components/chat/ChatTypes';
 import { useChatContext } from '-/hooks/useChatContext';
 import { useNotificationContext } from '-/hooks/useNotificationContext';
 import { getDefaultAIProvider } from '-/reducers/settings';
@@ -36,7 +36,6 @@ import {
 } from '@mui/material';
 import InputAdornment from '@mui/material/InputAdornment';
 import { format, parseISO } from 'date-fns';
-import { ModelResponse } from 'ollama';
 import { ChangeEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';

@@ -18,16 +18,21 @@
 
 /**
  * Engine-agnostic AI client used by ChatProvider. It hides the difference
- * between the Ollama-native SDK (`engine: 'ollama'`) and any OpenAI-compatible
+ * between Ollama's native API (`engine: 'ollama'`) and any OpenAI-compatible
  * server (`engine: 'openai-compatible'` — LM Studio, llama.cpp, vLLM, …).
  *
  * `pull`/`delete` are Ollama-only and therefore optional; OpenAI-compatible
  * servers manage their models externally, so those members are undefined and
  * the UI hides the corresponding controls.
  */
-import { AIProvider } from '-/components/chat/ChatTypes';
+import {
+  AIProvider,
+  ChatRequest,
+  ModelResponse,
+} from '-/components/chat/ChatTypes';
 import {
   deleteOllamaModel,
+  formatOllamaHost,
   getOllamaModels,
   newOllamaMessage,
   pullOllamaModel,
@@ -36,7 +41,6 @@ import {
   getOpenAIModels,
   newOpenAIMessage,
 } from '-/components/chat/OpenAIClient';
-import { ChatRequest, ModelResponse, Ollama } from 'ollama';
 
 export interface AiClient {
   engine: AIProvider['engine'];
@@ -52,22 +56,10 @@ export interface AiClient {
   delete?: (model: string) => Promise<string>;
 }
 
-async function getOllamaInstance(url: string): Promise<Ollama> {
-  if (url) {
-    try {
-      //@ts-ignore - browser build has no bundled types entry
-      const { Ollama } = await import('ollama/browser');
-      return new Ollama({ host: url });
-    } catch (error) {
-      console.error('Failed to load Ollama module:', error);
-    }
-  }
-  return undefined;
-}
-
 /**
- * Build the right AiClient for a provider. Returns undefined only when the
- * Ollama SDK fails to load; OpenAI-compatible clients are always constructable.
+ * Build the right AiClient for a provider. Returns undefined only when an
+ * Ollama provider's address cannot be parsed; OpenAI-compatible clients are
+ * always constructable.
  */
 export async function getAiClient(provider: AIProvider): Promise<AiClient> {
   if (!provider || !provider.url) {
@@ -95,18 +87,30 @@ export async function getAiClient(provider: AIProvider): Promise<AiClient> {
       },
     };
   }
-  // default: Ollama
-  const ollama = await getOllamaInstance(provider.url);
-  if (!ollama) {
+  // default: Ollama native API
+  const host = provider.url;
+  try {
+    formatOllamaHost(host);
+  } catch (error) {
+    console.error('Invalid Ollama address:', host, error);
     return undefined;
   }
+  // One controller per client, replaced after each abort so later requests
+  // are unaffected. Like the SDK's abort(), it cancels streamed requests
+  // (streamed chat, model download); newOllamaMessage ignores it otherwise.
+  let controller = new AbortController();
   return {
     engine: 'ollama',
-    list: () => getOllamaModels(ollama),
-    chat: (msg, handler) => newOllamaMessage(ollama, msg, handler),
-    abort: () => ollama.abort(),
-    pull: (model, progress) => pullOllamaModel(ollama, model, progress),
-    delete: (model) => deleteOllamaModel(ollama, model),
+    list: () => getOllamaModels(host),
+    chat: (msg, handler) =>
+      newOllamaMessage(host, msg, handler, controller.signal),
+    abort: () => {
+      controller.abort();
+      controller = new AbortController();
+    },
+    pull: (model, progress) =>
+      pullOllamaModel(host, model, progress, controller.signal),
+    delete: (model) => deleteOllamaModel(host, model),
   };
 }
 

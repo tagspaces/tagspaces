@@ -22,8 +22,10 @@ import {
   ChatImage,
   ChatItem,
   ChatMode,
+  ChatRequest,
   ChatRole,
   HistoryModel,
+  ModelResponse,
   PullModelResponse,
 } from '-/components/chat/ChatTypes';
 import {
@@ -72,7 +74,6 @@ import {
   loadJSONString,
 } from '@tagspaces/tagspaces-common/utils-io';
 import { format } from 'date-fns';
-import { ChatRequest, ModelResponse } from 'ollama';
 import React, {
   createContext,
   useContext,
@@ -613,16 +614,6 @@ export const ChatContextProvider = ({ children }: ChatContextProviderProps) => {
           console.log('pullOllamaModel response:' + response);
           return refreshOllamaModels(newModelName);
         });
-        /*return window.electronIO.ipcRenderer
-          .invoke('pullOllamaModel', defaultAiProvider.url, {
-            name: newModelName,
-            stream: true,
-          })
-          .then((response) => {
-            console.log('pullOllamaModel response:' + response);
-            refreshOllamaModels(newModelName);
-            return true;
-          });*/
       }
     }
     return true; //Promise.resolve(true);

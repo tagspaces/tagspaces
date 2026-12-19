@@ -25,7 +25,7 @@
  * by OllamaClient. The function surface mirrors OllamaClient so ChatProvider
  * can dispatch to either by engine.
  */
-import { ChatRequest, ModelResponse } from 'ollama';
+import { ChatRequest, ModelResponse } from '-/components/chat/ChatTypes';
 import { sanitizeJsonSchema } from '-/components/chat/openai-schema';
 
 /**
