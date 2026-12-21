@@ -18,6 +18,7 @@ import { getUuid, loadJSONString } from '@tagspaces/tagspaces-common/utils-io';
 import { isResolvedWebViewUrl } from '-/services/capacitor-io-utils';
 import { getFulfilledResults, getMimeType } from '-/services/utils-io';
 import { TS } from '-/tagspaces.namespace';
+import { getS3HttpIssue } from '-/utils/localNetwork';
 import { encodeLocalPathForUrl } from '-/utils/mediaUrl';
 import { offlineRejectionIfRemote } from '-/utils/OfflineError';
 import * as capacitorIO from '-/services/io-capacitor';
@@ -38,6 +39,20 @@ function stripFunctions(obj: any): any {
   }
   return out;
 }
+
+/**
+ * Stands in for the S3 API of a location whose http:// address is not allowed,
+ * so that nothing is sent: also for locations saved earlier or imported.
+ */
+const refusingIO: any = new Proxy(
+  {},
+  {
+    get: () => () =>
+      Promise.reject(
+        new Error('http:// is not allowed for this address, use https://'),
+      ),
+  },
+);
 
 export class CommonLocation implements TS.Location {
   uuid: string;
@@ -117,7 +132,10 @@ export class CommonLocation implements TS.Location {
       this.encryptionKey = (location as TS.S3Location).encryptionKey; // '12345678901234567890123456789012';
       this.region = (location as TS.S3Location).region;
       this.endpointURL = (location as TS.S3Location).endpointURL;
-      this.ioAPI = require('@tagspaces/tagspaces-common-aws3'); //objectStoreAPI.getS3Api(location);
+      this.ioAPI =
+        getS3HttpIssue(this.endpointURL) === 'blocked'
+          ? refusingIO
+          : require('@tagspaces/tagspaces-common-aws3'); //objectStoreAPI.getS3Api(location);
     } else if (location.type === locationType.TYPE_WEBDAV) {
       // TODO impl
     } else if (AppConfig.isCapacitor) {

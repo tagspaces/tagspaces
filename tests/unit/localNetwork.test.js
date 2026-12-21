@@ -1,6 +1,6 @@
 import { describe, expect, test } from '@playwright/test';
 import { checkNativeHttpUrl } from '-/services/capacitor-io-utils';
-import { isLoopbackHost } from '-/utils/localNetwork';
+import { getHttpIssue, isLoopbackHost } from '-/utils/localNetwork';
 
 describe('checkNativeHttpUrl', () => {
   for (const url of [
@@ -73,4 +73,41 @@ test('isLoopbackHost', () => {
       isLoopbackHost,
     ),
   ).toBe(false);
+});
+
+describe('getHttpIssue', () => {
+  const lan = 'http://192.168.1.10:9000';
+  const internet = 'http://s3.example.com';
+
+  test('no issue: https, loopback, empty and incomplete addresses', () => {
+    for (const address of [
+      'https://s3.example.com',
+      'http://localhost:9000',
+      'http://127.0.0.1:9000',
+      '',
+      undefined,
+      'http://',
+      '192.168.1.10:9000',
+    ]) {
+      for (const limit of [undefined, 'localOnly', 'httpsOnly']) {
+        expect(getHttpIssue(address, limit)).toBeUndefined();
+      }
+    }
+  });
+
+  test('without a limit http:// is only not encrypted', () => {
+    expect(getHttpIssue(lan)).toBe('notEncrypted');
+    expect(getHttpIssue(internet)).toBe('notEncrypted');
+  });
+
+  test('localOnly blocks http:// outside the local network', () => {
+    expect(getHttpIssue(lan, 'localOnly')).toBe('notEncrypted');
+    expect(getHttpIssue(internet, 'localOnly')).toBe('blocked');
+    expect(getHttpIssue('HTTP://S3.Example.com', 'localOnly')).toBe('blocked');
+  });
+
+  test('httpsOnly blocks all http://', () => {
+    expect(getHttpIssue(lan, 'httpsOnly')).toBe('blocked');
+    expect(getHttpIssue(internet, 'httpsOnly')).toBe('blocked');
+  });
 });

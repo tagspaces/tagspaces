@@ -21,6 +21,7 @@ import InfoIcon from '-/components/InfoIcon';
 import TsIconButton from '-/components/TsIconButton';
 import TsTextField from '-/components/TsTextField';
 import { isDevMode } from '-/reducers/settings';
+import { getS3HttpIssue, s3HttpBlockedKey } from '-/utils/localNetwork';
 import Autocomplete from '@mui/material/Autocomplete';
 import FormControl from '@mui/material/FormControl';
 import FormHelperText from '@mui/material/FormHelperText';
@@ -70,6 +71,7 @@ interface Props {
   bucketName: string;
   region: string;
   endpointURL: string;
+  encryptionKey?: string;
   setStoreName: (string) => void;
   setStorePath: (string) => void;
   setAccessKeyId: (string) => void;
@@ -98,6 +100,7 @@ function ObjectStoreForm(props: Props) {
     bucketName,
     region,
     endpointURL,
+    encryptionKey,
     setStoreName,
     setStorePath,
     setAccessKeyId,
@@ -109,6 +112,7 @@ function ObjectStoreForm(props: Props) {
   } = props;
   const { t } = useTranslation();
   const devMode: boolean = useSelector(isDevMode);
+  const httpIssue = getS3HttpIssue(endpointURL);
 
   function handleRegionChange(inputValue: any, value: string, reason: string) {
     if (reason === 'input') {
@@ -260,6 +264,23 @@ function ObjectStoreForm(props: Props) {
             value={endpointURL}
             label={t('core:endpointURL')}
           />
+          {httpIssue === 'blocked' && (
+            <FormHelperText
+              data-tid="endpointHttpBlockedTID"
+              sx={{ color: 'error.main' }}
+            >
+              {t(s3HttpBlockedKey)}
+            </FormHelperText>
+          )}
+          {httpIssue === 'notEncrypted' && (
+            <FormHelperText
+              data-tid="endpointHttpWarningTID"
+              sx={{ color: 'warning.main' }}
+            >
+              {t('core:s3NotEncrypted')}
+              {encryptionKey && ' ' + t('core:s3KeyNotEncrypted')}
+            </FormHelperText>
+          )}
         </FormControl>
       </Grid>
       <Grid size={12}>

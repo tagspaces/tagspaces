@@ -50,7 +50,7 @@ import {
   getDefaultAIProvider,
 } from '-/reducers/settings';
 import { TS } from '-/tagspaces.namespace';
-import { isLocalNetworkHost, isLoopbackHost } from '-/utils/localNetwork';
+import { getHttpIssue } from '-/utils/localNetwork';
 import FiberManualRecordIcon from '@mui/icons-material/FiberManualRecord';
 import {
   Accordion,
@@ -136,31 +136,30 @@ function SettingsAI(props: Props) {
   }
 
   function urlWarning(provider: AIProvider) {
-    let url: URL;
-    try {
-      url = new URL(
-        provider.engine === 'ollama'
-          ? formatOllamaHost(provider.url)
-          : provider.url,
-      );
-    } catch (e) {
-      return null; // empty or still being typed
+    let address = provider.url;
+    if (provider.engine === 'ollama') {
+      try {
+        address = formatOllamaHost(provider.url);
+      } catch (e) {
+        return null; // empty or still being typed
+      }
     }
-    if (url.protocol !== 'http:' || isLoopbackHost(url.hostname)) {
-      return null;
-    }
-    // the native HTTP stack refuses these, see checkNativeHttpUrl
-    const blocked =
-      AppConfig.isNativeMobile && !isLocalNetworkHost(url.hostname);
+    // the native HTTP stack refuses blocked ones, see checkNativeHttpUrl
+    const issue = getHttpIssue(
+      address,
+      AppConfig.isNativeMobile ? 'localOnly' : undefined,
+    );
     return (
-      <FormHelperText
-        data-tid="engineUrlWarningTID"
-        sx={{ color: blocked ? 'error.main' : 'warning.main' }}
-      >
-        {blocked
-          ? t('core:engineUrlHttpNotLocal')
-          : t('core:engineUrlNotEncrypted')}
-      </FormHelperText>
+      issue && (
+        <FormHelperText
+          data-tid="engineUrlWarningTID"
+          sx={{ color: issue === 'blocked' ? 'error.main' : 'warning.main' }}
+        >
+          {issue === 'blocked'
+            ? t('core:engineUrlHttpNotLocal')
+            : t('core:engineUrlNotEncrypted')}
+        </FormHelperText>
+      )
     );
   }
 

@@ -49,6 +49,7 @@ import {
   updateFsEntries,
 } from '-/services/utils-io';
 import { TS } from '-/tagspaces.namespace';
+import { getS3HttpIssue, s3HttpBlockedKey } from '-/utils/localNetwork';
 import { CommonLocation } from '-/utils/CommonLocation';
 import { arrayBufferToDataURL, updateHistory } from '-/utils/dom';
 import { isOfflineError } from '-/utils/OfflineError';
@@ -357,6 +358,13 @@ export const DirectoryContentContextProvider = ({
         .catch((ex) => {
           if (cancelled) return;
           console.log('Error openDirectory:', ex);
+          // saved by an earlier version or imported, see CommonLocation
+          if (
+            currentLocation.haveObjectStoreSupport() &&
+            getS3HttpIssue(currentLocation.endpointURL) === 'blocked'
+          ) {
+            showNotification(t(s3HttpBlockedKey), 'error', false);
+          }
         });
     });
     return () => {

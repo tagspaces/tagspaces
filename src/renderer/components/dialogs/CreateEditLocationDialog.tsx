@@ -51,6 +51,7 @@ import {
 } from '-/reducers/settings';
 import { TS } from '-/tagspaces.namespace';
 import { CommonLocation } from '-/utils/CommonLocation';
+import { getS3HttpIssue } from '-/utils/localNetwork';
 import useFirstRender from '-/utils/useFirstRender';
 import {
   Accordion,
@@ -333,6 +334,11 @@ function CreateEditLocationDialog(props: Props) {
       setCloudErrorSecretAccessKey(false);
     }
 
+    // the form shows the reason next to the address
+    if (checkOnly && getS3HttpIssue(endpointURL) === 'blocked') {
+      return true;
+    }
+
     if (encryptionKey && encryptionKey.length < 32) {
       if (checkOnly) return true;
       setCloudErrorSecretAccessKey(true);
@@ -544,6 +550,7 @@ function CreateEditLocationDialog(props: Props) {
         bucketName={bucketName}
         region={region}
         endpointURL={endpointURL}
+        encryptionKey={encryptionKey}
         setStoreName={setStoreName}
         setStorePath={setStorePath}
         setAccessKeyId={setAccessKeyId}

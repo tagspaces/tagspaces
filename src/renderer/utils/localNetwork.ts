@@ -16,6 +16,8 @@
  *
  */
 
+import AppConfig from '-/AppConfig';
+
 function normalizeHost(hostname: string): string {
   return hostname
     .toLowerCase()
@@ -62,3 +64,52 @@ export function isLocalNetworkHost(hostname: string): boolean {
   }
   return !host.includes('.') || host.endsWith('.local');
 }
+
+/** `blocked`: http:// that this platform or the app refuses. */
+export type HttpIssue = 'notEncrypted' | 'blocked';
+
+/**
+ * Tells what is wrong with the address of a server, if it uses http://. Empty,
+ * incomplete, https:// and loopback addresses have no issue.
+ */
+export function getHttpIssue(
+  address: string | undefined,
+  limit?: 'localOnly' | 'httpsOnly',
+): HttpIssue | undefined {
+  let url: URL;
+  try {
+    url = new URL(address);
+  } catch (e) {
+    return undefined;
+  }
+  if (url.protocol !== 'http:' || isLoopbackHost(url.hostname)) {
+    return undefined;
+  }
+  if (
+    limit === 'httpsOnly' ||
+    (limit === 'localOnly' && !isLocalNetworkHost(url.hostname))
+  ) {
+    return 'blocked';
+  }
+  return 'notEncrypted';
+}
+
+/**
+ * S3 requests, unlike those to AI servers, run in the WebView: on Android it
+ * blocks all http:// as mixed content. On iOS http:// would work with any
+ * server, so it is limited to the local network here.
+ */
+export function getS3HttpIssue(endpointURL?: string): HttpIssue | undefined {
+  if (AppConfig.isCapacitorAndroid) {
+    return getHttpIssue(endpointURL, 'httpsOnly');
+  }
+  return getHttpIssue(
+    endpointURL,
+    AppConfig.isCapacitoriOS ? 'localOnly' : undefined,
+  );
+}
+
+/** Translation key that explains a `blocked` S3 address. */
+export const s3HttpBlockedKey = AppConfig.isCapacitorAndroid
+  ? 'core:s3HttpsOnly'
+  : 'core:engineUrlHttpNotLocal';
