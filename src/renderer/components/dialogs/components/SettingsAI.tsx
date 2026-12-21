@@ -37,8 +37,10 @@ import SelectChatModel from '-/components/chat/SelectChatModel';
 import {
   AiPreset,
   aiPresets,
+  defaultAiHost,
   presetIconForEngine,
 } from '-/components/chat/aiPresets';
+import { formatOllamaHost } from '-/components/chat/OllamaClient';
 import { useChatContext } from '-/hooks/useChatContext';
 import { Pro } from '-/pro';
 import { AppDispatch } from '-/reducers/app';
@@ -48,6 +50,7 @@ import {
   getDefaultAIProvider,
 } from '-/reducers/settings';
 import { TS } from '-/tagspaces.namespace';
+import { isLocalNetworkHost, isLoopbackHost } from '-/utils/localNetwork';
 import FiberManualRecordIcon from '@mui/icons-material/FiberManualRecord';
 import {
   Accordion,
@@ -56,6 +59,7 @@ import {
   CircularProgress,
   ClickAwayListener,
   FormControl,
+  FormHelperText,
   Grow,
   MenuItem,
   Paper,
@@ -92,6 +96,7 @@ function SettingsAI(props: Props) {
   const dispatch: AppDispatch = useDispatch();
   const anchorRef = React.useRef<HTMLDivElement>(null);
   const providersAlive = React.useRef({});
+  const latestChecks = React.useRef<Record<string, symbol>>({});
   const aiTemplates = React.useRef({});
   const [focusedTemplate, setFocusedTemplate] =
     React.useState<string>(undefined);
@@ -130,18 +135,61 @@ function SettingsAI(props: Props) {
     );
   }
 
-  function checkOllamaAlive() {
-    aiProviders.map((provider) =>
-      checkProviderAlive(provider).then((alive) => {
-        providersAlive.current = {
-          ...providersAlive.current,
-          [provider.id]: alive,
-        };
-        forceUpdate();
-        return alive;
-      }),
+  function urlWarning(provider: AIProvider) {
+    let url: URL;
+    try {
+      url = new URL(
+        provider.engine === 'ollama'
+          ? formatOllamaHost(provider.url)
+          : provider.url,
+      );
+    } catch (e) {
+      return null; // empty or still being typed
+    }
+    if (url.protocol !== 'http:' || isLoopbackHost(url.hostname)) {
+      return null;
+    }
+    // the native HTTP stack refuses these, see checkNativeHttpUrl
+    const blocked =
+      AppConfig.isNativeMobile && !isLocalNetworkHost(url.hostname);
+    return (
+      <FormHelperText
+        data-tid="engineUrlWarningTID"
+        sx={{ color: blocked ? 'error.main' : 'warning.main' }}
+      >
+        {blocked
+          ? t('core:engineUrlHttpNotLocal')
+          : t('core:engineUrlNotEncrypted')}
+      </FormHelperText>
     );
-    //Promise.all(promises).then(() => forceUpdate());
+  }
+
+  function setProviderAlive(id: string, alive: boolean | null) {
+    providersAlive.current = { ...providersAlive.current, [id]: alive };
+    forceUpdate();
+  }
+
+  // null shows a spinner. Only the latest check of a provider counts: one for a
+  // previous, unreachable address can end several seconds after a newer one.
+  function checkProvider(provider: AIProvider, delay = 0) {
+    const check = Symbol(provider.id);
+    latestChecks.current[provider.id] = check;
+    const isLatest = () => latestChecks.current[provider.id] === check;
+    setProviderAlive(provider.id, null);
+    setTimeout(() => {
+      if (!isLatest()) {
+        return;
+      }
+      checkProviderAlive(provider).then((alive) => {
+        if (isLatest()) {
+          setProviderAlive(provider.id, alive);
+        }
+      });
+    }, delay);
+  }
+
+  function checkOllamaAlive() {
+    aiProviders.forEach((provider) => checkProvider(provider));
   }
 
   function handleChangeProvider(id: string, props: keyof AIProvider, value) {
@@ -171,13 +219,9 @@ function SettingsAI(props: Props) {
       url: preset.defaultUrl,
       enable: true,
     };
-    checkProviderAlive(aiProvider).then((isAlive) => {
-      providersAlive.current = {
-        ...providersAlive.current,
-        [providerId]: isAlive,
-      };
-      dispatch(SettingsActions.addAiProvider(aiProvider));
-    });
+    // Add first: checking an unreachable address can take several seconds.
+    dispatch(SettingsActions.addAiProvider(aiProvider));
+    checkProvider(aiProvider);
   };
 
   function saveTemplate(key: string) {
@@ -420,7 +464,7 @@ function SettingsAI(props: Props) {
               }
             >
               {providersAlive.current[provider.id] === null ? (
-                <CircularProgress size={12} />
+                <CircularProgress size={12} sx={{ ml: 1 }} />
               ) : (
                 <FiberManualRecordIcon
                   sx={{
@@ -483,8 +527,13 @@ function SettingsAI(props: Props) {
                       'url',
                       event.target.value,
                     );
+                    // wait for a pause in typing
+                    checkProvider(
+                      { ...provider, url: event.target.value },
+                      1000,
+                    );
                   }}
-                  placeholder="http://localhost:11434"
+                  placeholder={`http://${defaultAiHost}:11434`}
                   slotProps={{
                     input: {
                       endAdornment: (
@@ -502,6 +551,7 @@ function SettingsAI(props: Props) {
                     },
                   }}
                 />
+                {urlWarning(provider)}
               </FormControl>
               <SelectChatModel
                 disabled={!providersAlive.current[provider.id]}

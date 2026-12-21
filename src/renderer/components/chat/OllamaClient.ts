@@ -26,6 +26,7 @@
  * Streamed responses (`/api/chat` with `stream: true`, `/api/pull`) are
  * newline-delimited JSON: one object per line.
  */
+import { aiFetch } from '-/components/chat/aiFetch';
 import { ChatRequest, ModelResponse } from '-/components/chat/ChatTypes';
 
 const DEFAULT_PORT = '11434';
@@ -75,7 +76,7 @@ async function ollamaFetch(
   if (init.body !== undefined) {
     headers['Content-Type'] = 'application/json';
   }
-  const response = await fetch(formatOllamaHost(host) + path, {
+  const response = await aiFetch(formatOllamaHost(host) + path, {
     ...init,
     headers,
   });

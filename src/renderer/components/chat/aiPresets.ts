@@ -23,6 +23,7 @@
  * OpenAI-compatible backend (vLLM, Jan, …) means adding a row here, not a new
  * engine type or any client code.
  */
+import AppConfig from '-/AppConfig';
 import { AIProviders } from '-/components/chat/ChatTypes';
 
 export type AiPresetIcon = 'ollama' | 'ai';
@@ -36,12 +37,21 @@ export type AiPreset = {
   setupUrl?: string;
 };
 
+/**
+ * Host pre-filled in the engine URL. On Android/iOS `localhost` is the phone
+ * itself, while the AI server runs on a computer in the same network, so show
+ * an example address of that kind for the user to adjust.
+ */
+export const defaultAiHost = AppConfig.isNativeMobile
+  ? '192.168.1.10'
+  : 'localhost';
+
 export const aiPresets: AiPreset[] = [
   {
     key: 'ollama',
     label: 'Ollama',
     engine: 'ollama',
-    defaultUrl: 'http://localhost:11434',
+    defaultUrl: `http://${defaultAiHost}:11434`,
     icon: 'ollama',
     setupUrl: 'https://ollama.com/download',
   },
@@ -50,7 +60,7 @@ export const aiPresets: AiPreset[] = [
     label: 'LM Studio',
     engine: 'openai-compatible',
     // OpenAI base URL convention; the client tolerates a bare host too
-    defaultUrl: 'http://localhost:1234/v1',
+    defaultUrl: `http://${defaultAiHost}:1234/v1`,
     icon: 'ai',
     setupUrl: 'https://lmstudio.ai',
   },
@@ -58,7 +68,7 @@ export const aiPresets: AiPreset[] = [
     key: 'llamacpp',
     label: 'llama.cpp',
     engine: 'openai-compatible',
-    defaultUrl: 'http://localhost:8080/v1',
+    defaultUrl: `http://${defaultAiHost}:8080/v1`,
     icon: 'ai',
     setupUrl: 'https://github.com/ggml-org/llama.cpp',
   },

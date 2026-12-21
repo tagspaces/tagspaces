@@ -78,6 +78,8 @@ const IntentHandler = registerPlugin('IntentHandler');
 const MediaKeepAlive = registerPlugin('MediaKeepAlive');
 // iOS-only: bridges FileManager.url(forUbiquityContainerIdentifier:) (see ICloudPlugin.swift)
 const ICloud = registerPlugin('ICloud');
+// Streaming HTTP client (see HttpStreamPlugin.java / HttpStreamPlugin.swift)
+const HttpStream = registerPlugin('HttpStream');
 
 const appSettingFile = 'settings.json';
 const appSettingTagsFile = 'settingsTags.json';
@@ -1329,17 +1331,6 @@ function shareFiles(files) {
   });
 }
 
-// Only allow http/https for native HTTP requests (defense-in-depth: reject
-// file:/data:/other schemes before they reach the native plugin).
-function isHttpUrl(url) {
-  try {
-    const { protocol } = new URL(url);
-    return protocol === 'http:' || protocol === 'https:';
-  } catch (e) {
-    return false;
-  }
-}
-
 /**
  * Fetch a remote URL over the native HTTP stack. WKWebView rejects cross-origin
  * fetch() from the capacitor:// origin with "Load failed"; CapacitorHttp runs
@@ -1348,13 +1339,17 @@ function isHttpUrl(url) {
  * responseType), leaving byte/data-URL conversion to the caller.
  */
 function httpGet(url) {
-  if (!isHttpUrl(url)) {
-    return Promise.reject(new Error('Unsupported URL scheme'));
+  let target;
+  try {
+    target = U.checkNativeHttpUrl(url);
+  } catch (e) {
+    return Promise.reject(e);
   }
   return CapacitorHttp.request({
-    url,
+    url: target.url,
     method: 'GET',
     responseType: 'arraybuffer',
+    disableRedirects: target.http,
   }).then((res) => {
     if (res.status < 200 || res.status >= 300) {
       throw new Error('HTTP ' + res.status);
@@ -1374,15 +1369,40 @@ function httpGet(url) {
  * recognize PDFs/images served from extension-less URLs.
  */
 function httpHead(url) {
-  if (!isHttpUrl(url)) {
-    return Promise.reject(new Error('Unsupported URL scheme'));
+  let target;
+  try {
+    target = U.checkNativeHttpUrl(url);
+  } catch (e) {
+    return Promise.reject(e);
   }
-  return CapacitorHttp.request({ url, method: 'HEAD' }).then((res) => {
+  return CapacitorHttp.request({
+    url: target.url,
+    method: 'HEAD',
+    disableRedirects: target.http,
+  }).then((res) => {
     const headers = res.headers || {};
     return {
       contentType: headers['content-type'] || headers['Content-Type'] || '',
     };
   });
+}
+
+/**
+ * `fetch()` replacement for AI servers in the local network (Ollama, LM Studio,
+ * ...), running over the native HTTP stack. The WebView's own fetch cannot reach
+ * them: Android blocks http:// from the https://localhost page as mixed
+ * content, and on iOS the servers reject the capacitor:// origin (CORS).
+ * Unlike CapacitorHttp it streams the response body, which live chat answers
+ * and model download progress depend on.
+ */
+function httpStream(url, init) {
+  let target;
+  try {
+    target = U.checkNativeHttpUrl(url);
+  } catch (e) {
+    return Promise.reject(e);
+  }
+  return U.streamingRequest(HttpStream, target.url, init);
 }
 
 /**
@@ -1493,6 +1513,7 @@ export {
   handleStartParameters,
   httpGet,
   httpHead,
+  httpStream,
   listDirectoryPromise,
   listMetaDirectoryPromise,
   loadSettings,

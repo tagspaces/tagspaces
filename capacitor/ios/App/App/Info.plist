@@ -66,11 +66,15 @@
 	<dict>
 		<key>NSAllowsArbitraryLoadsInWebContent</key>
 		<true/>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>This app uses the camera to capture photos for tagging.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
 	<string>TagSpaces needs access to your documents folder to organize, tag, and search your files.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>TagSpaces connects to servers in your local network that you configure, such as an Ollama AI server.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>This app uses the microphone to record voice memos and audio notes.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
@@ -87,6 +91,25 @@
 			<string>Any</string>
 			<key>NSUbiquitousContainerName</key>
 			<string>TagSpaces</string>
+		</dict>
+	</dict>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneConfigurationName</key>
+					<string>Default Configuration</string>
+					<key>UISceneDelegateClassName</key>
+					<string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
+					<key>UISceneStoryboardFile</key>
+					<string>Main</string>
+				</dict>
+			</array>
 		</dict>
 	</dict>
 	<key>UIBackgroundModes</key>

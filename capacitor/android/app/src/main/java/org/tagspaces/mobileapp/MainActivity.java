@@ -6,6 +6,7 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
+import org.tagspaces.plugins.HttpStreamPlugin;
 import org.tagspaces.plugins.IntentHandlerPlugin;
 import org.tagspaces.plugins.MediaKeepAlivePlugin;
 import org.tagspaces.plugins.StoragePermissionPlugin;
@@ -16,6 +17,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(StoragePermissionPlugin.class);
         registerPlugin(IntentHandlerPlugin.class);
         registerPlugin(MediaKeepAlivePlugin.class);
+        registerPlugin(HttpStreamPlugin.class);
         super.onCreate(savedInstanceState);
         insetWebViewFromSystemBars();
     }

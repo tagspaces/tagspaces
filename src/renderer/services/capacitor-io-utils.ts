@@ -14,6 +14,7 @@
  * You should have received a copy of the GNU Affero General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+import { isLocalNetworkHost } from '-/utils/localNetwork';
 
 /**
  * Pure, dependency-free helpers extracted from io-capacitor.ts so the core
@@ -213,4 +214,171 @@ export function classifyWriteContent(
     return { mode: 'text', data: content, encoding: Encoding.UTF8 };
   }
   return { mode: 'binary' };
+}
+
+/**
+ * Checks a URL before it goes to the native HTTP stack: https:// anywhere, but
+ * http:// only to a host in the local network, else it throws. The Android
+ * manifest has to allow http:// app-wide for local AI servers; this keeps it
+ * from being used for servers on the internet. (On iOS App Transport Security
+ * does the same.)
+ *
+ * Request the returned URL, not the given one: java.net.URL reads
+ * `http://192.168.1.10\@example.com` as example.com, `new URL()` as the IP.
+ * With `http`, also turn off redirects, they would bypass this check.
+ */
+export function checkNativeHttpUrl(url: string): {
+  url: string;
+  http: boolean;
+} {
+  let parsed: URL | undefined;
+  try {
+    parsed = new URL(url);
+  } catch (e) {
+    // handled below
+  }
+  if (!parsed || !['http:', 'https:'].includes(parsed.protocol)) {
+    throw new Error('Unsupported URL scheme');
+  }
+  const http = parsed.protocol === 'http:';
+  if (http && !isLocalNetworkHost(parsed.hostname)) {
+    throw new Error(
+      'http:// is only allowed in the local network, use https:// instead',
+    );
+  }
+  return { url: parsed.href, http };
+}
+
+/** Events the native HttpStream plugin sends for one request, in this order. */
+export type HttpStreamEvent =
+  | { type: 'response'; status: number; headers?: Record<string, string> }
+  | { type: 'data'; data: string } // base64 encoded bytes
+  | { type: 'end' };
+
+export interface HttpStreamPlugin {
+  request(
+    options: {
+      id: string;
+      url: string;
+      method: string;
+      headers: Record<string, string>;
+      body?: string;
+      timeout: number;
+    },
+    callback: (event: HttpStreamEvent | null, error?: any) => void,
+  ): Promise<string>;
+  cancel(options: { id: string }): Promise<void>;
+}
+
+export interface StreamRequestInit {
+  method?: string;
+  headers?: Record<string, string>;
+  body?: string;
+  signal?: AbortSignal;
+}
+
+// Reads (e.g. listing models) should fail fast on a wrong address; a POST may
+// stay silent for minutes while the server loads a model into memory.
+const READ_TIMEOUT = 15 * 1000;
+const WRITE_TIMEOUT = 10 * 60 * 1000;
+
+let streamRequestCount = 0;
+
+/**
+ * `fetch()` lookalike on top of the native HttpStream plugin: resolves with a
+ * regular `Response` as soon as the headers arrive and streams the body.
+ * Aborting `signal`, or cancelling the body, cancels the native request.
+ */
+export function streamingRequest(
+  plugin: HttpStreamPlugin,
+  url: string,
+  init: StreamRequestInit = {},
+): Promise<Response> {
+  const { method = 'GET', headers = {}, body, signal } = init;
+  streamRequestCount += 1;
+  // unique across WebView reloads too, which reset the counter
+  const id = `${Date.now()}-${streamRequestCount}`;
+
+  return new Promise((resolve, reject) => {
+    const abortError = () =>
+      new DOMException('The operation was aborted.', 'AbortError');
+    if (signal?.aborted) {
+      reject(abortError());
+      return;
+    }
+    let finished = false;
+    let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
+
+    const cancelNative = () => {
+      Promise.resolve(plugin.cancel({ id })).catch(() => {});
+    };
+    const onAbort = () => {
+      // eslint-disable-next-line no-use-before-define
+      fail(abortError());
+      cancelNative();
+    };
+    const finish = () => {
+      finished = true;
+      signal?.removeEventListener('abort', onAbort);
+    };
+    const fail = (error: Error) => {
+      if (!finished) {
+        finish();
+        controller?.error(error);
+        // no-op when the response was already handed out
+        reject(error);
+      }
+    };
+    signal?.addEventListener('abort', onAbort);
+
+    const onEvent = (event: HttpStreamEvent | null, error?: any) => {
+      if (finished) {
+        return;
+      }
+      if (error || !event) {
+        fail(new TypeError(error?.message || 'Network request failed'));
+      } else if (event.type === 'response') {
+        const stream = new ReadableStream<Uint8Array>({
+          start(c) {
+            controller = c;
+          },
+          cancel() {
+            if (!finished) {
+              finish();
+              cancelNative();
+            }
+          },
+        });
+        // these statuses must not carry a body
+        const noBody = [204, 205, 304].includes(event.status);
+        resolve(
+          new Response(noBody ? null : stream, {
+            status: event.status,
+            headers: event.headers,
+          }),
+        );
+      } else if (event.type === 'data') {
+        controller?.enqueue(
+          Uint8Array.from(atob(event.data), (c) => c.charCodeAt(0)),
+        );
+      } else if (event.type === 'end') {
+        finish();
+        controller?.close();
+      }
+    };
+
+    Promise.resolve(
+      plugin.request(
+        {
+          id,
+          url,
+          method,
+          headers,
+          body,
+          timeout: method === 'GET' ? READ_TIMEOUT : WRITE_TIMEOUT,
+        },
+        onEvent,
+      ),
+    ).catch(fail);
+  });
 }

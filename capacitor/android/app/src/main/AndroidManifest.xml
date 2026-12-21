@@ -50,8 +50,16 @@
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
+    <!--
+      usesCleartextTraffic: AI servers in the user's network (Ollama, LM Studio, ...)
+      are plain http:// on arbitrary addresses, so they can't be listed one by one
+      in a network security config. checkNativeHttpUrl (capacitor-io-utils.ts)
+      limits native http:// requests to the local network, and the WebView itself
+      still blocks http:// as mixed content.
+    -->
     <application
         android:allowBackup="true"
+        android:usesCleartextTraffic="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"

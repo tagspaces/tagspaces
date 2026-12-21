@@ -6,6 +6,7 @@ import {
   binaryToBase64,
   classifyWriteContent,
   isResolvedWebViewUrl,
+  streamingRequest,
 } from '-/services/capacitor-io-utils';
 
 const {
@@ -251,6 +252,105 @@ describe('capacitor-io-utils', () => {
     expect(ios(rebuilt)).toEqual({
       path: '.ts/IMG.jpeg.json',
       directory: 'DOCUMENTS',
+    });
+  });
+
+  // Native streaming HTTP (AI servers) exposed as a regular fetch Response.
+  describe('streamingRequest', () => {
+    const base64 = (text) => Buffer.from(text).toString('base64');
+    // Mock of the native HttpStream plugin: the test emits the events.
+    const mockPlugin = () => {
+      const plugin = {
+        cancelled: [],
+        request: (options, callback) => {
+          plugin.options = options;
+          plugin.emit = callback;
+          return Promise.resolve('callbackId');
+        },
+        cancel: ({ id }) => {
+          plugin.cancelled.push(id);
+          return Promise.resolve();
+        },
+      };
+      return plugin;
+    };
+
+    test('resolves on headers and streams the body as it arrives', async () => {
+      const plugin = mockPlugin();
+      const promise = streamingRequest(plugin, 'http://h/api/chat', {
+        method: 'POST',
+        body: '{}',
+      });
+      plugin.emit({ type: 'response', status: 200, headers: { 'X-A': 'b' } });
+      const response = await promise;
+      expect(response.ok).toBe(true);
+      expect(response.headers.get('x-a')).toBe('b');
+      const reader = response.body.getReader();
+      plugin.emit({ type: 'data', data: base64('Grü') });
+      const { value } = await reader.read(); // before the response has ended
+      expect(Buffer.from(value).toString()).toBe('Grü');
+      plugin.emit({ type: 'end' });
+      expect((await reader.read()).done).toBe(true);
+      expect(plugin.cancelled).toEqual([]);
+    });
+
+    test('keeps the error status and body', async () => {
+      const plugin = mockPlugin();
+      const promise = streamingRequest(plugin, 'http://h/x');
+      plugin.emit({ type: 'response', status: 404 });
+      plugin.emit({ type: 'data', data: base64('{"error":"nope"}') });
+      plugin.emit({ type: 'end' });
+      const response = await promise;
+      expect(response.ok).toBe(false);
+      expect(await response.json()).toEqual({ error: 'nope' });
+    });
+
+    test('accepts a status without body', async () => {
+      const plugin = mockPlugin();
+      const promise = streamingRequest(plugin, 'http://h/x');
+      plugin.emit({ type: 'response', status: 204 });
+      plugin.emit({ type: 'end' });
+      expect((await promise).status).toBe(204);
+    });
+
+    test('rejects when the server is unreachable', async () => {
+      const plugin = mockPlugin();
+      const promise = streamingRequest(plugin, 'http://h/x');
+      plugin.emit(null, { message: 'Connection refused' });
+      await expect(promise).rejects.toThrow('Connection refused');
+    });
+
+    test('a connection lost midway fails the body', async () => {
+      const plugin = mockPlugin();
+      const promise = streamingRequest(plugin, 'http://h/x');
+      plugin.emit({ type: 'response', status: 200 });
+      const response = await promise;
+      plugin.emit(null, { message: 'Connection lost' });
+      await expect(response.text()).rejects.toThrow('Connection lost');
+    });
+
+    test('abort cancels the native request and fails the body', async () => {
+      const plugin = mockPlugin();
+      const controller = new AbortController();
+      const promise = streamingRequest(plugin, 'http://h/x', {
+        signal: controller.signal,
+      });
+      plugin.emit({ type: 'response', status: 200 });
+      const response = await promise;
+      controller.abort();
+      await expect(response.text()).rejects.toMatchObject({
+        name: 'AbortError',
+      });
+      expect(plugin.cancelled).toEqual([plugin.options.id]);
+      plugin.emit({ type: 'data', data: base64('late') }); // must not throw
+    });
+
+    test('cancelling the body cancels the native request', async () => {
+      const plugin = mockPlugin();
+      const promise = streamingRequest(plugin, 'http://h/x');
+      plugin.emit({ type: 'response', status: 200 });
+      await (await promise).body.cancel();
+      expect(plugin.cancelled).toEqual([plugin.options.id]);
     });
   });
 });

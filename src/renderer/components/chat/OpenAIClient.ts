@@ -25,6 +25,7 @@
  * by OllamaClient. The function surface mirrors OllamaClient so ChatProvider
  * can dispatch to either by engine.
  */
+import { aiFetch } from '-/components/chat/aiFetch';
 import { ChatRequest, ModelResponse } from '-/components/chat/ChatTypes';
 import { sanitizeJsonSchema } from '-/components/chat/openai-schema';
 
@@ -76,7 +77,7 @@ export async function getOpenAIModels(
     return undefined;
   }
   try {
-    const response = await fetch(`${apiBase(url)}/models`, {
+    const response = await aiFetch(`${apiBase(url)}/models`, {
       method: 'GET',
       headers: buildHeaders(authKey),
     });
@@ -174,7 +175,7 @@ export async function newOpenAIMessage(
     return undefined;
   }
   try {
-    const response = await fetch(`${apiBase(url)}/chat/completions`, {
+    const response = await aiFetch(`${apiBase(url)}/chat/completions`, {
       method: 'POST',
       headers: buildHeaders(authKey, true),
       body: JSON.stringify(body),

@@ -17,6 +17,8 @@
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
 		D1F87A2C0000000000000002 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = D1F87A2C0000000000000001 /* PrivacyInfo.xcprivacy */; };
 		D1F87A2C0000000000000011 /* ICloudPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1F87A2C0000000000000010 /* ICloudPlugin.swift */; };
+		D1F87A2C0000000000000061 /* HttpStreamPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1F87A2C0000000000000060 /* HttpStreamPlugin.swift */; };
+		D1F87A2C0000000000000071 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1F87A2C0000000000000070 /* SceneDelegate.swift */; };
 		D1F87A2C0000000000000031 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1F87A2C0000000000000030 /* MainViewController.swift */; };
 		D1F87A2C0000000000000041 /* iCloud.org.tagspaces.mobileapp.png in Resources */ = {isa = PBXBuildFile; fileRef = D1F87A2C0000000000000040 /* iCloud.org.tagspaces.mobileapp.png */; };
 		D1F87A2C0000000000000051 /* iCloud.org.tagspaces.mobileapp@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = D1F87A2C0000000000000050 /* iCloud.org.tagspaces.mobileapp@2x.png */; };
@@ -36,6 +38,8 @@
 		D1F87A2C0000000000000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		D1F87A2C0000000000000003 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		D1F87A2C0000000000000010 /* ICloudPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ICloudPlugin.swift; sourceTree = "<group>"; };
+		D1F87A2C0000000000000060 /* HttpStreamPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HttpStreamPlugin.swift; sourceTree = "<group>"; };
+		D1F87A2C0000000000000070 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		D1F87A2C0000000000000030 /* MainViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
 		D1F87A2C0000000000000040 /* iCloud.org.tagspaces.mobileapp.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = iCloud.org.tagspaces.mobileapp.png; sourceTree = "<group>"; };
 		D1F87A2C0000000000000050 /* iCloud.org.tagspaces.mobileapp@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "iCloud.org.tagspaces.mobileapp@2x.png"; sourceTree = "<group>"; };
@@ -76,6 +80,8 @@
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				D1F87A2C0000000000000010 /* ICloudPlugin.swift */,
+				D1F87A2C0000000000000060 /* HttpStreamPlugin.swift */,
+				D1F87A2C0000000000000070 /* SceneDelegate.swift */,
 				D1F87A2C0000000000000030 /* MainViewController.swift */,
 				D1F87A2C0000000000000040 /* iCloud.org.tagspaces.mobileapp.png */,
 				D1F87A2C0000000000000050 /* iCloud.org.tagspaces.mobileapp@2x.png */,
@@ -176,6 +182,8 @@
 			files = (
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				D1F87A2C0000000000000011 /* ICloudPlugin.swift in Sources */,
+				D1F87A2C0000000000000061 /* HttpStreamPlugin.swift in Sources */,
+				D1F87A2C0000000000000071 /* SceneDelegate.swift in Sources */,
 				D1F87A2C0000000000000031 /* MainViewController.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -319,7 +327,7 @@
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10463;
+				CURRENT_PROJECT_VERSION = 10473;
 				DEVELOPMENT_TEAM = DLK22E2679;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
@@ -327,7 +335,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 6.15.1;
+				MARKETING_VERSION = 6.15.2;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = org.tagspaces.mobileapp;
 				PRODUCT_NAME = TagSpaces;
@@ -345,7 +353,7 @@
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10463;
+				CURRENT_PROJECT_VERSION = 10473;
 				DEVELOPMENT_TEAM = DLK22E2679;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
@@ -353,7 +361,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 6.15.1;
+				MARKETING_VERSION = 6.15.2;
 				PRODUCT_BUNDLE_IDENTIFIER = org.tagspaces.mobileapp;
 				PRODUCT_NAME = TagSpaces;
 				PROVISIONING_PROFILE_SPECIFIER = "";
