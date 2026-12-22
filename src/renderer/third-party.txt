@@ -584,7 +584,7 @@ The following npm packages may be included in this product:
  - @aws-crypto/sha1-browser@5.2.0
  - @aws-crypto/sha256-browser@5.2.0
  - @aws-crypto/supports-web-crypto@5.2.0
- - dompurify@3.4.17
+ - dompurify@3.5.1
 
 These packages each contain the following license:
 
@@ -1277,12 +1277,11 @@ Apache License
 
 -----------
 
-The following npm packages may be included in this product:
+The following npm package may be included in this product:
 
- - fuse.js@7.1.0
  - fuse.js@7.5.0
 
-These packages each contain the following license:
+This package contains the following license:
 
 Apache License
                            Version 2.0, January 2004
@@ -2366,7 +2365,7 @@ The following npm packages may be included in this product:
  - @types/hast@3.0.4
  - @types/katex@0.16.7
  - @types/lodash-es@4.17.12
- - @types/lodash@4.17.18
+ - @types/lodash@4.17.28
  - @types/mdast@4.0.4
  - @types/ms@2.1.0
  - @types/node@20.6.2
@@ -3084,9 +3083,6 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 The following npm packages may be included in this product:
 
- - mdast-util-gfm-autolink-literal@2.0.1
- - mdast-util-gfm-table@2.0.0
- - mdast-util-gfm-task-list-item@2.0.0
  - mdast-util-math@3.0.0
  - micromark-extension-gfm-autolink-literal@2.1.0
  - micromark-extension-gfm-strikethrough@2.1.0
@@ -3187,13 +3183,16 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 The following npm packages may be included in this product:
 
  - decode-named-character-reference@1.2.0
- - markdown-table@3.0.4
- - mdast-util-find-and-replace@3.0.4
+ - markdown-table@3.1.0
+ - mdast-util-find-and-replace@3.0.5
  - mdast-util-from-markdown@2.0.2
+ - mdast-util-gfm-autolink-literal@2.1.2
  - mdast-util-gfm-footnote@2.1.0
  - mdast-util-gfm-strikethrough@2.0.1
+ - mdast-util-gfm-table@2.0.1
+ - mdast-util-gfm-task-list-item@2.0.1
  - mdast-util-gfm@3.1.0
- - mdast-util-to-markdown@2.1.2
+ - mdast-util-to-markdown@2.2.6
  - micromark-core-commonmark@2.0.3
  - micromark-extension-gfm-table@2.1.2
  - micromark-factory-destination@2.0.1
@@ -5252,35 +5251,6 @@ THE SOFTWARE.
 
 The following npm package may be included in this product:
 
- - whatwg-fetch@3.6.20
-
-This package contains the following license:
-
-Copyright (c) 2014-2023 GitHub, Inc.
-
-Permission is hereby granted, free of charge, to any person obtaining
-a copy of this software and associated documentation files (the
-"Software"), to deal in the Software without restriction, including
-without limitation the rights to use, copy, modify, merge, publish,
-distribute, sublicense, and/or sell copies of the Software, and to
-permit persons to whom the Software is furnished to do so, subject to
-the following conditions:
-
-The above copyright notice and this permission notice shall be
-included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
-NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
-LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
-WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
------------
-
-The following npm package may be included in this product:
-
  - estree-walker@2.0.2
 
 This package contains the following license:
@@ -5328,11 +5298,11 @@ The following npm packages may be included in this product:
  - prosemirror-commands@1.7.2
  - prosemirror-dropcursor@1.8.4
  - prosemirror-gapcursor@1.4.1
- - prosemirror-history@1.5.1
- - prosemirror-inputrules@1.5.1
+ - prosemirror-history@1.5.3
+ - prosemirror-inputrules@1.7.0
  - prosemirror-keymap@1.2.3
  - prosemirror-model@1.25.12
- - prosemirror-schema-list@1.6.0
+ - prosemirror-schema-list@1.6.1
  - prosemirror-state@1.4.4
  - prosemirror-transform@1.10.5
  - prosemirror-view@1.42.9
@@ -5420,7 +5390,7 @@ THE SOFTWARE.
 
 The following npm package may be included in this product:
 
- - prosemirror-changeset@2.4.5
+ - prosemirror-changeset@2.4.7
 
 This package contains the following license:
 
@@ -5670,6 +5640,117 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
 COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+-----------
+
+The following npm package may be included in this product:
+
+ - micromark-extension-cjk-friendly@2.0.2
+
+This package contains the following license:
+
+Copyright (c) 2025 Tatsunori Uchino <tats.u@live.jp>
+
+MIT LICENSE
+
+Based on micromark and micromark-core-commonmark
+
+(The MIT License)
+
+Copyright (c) Titus Wormer <tituswormer@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+'Software'), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+-----------
+
+The following npm package may be included in this product:
+
+ - micromark-extension-cjk-friendly-util@3.0.1
+
+This package contains the following license:
+
+Copyright (c) 2025 Tatsunori Uchino <tats.u@live.jp>
+
+MIT LICENSE
+
+Based on micromark's sub-packages (micromark-util-character, micromark-util-symbol, and micromark-util-classify-character)
+
+(The MIT License)
+
+Copyright (c) Titus Wormer <tituswormer@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+'Software'), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+-----------
+
+The following npm package may be included in this product:
+
+ - mdast-util-to-markdown-cjk-friendly@1.0.2
+
+This package contains the following license:
+
+Copyright (c) 2025 Tatsunori Uchino <tats.u@live.jp>
+
+MIT LICENSE
+
+Based on remark-gfm:
+
+(The MIT License)
+
+Copyright (c) Titus Wormer <tituswormer@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+'Software'), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 -----------
 
@@ -7806,15 +7887,15 @@ SOFTWARE.
 
 The following npm packages may be included in this product:
 
- - @mui/core-downloads-tracker@9.5.0
- - @mui/icons-material@9.5.0
- - @mui/lab@9.0.0-beta.10
- - @mui/material@9.5.0
- - @mui/private-theming@9.5.0
- - @mui/styled-engine@9.5.0
- - @mui/system@9.5.0
- - @mui/types@9.5.0
- - @mui/utils@9.5.0
+ - @mui/core-downloads-tracker@9.6.0
+ - @mui/icons-material@9.6.0
+ - @mui/lab@9.0.0-beta.11
+ - @mui/material@9.6.0
+ - @mui/private-theming@9.6.0
+ - @mui/styled-engine@9.6.0
+ - @mui/system@9.6.0
+ - @mui/types@9.6.0
+ - @mui/utils@9.6.0
 
 These packages each contain the following license:
 
@@ -8910,36 +8991,6 @@ SOFTWARE.
 
 The following npm package may be included in this product:
 
- - ollama@0.6.3
-
-This package contains the following license:
-
-MIT License
-
-Copyright (c) 2023 Saul
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
------------
-
-The following npm package may be included in this product:
-
  - @marijn/find-cluster-break@1.0.2
 
 This package contains the following license:
@@ -9031,7 +9082,7 @@ THE SOFTWARE.
 
 The following npm package may be included in this product:
 
- - prosemirror-safari-ime-span@1.0.2
+ - prosemirror-safari-ime-span@1.0.4
 
 This package contains the following license:
 
@@ -9152,7 +9203,7 @@ SOFTWARE.
 
 The following npm packages may be included in this product:
 
- - @ocavue/utils@1.10.0
+ - @ocavue/utils@1.13.0
  - prosemirror-drop-indicator@0.1.4
 
 These packages each contain the following license:
@@ -9340,6 +9391,7 @@ The following npm packages may be included in this product:
  - escape-string-regexp@4.0.0
  - escape-string-regexp@5.0.0
  - file-type@21.3.3
+ - get-east-asian-width@1.7.0
  - import-fresh@3.3.1
  - is-plain-obj@4.1.0
  - parse-json@5.2.0
@@ -10686,30 +10738,30 @@ SOFTWARE.
 
 The following npm packages may be included in this product:
 
- - @milkdown/components@7.23.0
- - @milkdown/core@7.23.0
- - @milkdown/crepe@7.23.0
- - @milkdown/ctx@7.23.0
- - @milkdown/exception@7.23.0
- - @milkdown/kit@7.23.0
- - @milkdown/plugin-block@7.23.0
- - @milkdown/plugin-clipboard@7.23.0
- - @milkdown/plugin-cursor@7.23.0
- - @milkdown/plugin-diff@7.23.0
- - @milkdown/plugin-history@7.23.0
- - @milkdown/plugin-indent@7.23.0
- - @milkdown/plugin-listener@7.23.0
- - @milkdown/plugin-slash@7.23.0
- - @milkdown/plugin-streaming@7.23.0
- - @milkdown/plugin-tooltip@7.23.0
- - @milkdown/plugin-trailing@7.23.0
- - @milkdown/plugin-upload@7.23.0
- - @milkdown/preset-commonmark@7.23.0
- - @milkdown/preset-gfm@7.23.0
- - @milkdown/prose@7.23.0
- - @milkdown/react@7.23.0
- - @milkdown/transformer@7.23.0
- - @milkdown/utils@7.23.0
+ - @milkdown/components@7.25.0
+ - @milkdown/core@7.25.0
+ - @milkdown/crepe@7.25.0
+ - @milkdown/ctx@7.25.0
+ - @milkdown/exception@7.25.0
+ - @milkdown/kit@7.25.0
+ - @milkdown/plugin-block@7.25.0
+ - @milkdown/plugin-clipboard@7.25.0
+ - @milkdown/plugin-cursor@7.25.0
+ - @milkdown/plugin-diff@7.25.0
+ - @milkdown/plugin-history@7.25.0
+ - @milkdown/plugin-indent@7.25.0
+ - @milkdown/plugin-listener@7.25.0
+ - @milkdown/plugin-slash@7.25.0
+ - @milkdown/plugin-streaming@7.25.0
+ - @milkdown/plugin-tooltip@7.25.0
+ - @milkdown/plugin-trailing@7.25.0
+ - @milkdown/plugin-upload@7.25.0
+ - @milkdown/preset-commonmark@7.25.0
+ - @milkdown/preset-gfm@7.25.0
+ - @milkdown/prose@7.25.0
+ - @milkdown/react@7.25.0
+ - @milkdown/transformer@7.25.0
+ - @milkdown/utils@7.25.0
 
 These packages each contain the following license:
 
@@ -11096,7 +11148,7 @@ SOFTWARE.
 
 The following npm package may be included in this product:
 
- - @tagspaces/extensions@1.0.259
+ - @tagspaces/extensions@1.0.260
 
 This package contains the following license:
 
