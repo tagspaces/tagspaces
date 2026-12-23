@@ -42,7 +42,6 @@ const { BACK_BUTTON_EVENT } = require('./mobileBackAction');
 const { Capacitor, CapacitorHttp } = require('@capacitor/core');
 const { Filesystem, Directory, Encoding } = require('@capacitor/filesystem');
 const { App } = require('@capacitor/app');
-const { Device } = require('@capacitor/device');
 const { Browser } = require('@capacitor/browser');
 const { Share } = require('@capacitor/share');
 const { SplashScreen } = require('@capacitor/splash-screen');
