@@ -57,12 +57,45 @@ function listObjects(store, searchParams) {
  * - `log` holds the received requests, e.g. `LIST a/.ts/`, `PUT a/x`
  * - `requests` holds the same requests as `{ op, headers }`
  * - `failWhen((op) => status)` answers matching requests with that HTTP status
+ * - `folderBased` refuses to delete a folder that is not empty, like servers
+ *   which keep the objects in a file system (S3Proxy)
+ * - `undeletable` keys are reported as errors of a multi-object delete
  */
-async function startFakeS3({ latencyMs = 0 } = {}) {
+async function startFakeS3({
+  latencyMs = 0,
+  folderBased = false,
+  undeletable = [],
+} = {}) {
   const store = new Map();
   const log = [];
   const requests = [];
   let getFailure = () => undefined;
+
+  function deleteObjects(body, respond) {
+    const xml = { 'content-type': 'application/xml' };
+    const keys = [...body.matchAll(/<Key>(.*?)<\/Key>/g)].map((m) => m[1]);
+    if (keys.length > PAGE_SIZE) {
+      respond(400, '<Error><Code>MalformedXML</Code></Error>', xml);
+      return;
+    }
+    let result = '';
+    for (const key of keys) {
+      const hasContent = [...store.keys()].some(
+        (other) => other !== key && other.startsWith(key),
+      );
+      if (folderBased && key.endsWith('/') && hasContent) {
+        respond(400, '<Error><Code>DirectoryNotEmpty</Code></Error>', xml);
+        return;
+      }
+      if (undeletable.includes(key)) {
+        result += `<Error><Key>${key}</Key><Code>AccessDenied</Code></Error>`;
+      } else {
+        store.delete(key);
+        result += `<Deleted><Key>${key}</Key></Deleted>`;
+      }
+    }
+    respond(200, `<DeleteResult>${result}</DeleteResult>`, xml);
+  }
 
   function handle(req, url, key, op, body, res) {
     const respond = (status, content = '', headers = {}) => {
@@ -81,6 +114,8 @@ async function startFakeS3({ latencyMs = 0 } = {}) {
       respond(200, listObjects(store, url.searchParams), {
         'content-type': 'application/xml',
       });
+    } else if (req.method === 'POST' && url.searchParams.has('delete')) {
+      deleteObjects(body, respond);
     } else if (req.method === 'POST' && url.searchParams.has('uploads')) {
       respond(
         200,

@@ -76,8 +76,8 @@ test.describe('TST59 - Media player', () => {
     const frame = await iframeElement.contentFrame();
 
     // Click on the desired element within the iframe
-    await frame.click('[data-tid=mediaPlayerMenuTID]');
-    await frame.click('[data-tid=mediaPlayerAboutTID]');
+    await frame.click('[data-tid=mainMenuTID]');
+    await frame.click('[data-tid=aboutTID]');
     const aboutExists = await isDisplayed(
       '[data-tid=AboutDialogTID]',
       true,

@@ -5,6 +5,7 @@ import {
   applyBulkUpdateToIndex,
   applyCreateToIndex,
   applyDeleteToIndex,
+  applyMetaToIndex,
   applyUpdateToIndex,
 } from '-/utils/indexReflect';
 
@@ -311,5 +312,61 @@ describe('files of the metadata folder', () => {
   test('are recognised by the folder name, not by the file extension', () => {
     const script = entry('docs/main.ts');
     expect(applyCreateToIndex(index, script)).toEqual([...index, script]);
+  });
+});
+
+describe('S3 locations: index paths start with a slash, changed ones do not', () => {
+  const index = [entry('/dir/a.txt'), entry('/dir/b.txt')];
+
+  test('delete', () => {
+    expect(applyDeleteToIndex(index, 'dir/a.txt')).toEqual([
+      entry('/dir/b.txt'),
+    ]);
+  });
+
+  test('update keeps the path form of the index', () => {
+    expect(
+      applyUpdateToIndex(index, 'dir/a.txt', entry('dir/a[tag1].txt')),
+    ).toEqual([entry('/dir/a[tag1].txt'), entry('/dir/b.txt')]);
+  });
+
+  test('bulk update', () => {
+    expect(
+      applyBulkUpdateToIndex(index, [
+        { oldPath: 'dir/a.txt', entry: entry('dir/c.txt') },
+        { oldPath: 'dir/b.txt', entry: entry('dir/d.txt') },
+      ]),
+    ).toEqual([entry('/dir/c.txt'), entry('/dir/d.txt')]);
+  });
+
+  test('an entry that exists is not added again', () => {
+    expect(applyCreateToIndex(index, entry('dir/a.txt'))).toBeNull();
+    expect(applyBulkCreateToIndex(index, [entry('dir/a.txt')])).toBeNull();
+  });
+
+  test('new entries get the path form of the index', () => {
+    const added = [...index, entry('/dir/c.txt')];
+    expect(applyCreateToIndex(index, entry('dir/c.txt'))).toEqual(added);
+    expect(applyBulkCreateToIndex(index, [entry('dir/c.txt')])).toEqual(added);
+  });
+
+  test('sidecar meta', () => {
+    const result = applyMetaToIndex(index, 'dir/a.txt', { color: 'red' });
+    expect(result[0]).toEqual(entry('/dir/a.txt', { meta: { color: 'red' } }));
+    expect(result[1]).toBe(index[1]);
+  });
+});
+
+describe('applyMetaToIndex', () => {
+  test('merges with the existing meta', () => {
+    const index = [entry('/a.txt', { meta: { id: '1', color: 'red' } })];
+    expect(applyMetaToIndex(index, '/a.txt', { color: 'blue' })).toEqual([
+      entry('/a.txt', { meta: { id: '1', color: 'blue' } }),
+    ]);
+  });
+
+  test('returns null if there is nothing to change', () => {
+    expect(applyMetaToIndex([entry('/a.txt')], '/b.txt', {})).toBeNull();
+    expect(applyMetaToIndex(undefined, '/a.txt', {})).toBeNull();
   });
 });

@@ -40,6 +40,7 @@ import {
   applyBulkUpdateToIndex,
   applyCreateToIndex,
   applyDeleteToIndex,
+  applyMetaToIndex,
   applyUpdateToIndex,
 } from '-/utils/indexReflect';
 import useFirstRender from '-/utils/useFirstRender';
@@ -412,21 +413,8 @@ export const LocationIndexContextProvider = ({
   }
 
   function reflectUpdateSidecarMeta(path: string, entryMeta: Object) {
-    if (!index.current || index.current.length < 1) {
-      return;
-    }
-    setIndex(
-      index.current.map((i) => {
-        if (i.path === path) {
-          return {
-            ...i,
-            meta: { ...(i.meta && i.meta), ...entryMeta },
-          };
-        }
-        return i;
-      }),
-      currentLocation,
-    );
+    const next = applyMetaToIndex(index.current, path, entryMeta);
+    if (next) setIndex(next, currentLocation);
   }
 
   function isWalking() {
@@ -877,6 +865,57 @@ export const LocationIndexContextProvider = ({
     return fuse;
   }
 
+  /**
+   * The full text index of a location with absolute paths as keys, undefined if
+   * the location has none
+   */
+  async function readFullTextFromDisk(
+    location: CommonLocation,
+  ): Promise<Record<string, string> | undefined> {
+    try {
+      const locationPath = await getLocationPath(location);
+      const ftPath = getMetaFullTextFilePath(locationPath);
+      // loadTextFilePromise returns undefined for non-existent files
+      // (Electron main swallows ENOENT) — no separate existence check
+      // needed, which saves a round-trip on S3/cloud locations.
+      const ftContent = await location.loadTextFilePromise(ftPath);
+      if (!ftContent) {
+        return undefined;
+      }
+      const trimmed = ftContent.trim();
+      let ftMap: Record<string, string>;
+      if (trimmed.startsWith('{') && !trimmed.startsWith('{"p"')) {
+        try {
+          ftMap = JSON.parse(trimmed);
+        } catch (e) {
+          ftMap = parseFullTextJsonl(ftContent);
+        }
+      } else {
+        ftMap = parseFullTextJsonl(ftContent);
+      }
+      if (!ftMap || typeof ftMap !== 'object') {
+        return undefined;
+      }
+      // Fulltext stores relative paths; index entries have absolute
+      // paths after enhanceDirectoryIndex. Convert keys to absolute
+      // so mergeFullTextIntoIndex matches by entry.path.
+      // Defensive: legacy tsft.jsonl files (from before persist
+      // normalization) may contain absolute keys — cleanRootPath
+      // first so the subsequent join doesn't double the prefix.
+      const sep = location.getDirSeparator();
+      const absoluteFtMap: Record<string, string> = {};
+      for (const [storedKey, content] of Object.entries(ftMap)) {
+        const relPath = cleanRootPath(storedKey, locationPath, sep);
+        absoluteFtMap[joinPaths(sep, locationPath, relPath)] = content;
+      }
+      return absoluteFtMap;
+    } catch (e: any) {
+      // tsft.jsonl may not exist (no fulltext indexing enabled)
+      console.log('No fulltext index found (tsft.jsonl)', e?.message || e);
+      return undefined;
+    }
+  }
+
   function loadFullTextIfNeeded(
     searchIndex: TS.FileSystemEntry[],
   ): Promise<void> {
@@ -893,51 +932,14 @@ export const LocationIndexContextProvider = ({
     }
 
     const loadPromise = (async () => {
-      try {
-        const locationPath = await getLocationPath(currentLocation);
-        const ftPath = getMetaFullTextFilePath(locationPath);
-        // loadTextFilePromise returns undefined for non-existent files
-        // (Electron main swallows ENOENT) — no separate existence check
-        // needed, which saves a round-trip on S3/cloud locations.
-        const ftContent = await currentLocation.loadTextFilePromise(ftPath);
-        if (ftContent) {
-          const trimmed = ftContent.trim();
-          let ftMap: Record<string, string>;
-          if (trimmed.startsWith('{') && !trimmed.startsWith('{"p"')) {
-            try {
-              ftMap = JSON.parse(trimmed);
-            } catch (e) {
-              ftMap = parseFullTextJsonl(ftContent);
-            }
-          } else {
-            ftMap = parseFullTextJsonl(ftContent);
-          }
-
-          if (ftMap && typeof ftMap === 'object') {
-            // Fulltext stores relative paths; index entries have absolute
-            // paths after enhanceDirectoryIndex. Convert keys to absolute
-            // so mergeFullTextIntoIndex matches by entry.path.
-            // Defensive: legacy tsft.jsonl files (from before persist
-            // normalization) may contain absolute keys — cleanRootPath
-            // first so the subsequent join doesn't double the prefix.
-            const sep = currentLocation.getDirSeparator();
-            const absoluteFtMap: Record<string, string> = {};
-            for (const [storedKey, content] of Object.entries(ftMap)) {
-              const relPath = cleanRootPath(storedKey, locationPath, sep);
-              const absPath = joinPaths(sep, locationPath, relPath);
-              absoluteFtMap[absPath] = content as string;
-            }
-            fullTextMap.current = absoluteFtMap;
-            mergeFullTextIntoIndex(searchIndex, absoluteFtMap);
-            // Invalidate caches that were built without textContent
-            enhancedIndex.current = undefined;
-            fuseInstance.current = undefined;
-            fuseEntriesRef.current = undefined;
-          }
-        }
-      } catch (e: any) {
-        // tsft.jsonl may not exist (no fulltext indexing enabled)
-        console.log('No fulltext index found (tsft.jsonl)', e?.message || e);
+      const ftMap = await readFullTextFromDisk(currentLocation);
+      if (ftMap) {
+        fullTextMap.current = ftMap;
+        mergeFullTextIntoIndex(searchIndex, ftMap);
+        // Invalidate caches that were built without textContent
+        enhancedIndex.current = undefined;
+        fuseInstance.current = undefined;
+        fuseEntriesRef.current = undefined;
       }
       fullTextLoaded.current = true;
     })();
@@ -1138,6 +1140,18 @@ export const LocationIndexContextProvider = ({
           undefined,
           !!searchQuery.forceIndexing,
         );
+      }
+      // The index file has no text content. getSearchResults adds it only to the
+      // loaded index of the current location.
+      if (
+        searchQuery.textQuery?.length > 1 &&
+        Array.isArray(directoryIndex) &&
+        !directoryIndex.some((entry) => entry.textContent)
+      ) {
+        const ftMap = await readFullTextFromDisk(location);
+        if (ftMap) {
+          mergeFullTextIntoIndex(directoryIndex, ftMap);
+        }
       }
       const results = await getSearchResults(directoryIndex, searchQuery);
       if (results.length > 0) {

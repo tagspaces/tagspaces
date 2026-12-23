@@ -32,6 +32,7 @@ import {
   addSearchCommand,
   createSavedSearch,
   emptyFolderName,
+  rebuildIndex,
   searchEngine,
   testFilename,
 } from './search.helpers';
@@ -239,6 +240,9 @@ test.describe('TST06 - Test Search in file structure:', () => {
     await clickOn('#searchButton');
     // expect to not exist other than jpg files extensions like txt
     await expectElementExist(getGridFileSelector('sample.pdf'), false, 5000);
+    // saving the search opened the quick access panel, the setup of the next
+    // test needs the location manager
+    await clickOn('[data-tid=locationManager]');
   });
 
   test('TST0626 - Search actions - execute query from search history [web,s3,electron,_pro]', async () => {
@@ -253,17 +257,24 @@ test.describe('TST06 - Test Search in file structure:', () => {
   });
 
   test('TST0627 - Search q. comp - AND tag NOT tag OR tag [web,s3,electron]', async () => {
+    // Tagging renames the file and the grid scrolls to it. A click on the next
+    // file can land in between and do nothing, so repeat it.
+    async function openSampleFile(fileExt) {
+      await expect(async () => {
+        await clickOn(getGridFileSelector('sample.' + fileExt));
+        await expectElementExist(
+          '[data-tid=OpenedTID' + dataTidFormat('sample.' + fileExt) + ']',
+          true,
+          3000,
+        );
+      }).toPass({ timeout: 20000 });
+    }
     // Add 3 files tags
     const file1 = 'txt';
     const tags1 = ['test-tag1'];
     const tags2 = ['test-tag1', 'test-tag2'];
     const tags3 = ['test-tag2', 'test-tag3'];
-    await clickOn(getGridFileSelector('sample.' + file1));
-    await expectElementExist(
-      '[data-tid=OpenedTID' + dataTidFormat('sample.' + file1) + ']',
-      true,
-      5000,
-    );
+    await openSampleFile(file1);
     await AddRemoveTagsToSelectedFiles('grid', tags1, true);
 
     await expectElementSelected(
@@ -273,12 +284,7 @@ test.describe('TST06 - Test Search in file structure:', () => {
     );
 
     const file2 = 'jpg';
-    await clickOn(getGridFileSelector('sample.' + file2));
-    await expectElementExist(
-      '[data-tid=OpenedTID' + dataTidFormat('sample.' + file2) + ']',
-      true,
-      5000,
-    );
+    await openSampleFile(file2);
     await AddRemoveTagsToSelectedFiles('grid', tags2, true);
 
     await expectElementSelected(
@@ -287,12 +293,7 @@ test.describe('TST06 - Test Search in file structure:', () => {
     );
 
     const file3 = 'gif';
-    await clickOn(getGridFileSelector('sample.' + file3));
-    await expectElementExist(
-      '[data-tid=OpenedTID' + dataTidFormat('sample.' + file3) + ']',
-      true,
-      5000,
-    );
+    await openSampleFile(file3);
     await AddRemoveTagsToSelectedFiles('grid', tags3, true);
 
     await expectElementSelected(
@@ -330,13 +331,21 @@ test.describe('TST06 - Test Search in file structure:', () => {
     await expectElementExist(getFileName(file3, tags3), false, 5000);
   });
 
-  test('TST0629 - Search q. comp - file size [web,s3,electron,_pro]', async () => {
-    /*await openFolder('empty_folder');
-    await expectElementExist(
-      getGridFileSelector('empty_file.html'),
-      true,
-      8000,
-    );*/
+  test('TST0629 - Search q. comp - file size [web,s3,electron,_pro]', async ({
+    isS3,
+    testDataDir,
+  }) => {
+    // the reset after every test removes the file created at the start, and
+    // the index can still have the files of the previous test
+    if (isS3) {
+      await createFileS3();
+    } else {
+      await createLocalFile(testDataDir);
+    }
+    await clickOn('[data-tid=toggleSearch]');
+    await clickOn('[data-tid=advancedSearch]');
+    await rebuildIndex();
+    await clickOn('[data-tid=closeSearchTID]');
 
     await addSearchCommand('si:', false);
     await clickOn('#textQuery-option-0');
@@ -502,7 +511,8 @@ test.describe('TST06 - Test Search in file structure:', () => {
     await setSettings('[data-tid=settingsSetPersistTagsInSidecarFile]', true);
     const tag = 'test-tag10';
     const fileName = 'sample';
-    const fileExt = 'jpg';
+    // not sample.jpg: TST0627 renames it, so it can be missing in the index
+    const fileExt = 'png';
     await openFile(fileName + '.' + fileExt, 'showPropertiesTID');
     await AddRemovePropertiesTags([tag], {
       add: true,
@@ -516,6 +526,38 @@ test.describe('TST06 - Test Search in file structure:', () => {
       true,
       5000,
     );
+  });
+
+  test('TST0651 - Automatic search refresh keeps a filter that is being typed [web,s3,electron]', async () => {
+    // the refresh needs an executed search and a loaded index; the tags are
+    // not used by other tests, whose tags can still be in the index
+    await addSearchCommand('+refresh-tag1', true);
+    await expectElementExist('[data-tid=searchNoResultsTID]', true, 5000);
+    // a completed filter schedules the refresh, start the next filter before
+    // it runs
+    await addSearchCommand('+refresh-tag2', false);
+    await global.client.type('#textQuery', '-');
+    await global.client.waitForTimeout(700);
+    await global.client.type('#textQuery', 'refresh-tag3');
+    await global.client.keyboard.press('Enter');
+    await expectElementExist('[data-tid=close-refresh-tag3]', true, 3000);
+  });
+
+  test('TST0652 - Automatic search refresh keeps an opened filter menu [web,s3,electron]', async () => {
+    // the refresh needs an executed search and a loaded index
+    await addSearchCommand('t:', false);
+    await clickOn('#textQuery-option-1'); // images
+    await global.client.keyboard.press('Enter');
+    await expectElementExist(getGridFileSelector('sample.png'), true, 5000);
+    await expectElementExist(getGridFileSelector('sample.md'), false, 5000);
+    await global.client.waitForTimeout(500); // the refresh for "images"
+    await clickOn('[data-tid^=menutype_]');
+    await clickOn('#textQuery-option-2'); // notes, schedules the refresh
+    // open the menu again before the refresh runs
+    await clickOn('[data-tid^=menutype_]');
+    await expectElementExist(getGridFileSelector('sample.md'), true, 5000);
+    await global.client.waitForTimeout(300);
+    await expectElementExist('#textQuery-option-2', true, 1000);
   });
 
   test('TST0648 - Advanced search settings survive closing the panel; no-results suggestions [web,s3,electron]', async () => {
@@ -541,13 +583,13 @@ test.describe('TST06 - Test Search in file structure:', () => {
     await addSearchCommand('t:', false);
     await clickOn('#textQuery-option-1'); // images
     await global.client.keyboard.press('Enter');
-    await expectElementExist(getGridFileSelector('sample.jpg'), true, 5000);
+    await expectElementExist(getGridFileSelector('sample.png'), true, 5000);
     await expectElementExist(getGridFileSelector('sample.md'), false, 5000);
     // switch the type chip to notes; the results update on their own
     await clickOn('[data-tid=menutype_images]');
     await clickOn('#textQuery-option-2'); // notes
     await expectElementExist(getGridFileSelector('sample.md'), true, 5000);
-    await expectElementExist(getGridFileSelector('sample.jpg'), false, 5000);
+    await expectElementExist(getGridFileSelector('sample.png'), false, 5000);
   });
 
   test('TST0650 - Type filter excludes folders, also together with a text query [web,s3,electron]', async () => {

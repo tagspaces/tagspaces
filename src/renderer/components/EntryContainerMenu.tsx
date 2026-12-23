@@ -78,7 +78,8 @@ function EntryContainerMenu(props: Props) {
   const keyBindings = useSelector(getKeyBindingObject);
   const { openRenameEntryDialog } = useMenuContext();
   const { currentLocation } = useCurrentLocationContext();
-  const { deleteFile, downloadFsEntry } = useIOActionsContext();
+  const { deleteDirectory, deleteFile, downloadFsEntry } =
+    useIOActionsContext();
   const { openConfirmDialog } = useNotificationContext();
   const desktopMode = useSelector(isDesktopMode);
   const hideProFeatures: boolean = useSelector(isHideProFeatures);
@@ -121,7 +122,9 @@ function EntryContainerMenu(props: Props) {
       content,
       (result) => {
         if (result) {
-          return deleteFile(openedEntry.path, openedEntry.uuid);
+          return openedEntry.isFile
+            ? deleteFile(openedEntry.path, openedEntry.uuid)
+            : deleteDirectory(openedEntry.path);
         }
       },
       'cancelDeleteTID',

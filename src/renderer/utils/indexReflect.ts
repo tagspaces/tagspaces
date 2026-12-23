@@ -9,6 +9,7 @@
 
 import AppConfig from '-/AppConfig';
 import { TS } from '-/tagspaces.namespace';
+import { cleanFrontDirSeparator } from '@tagspaces/tagspaces-common/paths';
 
 /**
  * Pure transforms that the `reflect*Entry` hook helpers in
@@ -38,6 +39,22 @@ function isInMetaFolder(path: string): boolean {
 }
 
 /**
+ * On S3 the paths in the index start with a slash (see enhanceDirectoryIndex),
+ * those of the changed entries do not. Compare paths only by this key.
+ */
+const pathKey = (path: string): string => cleanFrontDirSeparator(path);
+
+/** The entry with its path in the form used by the index */
+function toIndexEntry(
+  entry: TS.FileSystemEntry,
+  indexPath: string,
+): TS.FileSystemEntry {
+  return indexPath.startsWith('/') && !entry.path.startsWith('/')
+    ? { ...entry, path: `/${entry.path}` }
+    : entry;
+}
+
+/**
  * Remove the entry at `path` (exact match). Returns the filtered array,
  * or `null` if the entry isn't in the current index / index is empty.
  *
@@ -50,7 +67,8 @@ export function applyDeleteToIndex(
   path: string,
 ): TS.FileSystemEntry[] | null {
   if (!current || current.length < 1) return null;
-  const next = current.filter((entry) => entry.path !== path);
+  const key = pathKey(path);
+  const next = current.filter((entry) => pathKey(entry.path) !== key);
   return next.length === current.length ? null : next;
 }
 
@@ -65,8 +83,9 @@ export function applyCreateToIndex(
 ): TS.FileSystemEntry[] | null {
   if (!current || current.length < 1) return null;
   if (isInMetaFolder(newEntry.path)) return null;
-  if (current.some((entry) => entry.path === newEntry.path)) return null;
-  return [...current, newEntry];
+  const key = pathKey(newEntry.path);
+  if (current.some((entry) => pathKey(entry.path) === key)) return null;
+  return [...current, toIndexEntry(newEntry, current[0].path)];
 }
 
 /**
@@ -85,14 +104,14 @@ export function applyBulkCreateToIndex(
   if (!newEntries || newEntries.length === 0) return null;
   const existingPaths = new Set<string>();
   for (let i = 0; i < current.length; i += 1) {
-    existingPaths.add(current[i].path);
+    existingPaths.add(pathKey(current[i].path));
   }
   const toAdd: TS.FileSystemEntry[] = [];
   for (let i = 0; i < newEntries.length; i += 1) {
     const e = newEntries[i];
-    if (e && !isInMetaFolder(e.path) && !existingPaths.has(e.path)) {
-      existingPaths.add(e.path);
-      toAdd.push(e);
+    if (e && !isInMetaFolder(e.path) && !existingPaths.has(pathKey(e.path))) {
+      existingPaths.add(pathKey(e.path));
+      toAdd.push(toIndexEntry(e, current[0].path));
     }
   }
   if (toAdd.length === 0) return null;
@@ -110,8 +129,29 @@ export function applyUpdateToIndex(
   newEntry: TS.FileSystemEntry,
 ): TS.FileSystemEntry[] | null {
   if (!current || current.length < 1) return null;
-  if (!current.some((entry) => entry.path === oldPath)) return null;
-  return current.map((entry) => (entry.path === oldPath ? newEntry : entry));
+  const key = pathKey(oldPath);
+  if (!current.some((entry) => pathKey(entry.path) === key)) return null;
+  return current.map((entry) =>
+    pathKey(entry.path) === key ? toIndexEntry(newEntry, entry.path) : entry,
+  );
+}
+
+/**
+ * Merge `meta` into the meta of the entry at `path`. Returns the new array, or
+ * `null` if no entry matches `path`.
+ */
+export function applyMetaToIndex(
+  current: Index,
+  path: string,
+  meta: Object,
+): TS.FileSystemEntry[] | null {
+  const key = pathKey(path);
+  const entry = current?.find((e) => pathKey(e.path) === key);
+  if (!entry) return null;
+  return applyUpdateToIndex(current, path, {
+    ...entry,
+    meta: { ...entry.meta, ...meta },
+  });
 }
 
 /**
@@ -130,7 +170,7 @@ export function applyBulkUpdateToIndex(
   for (let i = 0; i < updates.length; i += 1) {
     const u = updates[i];
     if (u && u.oldPath && u.entry) {
-      byOldPath.set(u.oldPath, u.entry);
+      byOldPath.set(pathKey(u.oldPath), u.entry);
     }
   }
   if (byOldPath.size === 0) return null;
@@ -138,9 +178,9 @@ export function applyBulkUpdateToIndex(
   const next: TS.FileSystemEntry[] = new Array(current.length);
   for (let i = 0; i < current.length; i += 1) {
     const e = current[i];
-    const repl = byOldPath.get(e.path);
+    const repl = byOldPath.get(pathKey(e.path));
     if (repl) {
-      next[i] = repl;
+      next[i] = toIndexEntry(repl, e.path);
       changed = true;
     } else {
       next[i] = e;

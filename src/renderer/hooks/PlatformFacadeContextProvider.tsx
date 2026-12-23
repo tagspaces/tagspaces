@@ -37,6 +37,7 @@ import { useCurrentLocationContext } from '-/hooks/useCurrentLocationContext';
 import { useDirectoryContentContext } from '-/hooks/useDirectoryContentContext';
 import AppConfig from '-/AppConfig';
 import { CommonLocation } from '-/utils/CommonLocation';
+import { DeleteResult, deleteAll } from '-/utils/deleteEntries';
 
 interface PlatformParms {
   path: string;
@@ -139,7 +140,10 @@ type PlatformFacadeContextData = {
     ) => void,
     reflect?: boolean | TS.ActionSource,
   ) => Promise<TS.FileSystemEntry>;
-  deleteEntriesPromise: (...paths: TS.FileSystemEntry[]) => Promise<boolean>;
+  /** Never rejects, check `failed` of the result */
+  deleteEntriesPromise: (
+    ...entries: TS.FileSystemEntry[]
+  ) => Promise<DeleteResult>;
   setFolderThumbnailPromise: (
     filePath: string,
     force?: boolean,
@@ -717,25 +721,23 @@ export const PlatformFacadeContextProvider = ({
       });
   }
 
-  function deleteEntriesPromise(
+  async function deleteEntriesPromise(
     ...entries: TS.FileSystemEntry[]
-  ): Promise<boolean> {
-    if (entries.length > 0) {
-      const entriesPaths = entries.map((e) => e.path);
-      ignoreByWatcher(...entriesPaths);
-      const promises = entries.map((e) => {
-        if (e.isFile) {
-          return getLocation(e).deleteFilePromise(e.path, useTrashCan);
-        }
-        return getLocation(e).deleteDirectoryPromise(e.path, useTrashCan);
-      });
-      return executePromisesInBatches(promises).then((success) => {
-        reflectDeleteEntries(...entries);
-        deignoreByWatcher(...entriesPaths);
-        return !success.some((element) => !element);
-      });
+  ): Promise<DeleteResult> {
+    const entriesPaths = entries.map((e) => e.path);
+    ignoreByWatcher(...entriesPaths);
+    const result = await deleteAll(entries, (e) =>
+      e.isFile
+        ? getLocation(e).deleteFilePromise(e.path, useTrashCan)
+        : getLocation(e).deleteDirectoryPromise(e.path, useTrashCan),
+    );
+    // only what is really gone: this removes the entries from the views and
+    // the search index
+    if (result.deleted.length > 0) {
+      reflectDeleteEntries(...result.deleted);
     }
-    return Promise.resolve(false);
+    deignoreByWatcher(...entriesPaths);
+    return result;
   }
 
   /*function loadTextFilePromise(

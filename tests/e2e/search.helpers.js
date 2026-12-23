@@ -41,6 +41,23 @@ export async function addSearchCommand(
   }
 }
 /**
+ * "Rebuild index" in the advanced search header does a full re-index of the
+ * current location. Waits until it has finished (the button is disabled while
+ * indexing). The advanced search has to be open.
+ */
+export async function rebuildIndex() {
+  await clickOn('[data-tid=rebuildIndexTID]');
+  await global.client
+    .waitForSelector('[data-tid=rebuildIndexTID]:disabled', {
+      timeout: 3000,
+    })
+    .catch(() => {}); // a tiny index can finish before we look
+  await global.client.waitForSelector('[data-tid=rebuildIndexTID]:enabled', {
+    timeout: 60000,
+  });
+}
+
+/**
  * @param filename
  * @param options = {
  *     tagName: true
@@ -69,18 +86,7 @@ export async function searchEngine(
     }
 
     if (options.reindexing) {
-      // "Rebuild index" in the advanced search header does a full re-index
-      // of the current location; wait until it has finished (the button is
-      // disabled while indexing) before searching.
-      await clickOn('[data-tid=rebuildIndexTID]');
-      await global.client
-        .waitForSelector('[data-tid=rebuildIndexTID]:disabled', {
-          timeout: 3000,
-        })
-        .catch(() => {}); // a tiny index can finish before we look
-      await global.client.waitForSelector('[data-tid=rebuildIndexTID]:enabled', {
-        timeout: 60000,
-      });
+      await rebuildIndex();
     }
     if (options.searchType) {
       await clickOn('[data-tid=' + options.searchType + ']');

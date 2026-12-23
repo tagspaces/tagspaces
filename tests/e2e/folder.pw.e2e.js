@@ -115,8 +115,8 @@ test.afterAll(async () => {
 });
 
 test.afterEach(async ({ isS3, testDataDir }, testInfo) => {
-  // these tests fill empty_folder outside of the app
-  if (/TST01(2[1-9]|3\d)/.test(testInfo.title)) {
+  // these tests delete empty_folder or fill it outside of the app
+  if (/TST01(12|2[1-9]|3\d|40)/.test(testInfo.title)) {
     await testDataRefresh(isS3, testDataDir);
   }
   /*if (testInfo.status !== testInfo.expectedStatus) {
@@ -334,6 +334,31 @@ test.describe('TST01 - Folder management', () => {
       false,
       5000,
     );
+  });
+
+  test('TST0140 - A file that cannot be deleted stays, with its tags [electron]', async ({
+    testDataDir,
+  }) => {
+    // the read-only flag of a folder does not protect its files on Windows
+    test.skip(process.platform === 'win32');
+    const folder = pathLib.join(testDataDir, 'empty_folder');
+    const file = pathLib.join(folder, 'locked.txt');
+    const sidecar = pathLib.join(folder, '.ts', 'locked.txt.json');
+    await fse.outputFile(file, 'locked');
+    await fse.outputJson(sidecar, { tags: [{ title: 'keep' }] });
+    await fse.chmod(folder, 0o555);
+    try {
+      await global.client.dblclick('[data-tid=fsEntryName_empty_folder]');
+      await deleteFileFromMenu(getGridFileSelector('locked.txt'));
+      await expect(
+        global.client.getByText("Deleting Entries 'locked.txt' failed."),
+      ).toBeVisible({ timeout: 5000 });
+      await expectElementExist(getGridFileSelector('locked.txt'), true, 5000);
+      expect(await fse.pathExists(file)).toBe(true);
+      expect(await fse.pathExists(sidecar)).toBe(true);
+    } finally {
+      await fse.chmod(folder, 0o755);
+    }
   });
 
   test.skip('TST0113 - Delete not empty folder to trashcan [electron]', async () => {});

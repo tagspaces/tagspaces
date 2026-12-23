@@ -445,7 +445,7 @@ export const IOActionsContextProvider = ({
   function deleteEntries(...entries: TS.FileSystemEntry[]): Promise<boolean> {
     if (entries && entries.length > 0) {
       return deleteEntriesPromise(...entries)
-        .then(async (success) => {
+        .then(async ({ deleted, failed }) => {
           // Await sidecar + thumbnail + revisions cleanup before reporting the
           // delete as complete. Previously deleteMeta() was fire-and-forget, so
           // the delete resolved (and the UI updated) while `.ts/<name>.json` /
@@ -455,31 +455,30 @@ export const IOActionsContextProvider = ({
           // lagging deleteMeta() subsequently wiped the freshly uploaded file's
           // metadata/thumb and emitted stray `delete` reflect actions — most
           // visibly breaking re-upload in the Kanban perspective.
+          // Files that could not be deleted keep their tags and revisions.
           await Promise.all(
-            entries
+            deleted
               .filter((e) => e.isFile)
               .map((e) => deleteMeta(e.path, e.uuid)),
           );
-          const fileNames = entries.map((e) => e.name).join(' ');
-          if (success) {
-            showNotification(
-              t('deletingEntriesSuccessful', {
-                dirPath: fileNames,
-              }),
-              'default',
-              true,
-            );
-          } else {
+          if (failed.length > 0) {
             showNotification(
               t('deletingEntriesFailed', {
-                dirPath: fileNames,
+                dirPath: failed.map((e) => e.name).join(' '),
               }),
-              'default',
+              'error',
               true,
             );
+            return false;
           }
-
-          return success;
+          showNotification(
+            t('deletingEntriesSuccessful', {
+              dirPath: deleted.map((e) => e.name).join(' '),
+            }),
+            'default',
+            true,
+          );
+          return true;
         })
         .catch((err) => {
           console.log('Deleting failed', err);
@@ -490,7 +489,10 @@ export const IOActionsContextProvider = ({
 
   function deleteDirectory(directoryPath: string) {
     return deleteEntriesPromise(currentLocation.toFsEntry(directoryPath, false))
-      .then(() => {
+      .then(({ failed }) => {
+        if (failed.length > 0) {
+          throw new Error(directoryPath);
+        }
         showNotification(
           t(
             'deletingDirectorySuccessfull' as any,
@@ -569,7 +571,10 @@ export const IOActionsContextProvider = ({
         ),
         currentLocation.toFsEntry(metaContentPath, true),
       )
-        .then(() => {
+        .then(({ failed }) => {
+          if (failed.length > 0) {
+            return false;
+          }
           console.log(
             'Cleaning revisions meta file and thumb successful for ' + filePath,
           );
@@ -589,7 +594,11 @@ export const IOActionsContextProvider = ({
       currentLocation?.getDirSeparator(),
     );
     return deleteEntriesPromise(currentLocation.toFsEntry(filePath, true))
-      .then(() => {
+      .then(({ failed }) => {
+        if (failed.length > 0) {
+          // keep the metadata of the file
+          throw new Error(filePath);
+        }
         showNotification(
           `Deleting file ${fileName} successful.`,
           'default',

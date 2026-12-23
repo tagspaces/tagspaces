@@ -81,6 +81,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
 import { actions as AppActions, AppDispatch } from '../reducers/app';
@@ -189,6 +190,11 @@ function SearchAutocomplete(props: Props) {
    * instead of leaving the plain folder listing on screen
    */
   const filterChosen = useRef<boolean>(false);
+  /**
+   * true while the options of a chip, opened by a click on it, are shown: the
+   * delayed auto-run of an earlier change must not close them
+   */
+  const chipMenuOpened = useRef<boolean>(false);
   const autoRunTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   /** refreshed every render, so the delayed call sees the latest state */
   const autoRun = useRef<() => void>(() => {});
@@ -346,7 +352,7 @@ function SearchAutocomplete(props: Props) {
             actionValues.current,
             false,
           );
-          isOpen.current = false;
+          isOpen.current = isOpen.current && chipMenuOpened.current;
           forceUpdate();
         }
         if (searchQuery.executeSearch) {
@@ -388,6 +394,10 @@ function SearchAutocomplete(props: Props) {
     if (
       searchBoxing === scope.global ||
       isIndexing !== undefined ||
+      // the next filter is being typed ("-" waits for its tag name): a run
+      // would rebuild the chips without it and turn the name into plain text.
+      // Completing or removing that chip schedules a new run.
+      haveEmptyAction() ||
       // a re-run needs the in-memory index; the first run after picking a
       // filter loads it like any search does
       !(hasSearched.current ? hasIndex : filterChosen.current)
@@ -395,7 +405,9 @@ function SearchAutocomplete(props: Props) {
       return;
     }
     if (haveSearchFilters(buildSearchQuery())) {
-      executeSearch();
+      // The new query overwrites chips and typed text in effects. Apply it in
+      // one go, so no key press gets in between and is lost.
+      flushSync(executeSearch);
     }
   };
 
@@ -407,6 +419,7 @@ function SearchAutocomplete(props: Props) {
 
   const closeDropdown = () => {
     isOpen.current = false;
+    chipMenuOpened.current = false;
     forceUpdate();
   };
 
@@ -1437,6 +1450,7 @@ function SearchAutocomplete(props: Props) {
   }
 
   function handleChange(event: Object, selected: Array<any>, reason: string) {
+    chipMenuOpened.current = false;
     if (reason === 'selectOption') {
       actionValues.current = execActions(selected, actionValues.current, true);
       forceUpdate();
@@ -1752,6 +1766,7 @@ function SearchAutocomplete(props: Props) {
                     <TsButton
                       tooltip={option}
                       onClick={() => {
+                        chipMenuOpened.current = true;
                         changeOptions(action.action, false);
                       }}
                       color="inherit"
@@ -1904,10 +1919,7 @@ function SearchAutocomplete(props: Props) {
               <TsTextField
                 {...params}
                 sx={{ overflow: 'auto', maxHeight: '40px' }}
-                onBlur={() => {
-                  isOpen.current = false;
-                  forceUpdate();
-                }}
+                onBlur={closeDropdown}
                 onFocus={() => {
                   isOpen.current = true;
                   forceUpdate();
