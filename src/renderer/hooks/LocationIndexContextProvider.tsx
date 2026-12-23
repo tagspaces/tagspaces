@@ -34,6 +34,7 @@ import { prepareIndex, fuseOptions } from '@tagspaces/tagspaces-search';
 import Fuse from 'fuse.js';
 import { TS } from '-/tagspaces.namespace';
 import { CommonLocation } from '-/utils/CommonLocation';
+import { createDeferredWrite } from '-/utils/deferredWrite';
 import {
   applyBulkCreateToIndex,
   applyBulkUpdateToIndex,
@@ -128,6 +129,9 @@ export const LocationIndexContext = createContext<LocationIndexContextData>({
   reflectUpdateSidecarMeta: () => {},
 });
 
+/** Changes of the index within this time (ms) are written together */
+const INDEX_WRITE_DELAY = 2000;
+
 export type LocationIndexContextProviderProps = {
   children: React.ReactNode;
 };
@@ -185,7 +189,37 @@ export const LocationIndexContextProvider = ({
   // in the same tick don't both fetch+merge the same tsft.jsonl.
   const fullTextLoadPromise = useRef<Promise<void> | undefined>(undefined);
 
+  // Every change of a file changes the index. The whole index is written, or
+  // uploaded, so the changes of a short time are combined.
+  const persistChangedIndex = useRef(undefined);
+  persistChangedIndex.current = (
+    locationID: string,
+    changed: { path: string; index: TS.FileSystemEntry[] },
+  ) =>
+    // the location can be removed in the meantime
+    findLocation(locationID)
+      ? persistIndex({ path: changed.path, locationID }, changed.index)
+      : Promise.resolve(false);
+  const indexWrites = useRef(
+    createDeferredWrite<{ path: string; index: TS.FileSystemEntry[] }>(
+      (locationID, changed) => persistChangedIndex.current(locationID, changed),
+      INDEX_WRITE_DELAY,
+    ),
+  );
+
   useEffect(() => {
+    const flush = () => {
+      indexWrites.current.flush();
+    };
+    window.addEventListener('pagehide', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
+  }, []);
+
+  useEffect(() => {
+    indexWrites.current.flush();
     if (currentLocationId) {
       clearDirectoryIndex(false);
       maxIndexAge.current = getMaxIndexAge(findLocation());
@@ -265,12 +299,10 @@ export const LocationIndexContextProvider = ({
     } else {
       indexLoadedOn.current = undefined;
     }
-    if (location) {
-      persistIndex(
-        { path: location.path, locationID: location.uuid },
-        index.current,
-      ).then(() => {
-        console.log('index persisted');
+    if (location && !location.isReadOnly && index.current) {
+      indexWrites.current.schedule(location.uuid, {
+        path: location.path,
+        index: index.current,
       });
     }
   }
@@ -297,8 +329,8 @@ export const LocationIndexContextProvider = ({
         location.uuid,
       );
       if (directoryIndex) {
-        // index is up to date
-        setIndex(directoryIndex, location);
+        // index is up to date, no need to write it back
+        setIndex(directoryIndex);
         return true;
       }
     }
@@ -574,11 +606,18 @@ export const LocationIndexContextProvider = ({
     }
 
     if (!loc.isReadOnly) {
-      persistIndex(param, directoryIndex).then((success) => {
-        if (success) {
-          console.log('Index generated in folder: ' + param.path);
-        }
-      });
+      // no older index may be written before this one is
+      await indexWrites.current.hold(param.locationID);
+      persistIndex(param, directoryIndex)
+        .then((success) => {
+          if (success) {
+            console.log('Index generated in folder: ' + param.path);
+          }
+        })
+        .catch((err) => {
+          console.log('Error saving the index for ' + param.path, err);
+        })
+        .finally(() => indexWrites.current.release(param.locationID));
     }
     return enhanceDirectoryIndex(directoryIndex, param.locationID, param.path);
   }
@@ -594,16 +633,26 @@ export const LocationIndexContextProvider = ({
     const indexFilePath = getMetaIndexFilePath(param.path);
 
     ignoreByWatcher(indexFilePath);
-    return createDirectoryIndex(
-      param,
-      extractText,
-      ignorePatterns,
-      enableWS,
-      isWalking,
-      extractLinks,
-      forceFullReindex,
-    )
+    // The incremental update starts from the index on the disk. Changes made
+    // until the new index is ready must not replace it.
+    return indexWrites.current
+      .hold(param.locationID)
+      .then(() =>
+        createDirectoryIndex(
+          param,
+          extractText,
+          ignorePatterns,
+          enableWS,
+          isWalking,
+          extractLinks,
+          forceFullReindex,
+        ),
+      )
       .then((index) => {
+        if (Array.isArray(index)) {
+          // must not be replaced by the index from before
+          indexWrites.current.discard(param.locationID);
+        }
         deignoreByWatcher(indexFilePath);
         return index;
       })
@@ -611,6 +660,10 @@ export const LocationIndexContextProvider = ({
         //lastError.current = err;
         console.log('Error loading text content ' + err);
         return false; //switchCurrentLocationType();
+      })
+      .finally(() => {
+        // after a failure this writes the changes that were waiting
+        indexWrites.current.release(param.locationID);
       });
   }
 
@@ -1262,10 +1315,11 @@ export const LocationIndexContextProvider = ({
     });
   }
 
-  function loadIndexFromDisk(
+  async function loadIndexFromDisk(
     folderPath: string,
     locationID: string,
   ): Promise<TS.FileSystemEntry[]> {
+    await indexWrites.current.flush();
     const loc = findLocation(locationID);
     if (loc) {
       const folderIndexPath =
@@ -1307,7 +1361,7 @@ export const LocationIndexContextProvider = ({
           return undefined;
         });
     }
-    return Promise.resolve(undefined);
+    return undefined;
   }
 
   const context = {

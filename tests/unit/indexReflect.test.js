@@ -282,3 +282,34 @@ describe('applyBulkUpdateToIndex', () => {
     expect(updates).toEqual(updatesSnapshot);
   });
 });
+
+describe('files of the metadata folder', () => {
+  const index = [entry('docs/a.jpg')];
+
+  test('are not added to the index', () => {
+    for (const path of [
+      '.ts/a.jpg.jpg',
+      'docs/.ts/a.jpg.jpg',
+      '/docs/.ts/tsm.json',
+      'C:\\docs\\.ts\\a.jpg.jpg',
+      'docs/.ts',
+    ]) {
+      expect(applyCreateToIndex(index, entry(path))).toBeNull();
+      expect(applyBulkCreateToIndex(index, [entry(path)])).toBeNull();
+    }
+  });
+
+  test('do not prevent adding the other files of a batch', () => {
+    expect(
+      applyBulkCreateToIndex(index, [
+        entry('docs/.ts/b.jpg.jpg'),
+        entry('docs/b.jpg'),
+      ]),
+    ).toEqual([entry('docs/a.jpg'), entry('docs/b.jpg')]);
+  });
+
+  test('are recognised by the folder name, not by the file extension', () => {
+    const script = entry('docs/main.ts');
+    expect(applyCreateToIndex(index, script)).toEqual([...index, script]);
+  });
+});

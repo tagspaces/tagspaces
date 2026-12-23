@@ -21,6 +21,7 @@ import {
 } from '-/reducers/settings';
 import { useDirectoryContentContext } from '-/hooks/useDirectoryContentContext';
 import { useEditedTagLibraryContext } from '-/hooks/useEditedTagLibraryContext';
+import useBroadcastChannel from '-/utils/useBroadcastChannel';
 
 type SavedSearchesContextData = {
   searches: TS.SearchQuery[];
@@ -58,27 +59,23 @@ export const SavedSearchesContextProvider = ({
   const showUnixHiddenEntries = useSelector(getShowUnixHiddenEntries);
   const searches = useRef<TS.SearchQuery[]>(getAllSearches());
   const [ignored, forceUpdate] = useReducer((x: number) => x + 1, 0, undefined);
-  const broadcast = new BroadcastChannel('searches-sync');
 
-  useEffect(() => {
-    // Listen for messages from other tabs
-    broadcast.onmessage = (event: MessageEvent) => {
-      const action = event.data as TS.BroadcastMessage;
-      if (instanceId !== action.uuid) {
-        if (action.type === 'searchesChanged') {
-          searches.current = getAllSearches();
-          forceUpdate();
-        }
+  // Listen for messages from other tabs
+  const broadcast = useBroadcastChannel('searches-sync', (action) => {
+    if (instanceId !== action.uuid) {
+      if (action.type === 'searchesChanged') {
+        searches.current = getAllSearches();
+        forceUpdate();
       }
-    };
-  }, []);
+    }
+  });
 
   function sendMessage() {
     const message: TS.BroadcastMessage = {
       uuid: instanceId,
       type: 'searchesChanged',
     };
-    broadcast.postMessage(message);
+    broadcast(message);
   }
 
   function getAllSearches(): TS.SearchQuery[] {

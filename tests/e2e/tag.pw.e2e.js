@@ -10,8 +10,12 @@ import {
   expectElementExist,
   expectMetaFilesExist,
   getGridFileSelector,
+  isAccessDeniedShown,
+  refuseReadingFromS3,
+  setInputKeys,
   setInputValue,
 } from './general.helpers';
+import { getS3File } from '../s3rver/S3DataRefresh';
 import {
   createFileS3,
   createLocalFile,
@@ -451,6 +455,39 @@ test.describe('TST04 - Testing the tag library:', () => {
     );
     await expectElementExist('[data-tid=tagContainer_Stanimir]', false);
     //TODO check in tsl.json content
+  });
+
+  test('TST0432 - Tag groups of a location that cannot be read are not replaced [web,s3,electron,_pro]', async ({
+    isS3,
+    testDataDir,
+  }) => {
+    test.skip(!isS3, 'Only the requests to S3 can be refused');
+    await createLocation({ isS3, testDataDir });
+    await createFileS3('tsl.json', tslContent, '.ts');
+    await checkSettings(
+      '[data-tid=saveTagInLocationTID]',
+      true,
+      '[data-tid=generalSettingsDialog]',
+    );
+    await clickOn('[data-tid=tagLibrary]');
+    await expectElementExist('[data-tid=tagContainer_Stanimir]', true, 10000);
+    const allowReading = await refuseReadingFromS3('.ts/tsl.json');
+    try {
+      await clickOn('[data-tid=tagLibraryMenu]');
+      await clickOn('[data-tid=createNewTagGroup]');
+      await setInputKeys('createTagGroupInput', testGroup);
+      await clickOn('[data-tid=tagGroupLocationTID]');
+      await clickOn('[data-tid=tglocation_' + defaultLocationName + ']');
+      await clickOn('[data-tid=createTagGroupConfirmButton]');
+      const isReported = await isAccessDeniedShown();
+      await global.client.waitForTimeout(1000);
+      expect(JSON.parse(await getS3File('.ts/tsl.json'))).toEqual(
+        JSON.parse(tslContent),
+      );
+      expect(isReported).toBe(true);
+    } finally {
+      await allowReading();
+    }
   });
 
   // Not tagged `web`: the web build intentionally blacklists the `locations`

@@ -41,7 +41,6 @@ import {
 } from '-/reducers/settings';
 import {
   cleanMetaData,
-  executePromisesInBatches,
   instanceId,
   mergeByPath,
   mergeFsEntryMeta,
@@ -53,11 +52,12 @@ import { getS3HttpIssue, s3HttpBlockedKey } from '-/utils/localNetwork';
 import { CommonLocation } from '-/utils/CommonLocation';
 import { arrayBufferToDataURL, updateHistory } from '-/utils/dom';
 import { isOfflineError } from '-/utils/OfflineError';
-import {
-  makeCancelable,
-  useCancelablePerLocation,
-} from '-/utils/useCancelablePerLocation';
+import { FolderLoad, loadFolder } from '-/utils/folderLoad';
+import { createLatestGuard, NavToken } from '-/utils/latestGuard';
+import { runConcurrent } from '-/utils/runConcurrent';
+import { makeCancelable } from '-/utils/useCancelablePerLocation';
 import useFirstRender from '-/utils/useFirstRender';
+import useBroadcastChannel from '-/utils/useBroadcastChannel';
 import {
   cleanFrontDirSeparator,
   cleanTrailingDirSeparator,
@@ -69,6 +69,7 @@ import {
   getThumbFileLocationForDirectory,
   getThumbFileLocationForFile,
   isMeta,
+  extractFileName,
 } from '@tagspaces/tagspaces-common/paths';
 import { enhanceEntry, getUuid } from '@tagspaces/tagspaces-common/utils-io';
 import React, {
@@ -81,6 +82,15 @@ import React, {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
+
+/** Browsers send at most 6 requests at once to one host */
+const MAX_REMOTE_META_REQUESTS = 6;
+const MAX_LOCAL_META_REQUESTS = 50;
+
+/** Whoever holds the link can see the thumbnail until it expires */
+const THUMB_URL_VALID_SECONDS = 86400;
+
+type MetaFiles = Map<string, { path: string; lmdt?: number }>;
 
 type DirectoryContentContextData = {
   currentLocationPath: string;
@@ -134,6 +144,11 @@ type DirectoryContentContextData = {
   setManualDirectoryPerspective: (perspective: string, dir?: string) => void;
   setCurrentDirectoryColor: (color: string) => void;
   setCurrentDirectoryDirs: (dirs: TS.OrderVisibilitySettings[]) => void;
+  getColumnsOfCurrentDirectory: (
+    dirPath: string,
+    locationID: string,
+    withDefaults?: boolean,
+  ) => TS.OrderVisibilitySettings[] | undefined;
   setCurrentDirectoryFiles: (files: TS.OrderVisibilitySettings[]) => void;
   updateCurrentDirEntry: (path: string, entry: TS.FileSystemEntry) => void;
   updateCurrentDirEntries: (
@@ -157,7 +172,17 @@ type DirectoryContentContextData = {
     directoryPath: string,
     dirEntries: TS.FileSystemEntry[],
     pageFiles?: TS.FileSystemEntry[],
+    options?: {
+      metaListing?: Promise<any[] | undefined>;
+      signal?: AbortSignal;
+    },
   ) => Promise<TS.FileSystemEntry[]>;
+  takeMetaListing: (directoryPath: string) => Promise<any[] | undefined>;
+  updateCurrentDirThumbs: (
+    directoryPath: string,
+    files: TS.FileSystemEntry[],
+    signal?: AbortSignal,
+  ) => Promise<void>;
   openIsTruncatedConfirmDialog: () => void;
   closeIsTruncatedConfirmDialog: () => void;
   setThumbnails: (
@@ -198,6 +223,7 @@ export const DirectoryContentContext =
     setManualDirectoryPerspective: undefined,
     setCurrentDirectoryColor: () => {},
     setCurrentDirectoryDirs: () => {},
+    getColumnsOfCurrentDirectory: () => undefined,
     setCurrentDirectoryFiles: () => {},
     updateCurrentDirEntry: () => {},
     updateCurrentDirEntries: () => {},
@@ -211,6 +237,8 @@ export const DirectoryContentContext =
     currentPerspective: undefined,
     getAllPropertiesPromise: undefined,
     loadCurrentDirMeta: undefined,
+    takeMetaListing: undefined,
+    updateCurrentDirThumbs: undefined,
     openIsTruncatedConfirmDialog: undefined,
     closeIsTruncatedConfirmDialog: undefined,
     setThumbnails: undefined,
@@ -218,6 +246,10 @@ export const DirectoryContentContext =
     getMetaForEntry: undefined,
     getEnhancedDir: undefined,
   });
+
+function normalizeDirPath(dirPath: string | undefined): string {
+  return cleanTrailingDirSeparator(cleanFrontDirSeparator(dirPath ?? ''));
+}
 
 export type DirectoryContentContextProviderProps = {
   children: React.ReactNode;
@@ -238,7 +270,6 @@ export const DirectoryContentContextProvider = ({
   const {
     closeAllLocations,
     currentLocation,
-    currentLocationId,
     findLocation,
     skipInitialDirList,
     getLocationPath,
@@ -258,8 +289,14 @@ export const DirectoryContentContextProvider = ({
   const isOnline = useSelector(getIsOnline);
 
   const currentDirectoryEntries = useRef<TS.FileSystemEntry[]>([]);
-  const { signal, abort, cancelAbort } =
-    useCancelablePerLocation(currentLocationId);
+  // Every load of a folder begins a new token, so a slow answer for a folder
+  // opened earlier can never replace the folder opened last.
+  const navigation = useRef(createLatestGuard());
+  // .ts listing requested by the last navigation, see takeMetaListing
+  const loadedMetaListing = useRef<
+    | { path: string; locationID: string; listing: FolderLoad['metaListing'] }
+    | undefined
+  >(undefined);
   const searchQuery = useRef<TS.SearchQuery>({});
   const isSearchMode = useRef<boolean>(false);
   const manualPerspective = useRef<TS.PerspectiveType>('unspecified');
@@ -274,36 +311,31 @@ export const DirectoryContentContextProvider = ({
   //const isLoading = useRef<boolean>(false);
   //const isMetaFolderExist = useRef<boolean>(undefined);
   const currentDirectory = useRef<TS.FileSystemEntry>(undefined);
+  // when thumbnails were replaced in this session, by file path
+  const updatedThumbs = useRef(new Map<string, number>());
   const currentDirectoryFiles = useRef<TS.OrderVisibilitySettings[]>([]);
   const currentDirectoryDirs = useRef<TS.OrderVisibilitySettings[]>([]);
   const firstRender = useFirstRender();
   const [ignored, forceUpdate] = useReducer((x: number) => x + 1, 0, undefined);
-  const broadcast = new BroadcastChannel('ts-directory-channel');
+  // Listen for messages from other instance
+  const broadcast = useBroadcastChannel('ts-directory-channel', (action) => {
+    if (AppConfig.isElectron && instanceId !== action.uuid) {
+      if (action.type === 'moveFiles') {
+        const filePaths = action.payload as string[];
+        setCurrentDirectoryEntries(
+          currentDirectoryEntries.current.filter(
+            (entry) => !filePaths.includes(entry.path),
+          ),
+        );
+        //openDirectory(currentDirectoryPath.current);
+      }
+    }
+  });
 
   const defaultColumnsToShow = 3; //KanBan
 
   useEffect(() => {
     if (AppConfig.isElectron) {
-      try {
-        // Listen for messages from other instance
-        broadcast.onmessage = (event: MessageEvent) => {
-          const action = event.data as TS.BroadcastMessage;
-          if (instanceId !== action.uuid) {
-            if (action.type === 'moveFiles') {
-              const filePaths = action.payload as string[];
-              setCurrentDirectoryEntries(
-                currentDirectoryEntries.current.filter(
-                  (entry) => !filePaths.includes(entry.path),
-                ),
-              );
-              //openDirectory(currentDirectoryPath.current);
-            }
-          }
-        };
-      } catch (e) {
-        console.error('broadcast.onmessage error:', e);
-      }
-
       window.electronIO.ipcRenderer.on('cmd', (arg) => {
         if (arg === 'open-search') {
           setSearchQuery({ textQuery: '' });
@@ -334,16 +366,20 @@ export const DirectoryContentContextProvider = ({
 
   useEffect(() => {
     if (!currentLocation) {
+      navigation.current.cancel('closed');
       currentLocationPath.current = '';
       clearDirectoryContent();
       exitSearchMode();
       return;
     }
-    // Latest-wins guard: if the user switches locations before this load
-    // settles, drop the stale resolution so a slow S3/WebDAV response can't
-    // overwrite the newly-active location's state. The AbortController in
-    // useCancelablePerLocation already aborts the inner network calls; this
-    // flag covers the outer chain (getLocationPath → openDirectory).
+    // A folder of the previous location may still be loading. With
+    // skipInitialDirList openDirectory switched the location itself, and the
+    // running navigation is the one to keep.
+    if (!skipInitialDirList) {
+      navigation.current.cancel();
+    }
+    // The navigation guard covers openDirectory, this flag covers the time
+    // until getLocationPath has settled.
     let cancelled = false;
     getLocationPath(currentLocation).then((locationPath) => {
       if (cancelled) return;
@@ -387,11 +423,15 @@ export const DirectoryContentContextProvider = ({
         (currentLocation.haveObjectStoreSupport() ||
           currentLocation.haveWebDavSupport())
       ) {
-        abort();
+        navigation.current.cancel('offline');
       }
     }
     wasOnline.current = isOnline;
-  }, [isOnline, currentLocation, abort]);
+  }, [isOnline, currentLocation]);
+
+  useEffect(() => {
+    return () => navigation.current.cancel();
+  }, []);
 
   useEffect(() => {
     if (!firstRender && metaActions && metaActions.length > 0) {
@@ -435,12 +475,7 @@ export const DirectoryContentContextProvider = ({
   }, [actions]);
 
   function sendDirMessage(type: string, payload?: any) {
-    try {
-      const message: TS.BroadcastMessage = { uuid: instanceId, type, payload };
-      broadcast.postMessage(message);
-    } catch (e) {
-      console.error('broadcast.postMessage error:', e);
-    }
+    broadcast({ uuid: instanceId, type, payload });
   }
 
   const reflectActions = async (actions) => {
@@ -761,7 +796,6 @@ export const DirectoryContentContextProvider = ({
   }
 
   function setCurrentDirectoryEntries(dirEntries: TS.FileSystemEntry[]) {
-    cancelAbort();
     if (dirEntries && dirEntries.length > 0) {
       currentDirectoryEntries.current = ensureParsedNameTags(dirEntries);
       forceUpdate();
@@ -931,65 +965,58 @@ export const DirectoryContentContextProvider = ({
       }));
   }
 
+  /**
+   * Loads and shows a directory. All state of the current directory changes in
+   * one step at the end, and only if no newer navigation has begun meanwhile.
+   * @returns undefined if nothing is shown, because the directory cannot be
+   * listed or the navigation is outdated
+   */
   async function loadMetaDirectoryContent(
     directoryPath: string,
     location: CommonLocation,
+    nav: NavToken,
     showHiddenEntries: boolean | undefined = undefined,
     reloadMeta = false,
-  ): Promise<TS.FileSystemEntry[]> {
+  ): Promise<TS.FileSystemEntry[] | undefined> {
+    const loadMeta = !isMeta(directoryPath);
+    const loaded = await listDirectory(directoryPath, location, nav, loadMeta);
+    if (!loaded || !nav.isCurrent()) {
+      return undefined;
+    }
+    if (!loaded.exists) {
+      showNotification(t('core:invalidLink'), 'warning', true);
+      return undefined;
+    }
+
     // Ensure selectedEntries is cleared if not empty
     if (selectedEntries.length > 0) {
       setSelectedEntries([]);
     }
 
-    const isMetaPath = isMeta(directoryPath);
-    let meta;
-    if (!isMetaPath) {
-      // Fetch directory metadata
-      meta = await getDirMeta(directoryPath, location);
-      // Update directory metadata
-      if (meta) {
-        directoryMeta.current = meta;
-        currentDirectoryDirs.current = meta.customOrder?.folders || [];
-        currentDirectoryFiles.current = meta.customOrder?.files || [];
-      }
-    }
-    // Load directory content
-    const entries = await loadDirectoryContentInt(
+    // until the .ts folder is listed, a reload keeps the thumbnail on screen
+    const oldThumbPath = reloadMeta
+      ? directoryMeta.current?.thumbPath
+      : undefined;
+    const entries = applyLoadedDirectory(
       directoryPath,
+      loaded.entries,
       location,
       showHiddenEntries,
     );
-    // set default directory metadata
-    if (!isMetaPath && !meta) {
-      currentDirectoryFiles.current = [];
-      // add defaultColumnsToShow for KanBan
-      currentDirectoryDirs.current = getDefaultColumnsToShow(entries);
-      const meta = cleanMetaData(
-        mergeFsEntryMeta({
-          ...getDefaultDirMeta(),
-          customOrder: {
-            folders: currentDirectoryDirs.current,
-          },
-        }),
+    if (loadMeta) {
+      applyDirectoryMeta(
+        oldThumbPath
+          ? { id: '', ...loaded.meta, thumbPath: oldThumbPath }
+          : loaded.meta,
+        entries,
       );
-      directoryMeta.current = meta;
-      const content = JSON.stringify(meta);
-      const metaFilePath = getMetaFileLocationForDir(
-        directoryPath,
-        location.getDirSeparator(),
-      );
-      try {
-        await location.saveTextFilePromise(
-          { path: metaFilePath, locationID: location.uuid },
-          content,
-          true,
-        );
-      } catch (e) {
-        console.log(e);
-      }
+      updateDirectoryThumb(directoryPath, location, nav, loaded);
     }
-
+    loadedMetaListing.current = {
+      path: directoryPath,
+      locationID: location.uuid,
+      listing: loaded.metaListing,
+    };
     // On a reload of the directory that's already on screen, keep the
     // already-loaded sidecar meta of surviving entries so it doesn't flash away
     // before loadCurrentDirMeta re-resolves it. loadCurrentDirMeta still runs
@@ -1003,134 +1030,170 @@ export const DirectoryContentContextProvider = ({
     return entries;
   }
 
+  /** Shows the folder thumbnail once the content of the .ts folder is known. */
+  async function updateDirectoryThumb(
+    directoryPath: string,
+    location: CommonLocation,
+    nav: NavToken,
+    { meta, metaListing }: FolderLoad,
+  ) {
+    const listing = await metaListing;
+    if (!listing) {
+      return;
+    }
+    const thumbPath =
+      (await getDirThumbPath(directoryPath, location, listing)) ??
+      meta?.thumbPath;
+    if (nav.isCurrent() && directoryMeta.current?.thumbPath !== thumbPath) {
+      directoryMeta.current = { ...directoryMeta.current, thumbPath };
+      forceUpdate();
+    }
+  }
+
+  /** @returns undefined if there is no thumbnail in the listed .ts folder */
+  async function getDirThumbPath(
+    dirPath: string,
+    location: CommonLocation,
+    metaListing: any[],
+  ): Promise<string | undefined> {
+    const thumbDirPath = getThumbFileLocationForDirectory(
+      dirPath,
+      location.getDirSeparator(),
+    );
+    const thumbFile = metaListing.find((metaFile) =>
+      thumbDirPath.endsWith(metaFile.path),
+    );
+    return thumbFile
+      ? location.getThumbPath(thumbDirPath, thumbFile.lmdt)
+      : undefined;
+  }
+
+  function applyDirectoryMeta(
+    meta: TS.FileSystemEntryMeta | undefined,
+    entries: TS.FileSystemEntry[],
+  ) {
+    if (meta?.id) {
+      directoryMeta.current = meta;
+      currentDirectoryDirs.current = meta.customOrder?.folders || [];
+      currentDirectoryFiles.current = meta.customOrder?.files || [];
+      return;
+    }
+    // Set default directory metadata, in memory only. Opening a folder must
+    // never write: the metadata may exist but be unreadable at the moment.
+    // saveMetaDataPromise creates the meta file on the first real edit.
+    // Without a meta file, meta is undefined or holds only the folder thumbnail.
+    // add defaultColumnsToShow for KanBan
+    const folders =
+      meta?.customOrder?.folders ?? getDefaultColumnsToShow(entries);
+    currentDirectoryDirs.current = folders;
+    currentDirectoryFiles.current = meta?.customOrder?.files ?? [];
+    const defaults = cleanMetaData(
+      mergeFsEntryMeta({ ...getDefaultDirMeta(), customOrder: { folders } }),
+    );
+    directoryMeta.current = {
+      ...defaults,
+      ...meta,
+      id: defaults.id,
+      customOrder: { ...meta?.customOrder, folders },
+    };
+  }
+
   /**
    * @deprecated for loadDirMeta=true use loadMetaDirectoryContent instead
    * @param directoryPath
    * @param loadDirMeta
    * @param showHiddenEntries
    */
-  const loadDirectoryContent = useCallback(
-    (
-      directoryPath: string,
-      loadDirMeta = false,
-      showHiddenEntries = undefined,
-    ): Promise<TS.FileSystemEntry[]> => {
-      if (selectedEntries.length > 0) {
-        setSelectedEntries([]);
+  async function loadDirectoryContent(
+    directoryPath: string,
+    loadDirMeta = false,
+    showHiddenEntries = undefined,
+  ): Promise<TS.FileSystemEntry[]> {
+    if (selectedEntries.length > 0) {
+      setSelectedEntries([]);
+    }
+    const nav = navigation.current.begin();
+    try {
+      const meta = loadDirMeta
+        ? await makeCancelable(
+            getDirMeta(directoryPath, currentLocation),
+            nav.signal,
+          )
+        : undefined;
+      const loaded = await listDirectory(
+        directoryPath,
+        currentLocation,
+        nav,
+        false,
+      );
+      if (!loaded || !nav.isCurrent()) {
+        return [];
       }
-
-      if (loadDirMeta) {
-        return getDirMeta(directoryPath, currentLocation).then((meta) => {
-          if (meta) {
-            directoryMeta.current = meta;
-          } else {
-            directoryMeta.current = getDefaultDirMeta();
-          }
-
-          if (signal?.aborted) {
-            return [];
-          }
-
-          return loadDirectoryContentInt(
-            directoryPath,
-            currentLocation,
-            showHiddenEntries,
-          ).then((entries) => {
-            // Don't commit results from a load that was aborted because
-            // the user switched locations — would clear the newer location.
-            if (signal?.aborted) return entries;
-            setCurrentDirectoryEntries(entries);
-            return entries;
-          });
-        });
-      } else {
+      if (!loadDirMeta) {
         isMetaLoaded.current = false;
-        directoryMeta.current = getDefaultDirMeta();
-        return loadDirectoryContentInt(
-          directoryPath,
-          currentLocation,
-          showHiddenEntries,
-        ).then((entries) => {
-          if (signal?.aborted) return entries;
-          setCurrentDirectoryEntries(entries);
-          return entries;
-        });
       }
-    },
-    [
-      currentLocation,
-      signal,
-      selectedEntries,
-      showUnixHiddenEntries,
-      showSymbolicLinks,
-    ],
-  );
+      directoryMeta.current = meta || getDefaultDirMeta();
+      const entries = applyLoadedDirectory(
+        directoryPath,
+        loaded.entries,
+        currentLocation,
+        showHiddenEntries,
+      );
+      setCurrentDirectoryEntries(entries);
+      return entries;
+    } catch (e) {
+      if (nav.signal.aborted) {
+        handleCancelledNavigation(nav);
+        return [];
+      }
+      throw e;
+    }
+  }
 
-  const loadDirectoryContentInt = useCallback(
-    (
-      directoryPath: string,
-      location: CommonLocation,
-      showHiddenEntries = undefined,
-    ): Promise<TS.FileSystemEntry[]> => {
-      showNotification(t('core:loading'), 'info', false);
+  /**
+   * Loads a directory without changing the state of the current directory.
+   * @returns undefined if the listing failed, the user is already notified
+   */
+  async function listDirectory(
+    directoryPath: string,
+    location: CommonLocation,
+    nav: NavToken,
+    loadMeta: boolean,
+  ): Promise<FolderLoad | undefined> {
+    showNotification(t('core:loading'), 'info', false);
 
-      const resultsLimit = {
-        maxLoops: location?.maxLoops ?? AppConfig.maxLoops,
-        IsTruncated: false,
-      };
+    const resultsLimit = {
+      maxLoops: location?.maxLoops ?? AppConfig.maxLoops,
+      IsTruncated: false,
+    };
 
-      const promise = location
-        .listDirectoryPromise(
-          directoryPath,
-          [], // You can enhance this later for fullTextIndex
-          location?.ignorePatternPaths ?? [],
-          resultsLimit,
-        )
-        .then((results) => {
-          if (signal?.aborted) return [];
+    try {
+      const loaded = await makeCancelable(
+        loadFolder(location, directoryPath, resultsLimit, loadMeta),
+        nav.signal,
+      );
+      if (resultsLimit.IsTruncated && nav.isCurrent()) {
+        openIsTruncatedConfirmDialog();
+      }
+      return loaded;
+    } catch (error) {
+      if (nav.signal.aborted) {
+        throw error;
+      }
+      loadDirectoryFailure(directoryPath, location, error);
+      return undefined;
+    }
+  }
 
-          if (resultsLimit.IsTruncated) {
-            openIsTruncatedConfirmDialog();
-          }
-
-          if (results !== undefined) {
-            return loadDirectorySuccess(
-              directoryPath,
-              results,
-              location,
-              showHiddenEntries,
-            );
-          }
-          return [];
-        })
-        .catch((error) => {
-          return loadDirectoryFailure(error);
-        });
-
-      const cancelableFetch = makeCancelable(promise, signal);
-
-      return cancelableFetch
-        .then((response) => response)
-        .catch((err) => {
-          if (err.name === 'AbortError') {
-            console.log('cancelableFetch was canceled');
-            // If we aborted because the device went offline, surface that
-            // explicitly — otherwise the user just sees a silent empty list.
-            if (typeof navigator !== 'undefined' && !navigator.onLine) {
-              showNotification(
-                t('core:offlineLocationUnavailable'),
-                'warning',
-                true,
-              );
-            }
-          } else {
-            console.error('Other error:', err);
-          }
-          return [];
-        });
-    },
-    [signal, showUnixHiddenEntries, showSymbolicLinks],
-  );
+  function handleCancelledNavigation(nav: NavToken) {
+    if (nav.signal.reason === 'offline') {
+      // surface it explicitly, otherwise the user just sees that nothing happens
+      showNotification(t('core:offlineLocationUnavailable'), 'warning', true);
+    } else if (nav.signal.reason === 'closed') {
+      // no newer navigation follows that would replace the loading message
+      hideNotifications(['error']);
+    }
+  }
 
   function clearDirectoryContent() {
     currentDirectory.current = undefined;
@@ -1161,46 +1224,61 @@ export const DirectoryContentContextProvider = ({
       changeLocation(location, true);
       const cLocation = location || findLocation();
       if (cLocation) {
-        return cLocation.checkDirExist(dirPath).then((exist) => {
-          if (exist) {
-            const reloadMeta =
-              cleanTrailingDirSeparator(currentDirectory.current?.path) ===
-              cleanTrailingDirSeparator(dirPath);
-            return loadMetaDirectoryContent(
-              dirPath,
-              cLocation,
-              showHiddenEntries,
-              reloadMeta,
-            )
-              .then((dirEntries) => {
-                if (dirEntries && reloadMeta) {
-                  // load meta files (reload of the same directory is not handled from ThumbGenerationContextProvider)
-                  return loadCurrentDirMeta(dirPath, dirEntries).then(
-                    (entries) => {
-                      updateCurrentDirEntries(entries);
-                      return true;
-                    },
-                  );
-                }
-                return true;
-              })
-              .then(() => {
-                setReflectMetaActions({
-                  action: 'thumbGenerate',
-                });
-                return true;
-              });
-          } else {
-            showNotification(t('core:invalidLink'), 'warning', true);
-            return false;
-          }
-        });
+        const nav = navigation.current.begin();
+        return showDirectory(dirPath, cLocation, nav, showHiddenEntries).catch(
+          (e) => {
+            if (nav.signal.aborted) {
+              handleCancelledNavigation(nav);
+              return false;
+            }
+            throw e;
+          },
+        );
       }
     }
     return Promise.resolve(false);
   }
 
-  function loadDirectorySuccess(
+  async function showDirectory(
+    dirPath: string,
+    location: CommonLocation,
+    nav: NavToken,
+    showHiddenEntries = undefined,
+  ): Promise<boolean> {
+    // the root folders of two S3 locations can have the same path
+    const reloadMeta =
+      currentDirectory.current?.locationID === location.uuid &&
+      cleanTrailingDirSeparator(currentDirectory.current?.path) ===
+        cleanTrailingDirSeparator(dirPath);
+    const dirEntries = await loadMetaDirectoryContent(
+      dirPath,
+      location,
+      nav,
+      showHiddenEntries,
+      reloadMeta,
+    );
+    if (!dirEntries) {
+      return false;
+    }
+    if (reloadMeta) {
+      // load meta files (reload of the same directory is not handled from ThumbGenerationContextProvider)
+      const entries = await makeCancelable(
+        loadCurrentDirMeta(dirPath, dirEntries, undefined, {
+          metaListing: loadedMetaListing.current?.listing,
+          signal: nav.signal,
+        }),
+        nav.signal,
+      );
+      updateCurrentDirEntries(entries);
+    }
+    setReflectMetaActions({
+      action: 'thumbGenerate',
+    });
+    return true;
+  }
+
+  /** Makes a listed directory the current one. */
+  function applyLoadedDirectory(
     directoryPath: string,
     dirEntries: TS.FileSystemEntry[],
     location: CommonLocation,
@@ -1232,7 +1310,11 @@ export const DirectoryContentContextProvider = ({
     return directoryContent;
   }
 
-  function loadDirectoryFailure(error?: any) {
+  function loadDirectoryFailure(
+    directoryPath: string,
+    location: CommonLocation,
+    error?: any,
+  ) {
     console.log('Error loading directory: ', error);
     //hideNotifications();
 
@@ -1240,16 +1322,23 @@ export const DirectoryContentContextProvider = ({
     // device reconnects. Show a clear offline-specific message instead.
     if (isOfflineError(error)) {
       showNotification(t('core:offlineLocationUnavailable'), 'warning', true);
-      return [];
+      return;
     }
 
     showNotification(
-      t('core:errorLoadingFolder') + ': ' + error.message,
+      t('core:errorLoadingFolder') + ': ' + (error?.message ?? error),
       'warning',
       false,
     );
-    closeAllLocations();
-    return [];
+    // The folder on screen stays usable if only a subfolder cannot be listed.
+    getLocationPath(location).then((locationPath) => {
+      const isLocationRoot =
+        normalizeDirPath(directoryPath) === normalizeDirPath(locationPath);
+      const isOnScreen = currentDirectory.current?.locationID === location.uuid;
+      if (isLocationRoot || !isOnScreen) {
+        closeAllLocations();
+      }
+    });
   }
 
   function setCurrentDirectoryColor(color: string) {
@@ -1347,6 +1436,35 @@ export const DirectoryContentContextProvider = ({
   function setCurrentDirectoryDirs(dirs: TS.OrderVisibilitySettings[]) {
     currentDirectoryDirs.current = dirs;
     forceUpdate();
+  }
+
+  /**
+   * The KanBan columns picked or loaded when the current directory was opened.
+   * @param withDefaults if there are none, return those shown instead
+   * @returns undefined if dirPath is not the current directory
+   */
+  function getColumnsOfCurrentDirectory(
+    dirPath: string,
+    locationID: string,
+    withDefaults = false,
+  ): TS.OrderVisibilitySettings[] | undefined {
+    if (
+      !currentDirectory.current ||
+      currentDirectory.current.locationID !== locationID ||
+      normalizeDirPath(currentDirectory.current.path) !==
+        normalizeDirPath(dirPath)
+    ) {
+      return undefined;
+    }
+    if (
+      currentDirectoryDirs.current?.length > 0 ||
+      !withDefaults ||
+      isSearchMode.current
+    ) {
+      return currentDirectoryDirs.current;
+    }
+    // these are on screen, see currentDirectoryDirs in the context
+    return getDefaultColumnsToShow(currentDirectoryEntries.current);
   }
 
   function setCurrentDirectoryFiles(files: TS.OrderVisibilitySettings[]) {
@@ -1481,132 +1599,205 @@ export const DirectoryContentContextProvider = ({
       });
   }
 
-  function loadCurrentDirMeta(
-    directoryPath: string,
-    dirEntries: TS.FileSystemEntry[],
-    pageFiles?: TS.FileSystemEntry[],
-  ): Promise<TS.FileSystemEntry[]> {
+  /**
+   * The .ts listing of the current directory. Loaded together with the
+   * directory, the first caller after that gets it without a new request.
+   * Resolves with undefined if the folder cannot be listed.
+   */
+  function takeMetaListing(directoryPath: string): Promise<any[] | undefined> {
+    const loaded = loadedMetaListing.current;
+    loadedMetaListing.current = undefined;
+    if (
+      loaded?.path === directoryPath &&
+      loaded.locationID === currentLocation?.uuid
+    ) {
+      return loaded.listing;
+    }
     if (!currentLocation) {
-      return Promise.resolve([]);
+      return Promise.resolve(undefined);
     }
     return currentLocation
       .listMetaDirectoryPromise(directoryPath)
-      .then((meta) => {
-        const dirEntriesPromises = dirEntries
-          .filter((entry) => !entry.isFile)
-          .map((entry) => getEnhancedDir(entry));
-        const files = pageFiles
-          ? pageFiles
-          : dirEntries.filter((entry) => entry.isFile);
-        const fileEntriesPromises = getFileEntriesPromises(files, meta);
-        const thumbs = getThumbs(files, meta);
-        return getEntries(
-          [...dirEntriesPromises, ...fileEntriesPromises, ...thumbs],
-          dirEntries,
-        );
-      })
-      .catch((ex) => {
-        console.log(ex);
+      .catch((e) => {
+        console.warn('Error listing metadata folder: ' + directoryPath, e);
         return undefined;
       });
   }
 
-  function getFileEntriesPromises(
-    pageFiles: TS.FileSystemEntry[],
-    meta: Array<any>,
-  ): Promise<TS.FileSystemEntry>[] {
-    return pageFiles.map((entry) => {
-      const metaFilePath = getMetaFileLocationForFile(
-        entry.path,
-        currentLocation?.getDirSeparator(),
+  /**
+   * Loads the metadata of files and subfolders: first the files, a few at once.
+   * @param options.metaListing content of the .ts folder, if already requested
+   * @param options.signal stops loading, the result is then incomplete
+   */
+  async function loadCurrentDirMeta(
+    directoryPath: string,
+    dirEntries: TS.FileSystemEntry[],
+    pageFiles?: TS.FileSystemEntry[],
+    options: {
+      metaListing?: Promise<any[] | undefined>;
+      signal?: AbortSignal;
+    } = {},
+  ): Promise<TS.FileSystemEntry[]> {
+    if (!currentLocation) {
+      return [];
+    }
+    try {
+      const metaListing =
+        (await options.metaListing) ??
+        (await currentLocation
+          .listMetaDirectoryPromise(directoryPath)
+          .catch((e) => {
+            console.warn('Error listing metadata folder: ' + directoryPath, e);
+            return undefined;
+          }));
+      // without a listing it is unknown which files have metadata
+      const metaFiles = getMetaFilesByName(metaListing ?? []);
+      const files = pageFiles ?? dirEntries.filter((entry) => entry.isFile);
+      const isRemote =
+        currentLocation.haveObjectStoreSupport() ||
+        currentLocation.haveWebDavSupport();
+
+      const results = await runConcurrent(
+        [
+          ...files
+            .filter((entry) => hasMetaFile(entry, metaFiles))
+            .map((entry) => () => getMetaForEntry(entry)),
+          ...dirEntries
+            .filter((entry) => !entry.isFile)
+            .map((entry) => () => getEnhancedDir(entry)),
+        ],
+        (load) => load(),
+        isRemote ? MAX_REMOTE_META_REQUESTS : MAX_LOCAL_META_REQUESTS,
+        undefined,
+        options.signal,
       );
-      if (
-        // check if metaFilePath exist in listMetaDirectory content
-        meta.some((metaFile) => metaFilePath.endsWith(metaFile.path)) &&
-        // !checkEntryExist(entry.path) &&
-        entry.path.indexOf(
-          AppConfig.metaFolder + currentLocation?.getDirSeparator(),
-        ) === -1
-      ) {
-        return getMetaForEntry(entry);
-      }
-      return Promise.resolve(entry); //Promise.resolve({ [entry.path]: undefined });
-    });
+      const loaded = results.flatMap((result) => {
+        if (result?.status === 'rejected') {
+          console.warn('Error loading metadata', result.reason);
+        }
+        return result?.status === 'fulfilled' ? [result.value] : [];
+      });
+      const thumbs = await Promise.all(getThumbs(files, metaFiles));
+      return mergeByPath([...loaded, ...thumbs], dirEntries);
+    } catch (ex) {
+      console.log(ex);
+      return dirEntries;
+    }
   }
 
-  function getEntries(metaPromises, dirEntries): Promise<TS.FileSystemEntry[]> {
-    // const catchHandler = (error) => undefined;
-    //return Promise.all(metaPromises.map((promise) => promise.catch(catchHandler)))
-    return executePromisesInBatches(metaPromises, 100)
-      .then((entries: TS.FileSystemEntry[]) => {
-        return mergeByPath(entries, dirEntries);
-      })
-      .catch((err) => {
-        console.log('err updateEntries:', err);
-        return undefined;
-      });
+  /** Files of a .ts folder by name; local listings hold names, S3 full paths */
+  function getMetaFilesByName(metaListing: any[]): MetaFiles {
+    return new Map(
+      metaListing.map((metaFile) => [
+        extractFileName(metaFile.path, currentLocation?.getDirSeparator()),
+        metaFile,
+      ]),
+    );
+  }
+
+  function hasMetaFile(
+    entry: TS.FileSystemEntry,
+    metaFiles: MetaFiles,
+  ): boolean {
+    const dirSeparator = currentLocation?.getDirSeparator();
+    const metaFilePath = getMetaFileLocationForFile(entry.path, dirSeparator);
+    return (
+      metaFiles.has(extractFileName(metaFilePath, dirSeparator)) &&
+      entry.path.indexOf(AppConfig.metaFolder + dirSeparator) === -1
+    );
+  }
+
+  /**
+   * Shows the thumbnails generated for some files of the current directory.
+   * Only the thumbnail is changed, so edits made in the meantime are kept.
+   */
+  async function updateCurrentDirThumbs(
+    directoryPath: string,
+    files: TS.FileSystemEntry[],
+    signal?: AbortSignal,
+  ): Promise<void> {
+    if (!currentLocation || files.length === 0) {
+      return;
+    }
+    const meta = await currentLocation.listMetaDirectoryPromise(directoryPath);
+    files.forEach((file) => updatedThumbs.current.set(file.path, Date.now()));
+    const entries = await Promise.all(
+      getThumbs(files, getMetaFilesByName(meta ?? [])),
+    );
+    if (signal?.aborted) {
+      return;
+    }
+    const thumbs = new Map(
+      entries
+        .filter((entry) => entry.meta?.thumbPath)
+        .map((entry) => [
+          entry.path,
+          {
+            thumbPath: entry.meta.thumbPath,
+            lastUpdated: entry.meta.lastUpdated,
+          },
+        ]),
+    );
+    if (thumbs.size > 0) {
+      setCurrentDirectoryEntries(
+        currentDirectoryEntries.current.map((entry) =>
+          thumbs.has(entry.path)
+            ? {
+                ...entry,
+                meta: { ...entry.meta, ...thumbs.get(entry.path) },
+              }
+            : entry,
+        ),
+      );
+    }
   }
 
   function getThumbs(
     pageFiles: TS.FileSystemEntry[],
-    meta?: Array<any>,
+    metaFiles: MetaFiles,
   ): Promise<TS.FileSystemEntry>[] {
-    return pageFiles.map((entry) =>
-      Promise.resolve(setThumbForEntry(entry, meta)),
-    );
+    return pageFiles.map((entry) => setThumbForEntry(entry, metaFiles));
   }
 
   async function setThumbForEntry(
     entry: TS.FileSystemEntry,
-    meta?: Array<any>, //TS.FileSystemEntryMeta[], -> todo extra path in meta
+    metaFiles: MetaFiles,
   ): Promise<TS.FileSystemEntry> {
     const thumbEntry = { ...entry, tags: [] };
+    const dirSeparator = currentLocation?.getDirSeparator();
     let thumbPath = getThumbFileLocationForFile(
       entry.path,
-      currentLocation?.getDirSeparator(),
+      dirSeparator,
       false,
     );
-
+    const thumbFile =
+      thumbPath && metaFiles.get(extractFileName(thumbPath, dirSeparator));
+    if (!thumbFile) {
+      return thumbEntry;
+    }
+    if (
+      currentLocation?.haveObjectStoreSupport() ||
+      currentLocation?.haveWebDavSupport()
+    ) {
+      thumbPath = await currentLocation.getURLforPathInt(
+        cleanFrontDirSeparator(thumbPath),
+        THUMB_URL_VALID_SECONDS,
+        thumbFile.lmdt,
+      );
+    }
     if (thumbPath) {
-      if (
-        currentLocation?.haveObjectStoreSupport() ||
-        currentLocation?.haveWebDavSupport()
-      ) {
-        const metaFile =
-          meta && meta.length < 999
-            ? meta.find((m) => thumbPath && thumbPath.endsWith(m.path))
-            : true;
-        if (metaFile) {
-          if (thumbPath && thumbPath.startsWith('/')) {
-            thumbPath = thumbPath.substring(1);
-          }
-
-          thumbPath = await currentLocation.generateURLforPath(
-            thumbPath,
-            604800,
-          );
-          if (thumbPath) {
-            // Carry only thumbPath. A fresh getUuid() here would clobber the
-            // entry's stable id during mergeByPath (meta.id -> uuid), churning
-            // the React key on every reload and remounting the cell — which
-            // makes the thumbnail blank and reload. Keep the entry's own id.
-            thumbEntry.meta = {
-              ...(entry.meta?.id && { id: entry.meta.id }),
-              thumbPath,
-            };
-          }
-        }
-      } else {
-        const metaFile = meta?.find(
-          (m) => thumbPath && thumbPath.endsWith(m.path),
-        );
-        if (metaFile) {
-          thumbEntry.meta = {
-            ...(entry.meta?.id && { id: entry.meta.id }),
-            thumbPath,
-          };
-        }
-      }
+      // Carry only thumbPath. A fresh getUuid() here would clobber the
+      // entry's stable id during mergeByPath (meta.id -> uuid), churning
+      // the React key on every reload and remounting the cell — which
+      // makes the thumbnail blank and reload. Keep the entry's own id.
+      thumbEntry.meta = {
+        ...(entry.meta?.id && { id: entry.meta.id }),
+        thumbPath,
+        // the path stays the same, so the image would come from the cache
+        ...(updatedThumbs.current.has(entry.path) && {
+          lastUpdated: updatedThumbs.current.get(entry.path),
+        }),
+      };
     }
     return thumbEntry;
   }
@@ -1690,44 +1881,35 @@ export const DirectoryContentContextProvider = ({
       });
   }
 
-  function getDirMeta(
+  async function getDirMeta(
     dirPath: string,
     location: CommonLocation,
   ): Promise<TS.FileSystemEntryMeta> {
-    return location.listMetaDirectoryPromise(dirPath).then(async (meta) => {
-      const metaFilePath = getMetaFileLocationForDir(
-        dirPath,
-        location?.getDirSeparator(),
-      );
-      const thumbDirPath = getThumbFileLocationForDirectory(
-        dirPath,
-        location?.getDirSeparator(),
-      );
-      let thumbPath;
-      const metaFile = meta.find((metaFile) =>
-        thumbDirPath.endsWith(metaFile.path),
-      );
-      if (metaFile) {
-        thumbPath = await location.getThumbPath(
-          thumbDirPath,
-          metaFile.lmdt, //? metaFile.lmdt : new Date().getTime(),
-        );
-        /*location.haveObjectStoreSupport() || location.haveWebDavSupport()
-            ? await location.getURLforPathInt(thumbDirPath)
-            : thumbDirPath;*/
-      }
-      if (
-        meta.some((metaFile) => metaFilePath.endsWith(metaFile.path)) &&
-        dirPath.indexOf(AppConfig.metaFolder + location?.getDirSeparator()) ===
-          -1
-      ) {
-        return loadMetaForDir(dirPath, location, { thumbPath });
-      }
-      if (thumbPath) {
-        return { id: '', thumbPath, lastUpdated: new Date().getTime() };
-      }
-      return undefined;
-    });
+    const metaListing = await location
+      .listMetaDirectoryPromise(dirPath)
+      .catch((e) => {
+        console.warn('Error listing metadata folder: ' + dirPath, e);
+        return undefined;
+      });
+    if (!metaListing) {
+      // listing can be refused although the files are readable
+      return location.loadDirMetaFile(dirPath);
+    }
+    const metaFilePath = getMetaFileLocationForDir(
+      dirPath,
+      location?.getDirSeparator(),
+    );
+    const thumbPath = await getDirThumbPath(dirPath, location, metaListing);
+    if (
+      metaListing.some((metaFile) => metaFilePath.endsWith(metaFile.path)) &&
+      dirPath.indexOf(AppConfig.metaFolder + location?.getDirSeparator()) === -1
+    ) {
+      return loadMetaForDir(dirPath, location, { thumbPath });
+    }
+    if (thumbPath) {
+      return { id: '', thumbPath, lastUpdated: new Date().getTime() };
+    }
+    return undefined;
   }
 
   function openIsTruncatedConfirmDialog() {
@@ -1777,6 +1959,7 @@ export const DirectoryContentContextProvider = ({
       setManualDirectoryPerspective,
       setCurrentDirectoryColor,
       setCurrentDirectoryDirs,
+      getColumnsOfCurrentDirectory,
       setCurrentDirectoryFiles,
       addDirectoryEntries,
       //removeDirectoryEntries,
@@ -1791,6 +1974,8 @@ export const DirectoryContentContextProvider = ({
       getDefaultPerspectiveSettings,
       getAllPropertiesPromise,
       loadCurrentDirMeta,
+      takeMetaListing,
+      updateCurrentDirThumbs,
       openIsTruncatedConfirmDialog,
       closeIsTruncatedConfirmDialog,
       setThumbnails,

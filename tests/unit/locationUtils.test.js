@@ -33,6 +33,7 @@ class MockCommonLocation {
 import {
   canMoveDown,
   canMoveUp,
+  clearDefaultLocation,
   findLocalLocation,
   findLocationById,
   findLocationByType,
@@ -42,6 +43,7 @@ import {
   getLocationPositionByUUID,
   locationExists,
   validateMoveLocation,
+  reconcileLocations,
 } from '-/utils/locationUtils';
 import { locationType } from '@tagspaces/tagspaces-common/misc';
 
@@ -374,5 +376,79 @@ describe('locationUtils', () => {
       const result = getLocationPathString(undefined);
       expect(result).toBe('');
     });
+  });
+});
+
+describe('reconcileLocations', () => {
+  const source = (uuid, props = {}) => ({
+    uuid,
+    name: uuid,
+    type: '1',
+    accessKeyId: 'key',
+    ignorePatternPaths: ['node_modules/**'],
+    ...props,
+  });
+  const create = (location) => ({ ...location });
+  const sources = [source('a'), source('b'), source('c')];
+  const instances = sources.map(create);
+  const reconcile = (next) =>
+    reconcileLocations(instances, sources, next, create);
+  const [a, b, c] = instances;
+
+  test('reordering, adding and deleting keep the other instances', () => {
+    const [sa, sb, sc] = sources;
+    const reordered = reconcile([sb, sa, sc]);
+    expect(reordered[0]).toBe(b);
+    expect(reordered[1]).toBe(a);
+    expect(reordered[2]).toBe(c);
+
+    const added = reconcile([sa, source('new'), sb, sc]);
+    expect([added[0], added[2], added[3]].every((l, i) => l === [a, b, c][i])).toBe(
+      true,
+    );
+    expect(added[1]).toEqual(source('new'));
+
+    const deleted = reconcile([sa, sc]);
+    expect(deleted).toHaveLength(2);
+    expect(deleted[0]).toBe(a);
+    expect(deleted[1]).toBe(c);
+  });
+
+  test('equal copies keep the instance', () => {
+    const next = reconcile(sources.map((l) => structuredClone(l)));
+    expect(next[0]).toBe(a);
+    expect(next[1]).toBe(b);
+  });
+
+  [
+    { name: 'renamed' },
+    { isDefault: true },
+    { accessKeyId: 'other' },
+    { secretAccessKey: 'other' },
+    { sessionToken: 'other' },
+    { encryptionKey: 'k'.repeat(32) },
+    { endpointURL: 'https://other' },
+    { ignorePatternPaths: ['other/**'] },
+    { lastEditedDate: 2 },
+  ].forEach((change) => {
+    test(`changing ${Object.keys(change)[0]} replaces only that instance`, () => {
+      const next = reconcile([sources[0], source('b', change), sources[2]]);
+      expect(next[0]).toBe(a);
+      expect(next[1]).not.toBe(b);
+      expect(next[1]).toMatchObject(change);
+      expect(next[2]).toBe(c);
+    });
+  });
+});
+
+describe('clearDefaultLocation', () => {
+  test('returns a copy of the default location and leaves the others alone', () => {
+    const locations = [{ uuid: 'a', isDefault: true }, { uuid: 'b' }];
+    const cleared = clearDefaultLocation(locations);
+
+    expect(cleared).toEqual([{ uuid: 'a', isDefault: false }, { uuid: 'b' }]);
+    expect(cleared[1]).toBe(locations[1]);
+    // the redux state must not be changed
+    expect(locations[0].isDefault).toBe(true);
   });
 });

@@ -45,6 +45,13 @@ import { CommonLocation } from '-/utils/CommonLocation';
 import { getDefaultGeoCenter, isGeoTag } from '-/utils/geo';
 import { isDateTimeTag } from '-/utils/dates';
 import {
+  addTagsToMeta,
+  editTagInList,
+  isFileEntry,
+  loadEntryMeta,
+  loadStoredMeta,
+} from '-/utils/storedMeta';
+import {
   formatDateTime4Tag,
   immutablySwapItems,
 } from '@tagspaces/tagspaces-common/misc';
@@ -54,6 +61,8 @@ import {
   extractTags,
   extractTagsAsObjects,
   generateFileName,
+  getMetaFileLocationForDir,
+  getMetaFileLocationForFile,
 } from '@tagspaces/tagspaces-common/paths';
 import { getUuid } from '@tagspaces/tagspaces-common/utils-io';
 import mgrs from 'mgrs';
@@ -200,7 +209,7 @@ export const TaggingActionsContextProvider = ({
     removeLocationTagGroup,
     mergeLocationTagGroup,
   } = useTagGroupsLocationContext();
-  const { currentDirectoryEntries, getAllPropertiesPromise, getMetaForEntry } =
+  const { currentDirectoryEntries, getAllPropertiesPromise } =
     useDirectoryContentContext();
   const { getIndex, createLocationIndex } = useLocationIndexContext();
   const { renameFile, saveMetaDataPromise, saveCurrentLocationMetaData } =
@@ -423,6 +432,10 @@ export const TaggingActionsContextProvider = ({
   ): Promise<TS.FileSystemEntry> {
     return saveMetaDataPromise(entry, updatedFsEntryMeta)
       .then((meta) => {
+        if (!meta) {
+          // not saved, the user is already notified
+          return entry;
+        }
         if (reflect) {
           reflectUpdateMeta({ ...entry, meta });
         }
@@ -521,41 +534,36 @@ export const TaggingActionsContextProvider = ({
 
       if (!entry.isFile || persistTagsInSidecarFile) {
         // Handling adding tags in sidecar
-        if (!entry.meta) {
-          const entryMeta = await getMetaForEntry(entry);
-          if (entryMeta) {
-            entry.meta = entryMeta.meta;
-          }
-        }
-        if (entry.meta) {
-          const uniqueTags = getNonExistingTags(
-            tags,
+        const location = findLocation(entry.locationID);
+        const dirSeparator = location.getDirSeparator();
+        let stored: TS.FileSystemEntryMeta | undefined;
+        try {
+          // entry.meta can be outdated or not loaded yet
+          stored = await loadStoredMeta(
+            location,
             entry.isFile
-              ? extractTags(
-                  entry.path,
-                  tagDelimiter,
-                  currentLocation?.getDirSeparator(),
-                )
-              : [],
-            entry.meta.tags,
+              ? getMetaFileLocationForFile(entry.path, dirSeparator)
+              : getMetaFileLocationForDir(entry.path, dirSeparator),
           );
-          if (uniqueTags.length > 0) {
-            const newTags: TS.Tag[] = [
-              ...(entry.meta.tags ? entry.meta.tags : []),
-              ...uniqueTags,
-            ];
-            const updatedFsEntryMeta = {
-              ...entry.meta,
-              tags: newTags,
-            };
-            return saveMataDataTags(entry, updatedFsEntryMeta, reflect);
-          }
-        } else {
-          const newFsEntryMeta: TS.FileSystemEntryMeta = {
-            id: getUuid(),
-            tags,
-          };
-          return saveMataDataTags(entry, newFsEntryMeta, reflect);
+        } catch (err) {
+          console.log('Error adding tags for ' + entry.path, err);
+          showNotification(
+            t('core:addingTagsFailed') + ': ' + (err?.message ?? err),
+            'error',
+            true,
+          );
+          return entry;
+        }
+        const updatedMeta = addTagsToMeta(
+          entry.meta,
+          stored,
+          tags,
+          entry.isFile
+            ? extractTags(entry.path, tagDelimiter, dirSeparator)
+            : [],
+        );
+        if (updatedMeta) {
+          return saveMataDataTags(entry, updatedMeta, reflect);
         }
       } else if (entry.meta) {
         // Handling tags in filename by existing sidecar
@@ -690,82 +698,36 @@ export const TaggingActionsContextProvider = ({
       }
     } else {
       //if (tag.type === 'sidecar') {
-      currentLocation
-        .loadMetaDataPromise(path)
-        .then((fsEntryMeta) => {
-          let tagFoundPosition = -1;
-          let newTagsArray = fsEntryMeta.tags.map((sidecarTag, index) => {
-            if (sidecarTag.title === tag.title) {
-              tagFoundPosition = index;
-              return {
-                ...sidecarTag,
-                title: newTagTitle,
-              };
-            }
-            return sidecarTag;
-          });
-          if (tag.position !== undefined && tagFoundPosition > -1) {
-            // move tag (reorder)
-            const element = newTagsArray[tagFoundPosition];
-            newTagsArray.splice(tagFoundPosition, 1);
-            newTagsArray.splice(tag.position, 0, element);
-          }
-          if (tagFoundPosition === -1) {
-            // Add mode
-            newTagsArray.push({ ...tag, title: newTagTitle });
-          }
-          // clear duplicates
-          newTagsArray = newTagsArray.filter(
-            (item, pos, array) =>
-              array.findIndex((el) => el.title === item.title) === pos,
-          );
-          saveCurrentLocationMetaData(path, {
-            ...fsEntryMeta,
-            tags: newTagsArray,
-          })
-            .then(() => {
-              getAllPropertiesPromise(path).then((entry) =>
-                reflectUpdateMeta(entry),
-              );
-              return true;
-            })
-            .catch((err) => {
-              console.log('Error adding tags for ' + path + ' with ' + err);
-              showNotification(
-                t('core:addingTagsFailed' as any) as string,
-                'error',
-                true,
-              );
-            });
-          return true;
-        })
-        .catch((error) => {
-          // json metadata not exist -create the new one
-          console.log(
-            'json metadata not exist create new ' + path + ' with ' + error,
-          );
-          // dispatch(AppActions.showNotification(t('core:addingTagsFailed'), 'error', true));
-          // eslint-disable-next-line no-param-reassign
-          tag.title = newTagTitle;
-          const fsEntryMeta = { tags: [tag] };
-          saveCurrentLocationMetaData(path, fsEntryMeta)
-            .then(() => {
-              getAllPropertiesPromise(path).then((entry) =>
-                reflectUpdateMeta(entry),
-              );
-              return true;
-            })
-            .catch((err) => {
-              console.log('Error adding tags for ' + path + ' with ' + err);
-              showNotification(
-                t('core:addingTagsFailed' as any) as string,
-                'error',
-                true,
-              );
-            });
-        });
+      editSidecarTag(path, tag, newTagTitle).catch((err) => {
+        console.log('Error editing tags for ' + path, err);
+        showNotification(
+          t('core:addingTagsFailed') + ': ' + (err?.message ?? err),
+          'error',
+          true,
+        );
+      });
     }
     collectTagsToLibrary([{ ...tag, title: newTagTitle }]);
+  }
+
+  /**
+   * Renames or moves a tag in the stored metadata; it is added if it is missing
+   */
+  async function editSidecarTag(
+    path: string,
+    tag: TS.Tag,
+    newTagTitle: string,
+  ): Promise<void> {
+    const stored = await loadEntryMeta(
+      currentLocation,
+      path,
+      await isFileEntry(currentLocation, path),
+    );
+    await saveCurrentLocationMetaData(path, {
+      ...stored,
+      tags: editTagInList(stored?.tags, tag, newTagTitle),
+    });
+    reflectUpdateMeta(await getAllPropertiesPromise(path));
   }
 
   function collectTagsToLibrary(tags: TS.Tag[]) {
@@ -1345,19 +1307,18 @@ export const TaggingActionsContextProvider = ({
           ? findLocation(newTagLibrary[indexToGroup].locationId)
           : undefined;
 
+        // the target first: if it cannot be saved, the tag stays in its group
         editLocationTagGroup(
-          locationFrom,
-          newTagLibrary[indexFromGroup],
+          locationTo,
+          newTagLibrary[indexToGroup],
           true,
-        ).then(() => {
+        ).then(() =>
           editLocationTagGroup(
-            locationTo,
-            newTagLibrary[indexToGroup],
+            locationFrom,
+            newTagLibrary[indexFromGroup],
             true,
-          ).then(() => {
-            return saveTagLibrary(newTagLibrary);
-          });
-        });
+          ).then(() => saveTagLibrary(newTagLibrary)),
+        );
       }
       console.log('Tag with this title already exists in the target tag group');
     }

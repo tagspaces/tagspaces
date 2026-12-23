@@ -254,7 +254,10 @@ const EditDescriptionButtons: React.FC<ButtonsProps> = ({
             }}
             onClick={() => {
               if (isEditDescriptionMode) {
-                saveDescription().then(() => {
+                saveDescription().then((success) => {
+                  if (!success) {
+                    return;
+                  }
                   if (!isDescriptionChanged) {
                     setEditMode(false);
                   }

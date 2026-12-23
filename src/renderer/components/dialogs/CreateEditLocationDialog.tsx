@@ -51,6 +51,7 @@ import {
 } from '-/reducers/settings';
 import { TS } from '-/tagspaces.namespace';
 import { CommonLocation } from '-/utils/CommonLocation';
+import { isValidEncryptionKey } from '-/utils/encryptionKey';
 import { getS3HttpIssue } from '-/utils/localNetwork';
 import useFirstRender from '-/utils/useFirstRender';
 import {
@@ -273,7 +274,7 @@ function CreateEditLocationDialog(props: Props) {
     if (!firstRender) {
       validateObjectStore();
     }
-  }, [storeName, accessKeyId, secretAccessKey]);
+  }, [storeName, accessKeyId, secretAccessKey, encryptionKey]);
 
   useEffect(() => {
     if (!firstRender) {
@@ -339,7 +340,7 @@ function CreateEditLocationDialog(props: Props) {
       return true;
     }
 
-    if (encryptionKey && encryptionKey.length < 32) {
+    if (!isValidEncryptionKey(encryptionKey)) {
       if (checkOnly) return true;
       setCloudErrorSecretAccessKey(true);
     } else if (!checkOnly) {
@@ -1206,6 +1207,11 @@ function CreateEditLocationDialog(props: Props) {
                   placeholder={t('encryptionKeyExplanation')}
                   onChange={(event) => setEncryptionKey(event.target.value)}
                   value={encryptionKey}
+                  error={!isValidEncryptionKey(encryptionKey)}
+                  helperText={
+                    !isValidEncryptionKey(encryptionKey) &&
+                    t('encryptionKeyExplanation')
+                  }
                   updateValue={(value) => {
                     setEncryptionKey(value);
                   }}

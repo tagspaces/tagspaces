@@ -977,6 +977,12 @@ export async function waitForNotification(
 }
 
 export async function addDescription(desc) {
+  await typeDescription(desc);
+  await clickOn('[data-tid=saveDescriptionTID]');
+}
+
+/** Changes the description without saving it */
+export async function typeDescription(desc) {
   await clickOn('[data-tid=descriptionTabTID]');
   // The Milkdown editor only exposes a contenteditable host once edit mode
   // is on. A single click on the description body does NOT toggle edit mode
@@ -995,7 +1001,6 @@ export async function addDescription(desc) {
   // makes `saveDescription()` persist the stale (empty) description, so wait
   // for the "changed" marker to appear before clicking save.
   await expectElementExist('[data-tid=descriptionChangedTID]', true, 8000);
-  await clickOn('[data-tid=saveDescriptionTID]');
 }
 
 export async function createFile(
@@ -1102,7 +1107,9 @@ export async function checkSettings(
 export async function dnd(originSelector, destinationSelector) {
   const source = global.client.locator(originSelector);
   const target = global.client.locator(destinationSelector);
-  await source.dragTo(target);
+  // with a single move the release can come before the browser has accepted
+  // the drop, which a hand cannot do
+  await source.dragTo(target, { steps: 10 });
 }
 
 /*export async function dragDrop(originSelector, destinationSelector) {
@@ -1215,3 +1222,37 @@ export async function openCloseAboutDialog(title) {
   await delay(500);
 }
 
+/**
+ * S3 refuses to deliver this file, writing it still works
+ * @returns {Promise<() => Promise<void>>} makes the file readable again
+ */
+export async function refuseReadingFromS3(key) {
+  const isFile = (url) =>
+    decodeURIComponent(url.pathname).endsWith('/' + key) &&
+    !url.searchParams.has('list-type');
+  await global.client.route(isFile, (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          status: 403,
+          contentType: 'application/xml',
+          headers: { 'access-control-allow-origin': '*' },
+          body: '<?xml version="1.0"?><Error><Code>AccessDenied</Code><Message>Access Denied</Message></Error>',
+        })
+      : route.continue(),
+  );
+  return () => global.client.unroute(isFile);
+}
+
+/** @returns {Promise<boolean>} true if the app reports that S3 refused a request */
+export function isAccessDeniedShown() {
+  return global.client
+    .locator('[data-tid=notificationTID], [data-tid=globalErrorTID]', {
+      hasText: /Access ?Denied/i,
+    })
+    .first()
+    .waitFor({ state: 'visible', timeout: 8000 })
+    .then(
+      () => true,
+      () => false,
+    );
+}

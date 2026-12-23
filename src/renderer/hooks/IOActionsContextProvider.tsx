@@ -57,6 +57,12 @@ import {
 import { TS } from '-/tagspaces.namespace';
 import { CommonLocation } from '-/utils/CommonLocation';
 import { base64ToUint8Array } from '-/utils/dom';
+import {
+  renameColumn,
+  toggleColumn,
+  withDefaultColumns,
+} from '-/utils/folderColumns';
+import { loadEntryMeta } from '-/utils/storedMeta';
 import { formatDateTime4Tag } from '@tagspaces/tagspaces-common/misc';
 import {
   cleanTrailingDirSeparator,
@@ -346,6 +352,7 @@ export const IOActionsContextProvider = ({
     openDirectory,
     getAllPropertiesPromise,
     setCurrentDirectoryDirs,
+    getColumnsOfCurrentDirectory,
   } = useDirectoryContentContext();
   const { findLocation, getFirstRWLocation } = useCurrentLocationContext();
   const { reflectUpdateSidecarMeta } = useLocationIndexContext();
@@ -2180,6 +2187,11 @@ export const IOActionsContextProvider = ({
           } catch (err) {
             // e.g. EPERM inside macOS .app bundles or other protected folders
             console.log('Cannot create meta folder ' + metaFolder + ': ' + err);
+            showNotification(
+              t('core:genericError', { message: err?.message ?? err }),
+              'error',
+              true,
+            );
             return undefined;
           }
         }
@@ -2204,6 +2216,11 @@ export const IOActionsContextProvider = ({
             console.log(
               'Cannot create meta folder ' + metaDirectoryPath + ': ' + err,
             );
+            showNotification(
+              t('core:genericError', { message: err?.message ?? err }),
+              'error',
+              true,
+            );
             return undefined;
           }
         }
@@ -2213,7 +2230,14 @@ export const IOActionsContextProvider = ({
           location.getDirSeparator(),
         );
       }
-      const meta = mergeFsEntryMeta(metaData);
+      const meta = mergeFsEntryMeta(
+        entry.isFile
+          ? metaData
+          : withDefaultColumns(
+              metaData,
+              getColumnsOfCurrentDirectory(entry.path, location.uuid),
+            ),
+      );
       const content = JSON.stringify(cleanMetaData(meta), null, 2);
       return saveTextFilePromise(
         { path: metaFilePath, locationID: entry.locationID },
@@ -2258,7 +2282,7 @@ export const IOActionsContextProvider = ({
       });
   }
 
-  function getMetadata(
+  async function getMetadata(
     path: string,
     id: string,
     location: CommonLocation,
@@ -2268,86 +2292,82 @@ export const IOActionsContextProvider = ({
       path.indexOf(location.getDirSeparator() + AppConfig.metaFolder) !== -1 ||
       path.indexOf(AppConfig.metaFolder + location.getDirSeparator()) !== -1;
 
-    return location
-      .loadMetaDataPromise(path)
-      .then((fsEntryMeta: TS.FileSystemEntryMeta) => {
-        if (fsEntryMeta?.id) {
-          return fsEntryMeta;
-        } else if (!location.isReadOnly) {
-          // meta exists but has no id — save it with the id
-          return saveFsEntryMeta(location.toFsEntry(path, isFile), {
-            ...fsEntryMeta,
-            id: id,
-          })
-            .then((meta) => meta ?? { id: id })
-            .catch(() => ({ id: id }));
-        } else {
-          return { id: id };
-        }
-      })
-      .catch(() => {
-        // loadMetaDataPromise throws when no meta file exists yet
-        if (!isMetaPath && !location.isReadOnly) {
-          // create new meta sidecar so id is persisted across sessions
-          return saveFsEntryMeta(location.toFsEntry(path, isFile), { id: id })
-            .then((meta) => meta ?? { id: id })
-            .catch(() => ({ id: id }));
-        }
-        return { id: id };
-      });
+    const stored = await loadEntryMeta(location, path, isFile).catch((err) => {
+      // nothing is known about the stored metadata, so it stays as it is
+      console.warn('Cannot read the metadata of ' + path, err);
+      return null;
+    });
+    if (stored?.id) {
+      return stored;
+    }
+    if (stored !== null && !location.isReadOnly && (stored || !isMetaPath)) {
+      // store the id, so it is the same in the next session
+      const meta = await saveFsEntryMeta(location.toFsEntry(path, isFile), {
+        ...stored,
+        id: id,
+      }).catch(() => undefined);
+      return meta ?? { id: id };
+    }
+    return { id: id };
   }
 
-  function saveFsEntryMeta(
+  /**
+   * Loads metadata that is changed and saved again. If it cannot be read, the
+   * user is notified and it rejects: saving would replace what is stored.
+   * @returns undefined if there is no metadata yet
+   */
+  async function loadMetaForEdit(
+    location: CommonLocation,
+    path: string,
+    isFile: boolean,
+  ): Promise<TS.FileSystemEntryMeta | undefined> {
+    try {
+      return await loadEntryMeta(location, path, isFile);
+    } catch (err) {
+      console.log('Cannot read the metadata of ' + path, err);
+      showNotification(
+        t('core:genericError', { message: err?.message ?? err }),
+        'error',
+        true,
+      );
+      throw err;
+    }
+  }
+
+  /** @returns undefined if it is not saved, the user is already notified */
+  async function saveFsEntryMeta(
     entry: TS.FileSystemEntry,
     meta: any,
   ): Promise<TS.FileSystemEntryMeta> {
     const location = findLocation(entry.locationID);
     if (location?.isReadOnly) {
-      return Promise.resolve(undefined);
+      return undefined;
     }
-    return location
-      .loadMetaDataPromise(entry.path)
-      .then((fsEntryMeta) => {
-        if (
-          Pro &&
-          revisionsEnabled &&
-          !isMeta(entry.path) &&
-          meta.description !== undefined
-        ) {
-          const uuid = entry.isFile ? entry.uuid : entry.meta?.id;
-          getMetadataID(entry.path, uuid, location, entry.isFile).then((id) => {
-            if (fsEntryMeta && fsEntryMeta.description) {
-              const backupDir = getBackupDir(entry);
-              location.listDirectoryPromise(backupDir, []).then((backup) => {
-                const haveBackup = backup.some((b) =>
-                  b.path.endsWith(AppConfig.sidecarRevisionExtension),
-                );
-                if (!haveBackup) {
-                  // init description
-                  const targetPath = entry.isFile
-                    ? getBackupFileLocation(
-                        entry.path,
-                        id,
-                        location.getDirSeparator(),
-                      )
-                    : getBackupFolderLocation(
-                        entry.path,
-                        id,
-                        location.getDirSeparator(),
-                      );
-                  saveTextFilePromise(
-                    {
-                      path: targetPath + AppConfig.sidecarRevisionExtension,
-                      locationID: entry.locationID,
-                    },
-                    JSON.stringify({ description: fsEntryMeta?.description }),
-                    false,
-                  );
-                }
-              });
-            }
-            // wait 5ms in order ot get older timestamp
-            setTimeout(() => {
+    let fsEntryMeta: TS.FileSystemEntryMeta | undefined;
+    try {
+      fsEntryMeta = await loadMetaForEdit(location, entry.path, entry.isFile);
+    } catch (err) {
+      return undefined;
+    }
+    if (!fsEntryMeta) {
+      return saveMetaDataPromise(entry, mergeFsEntryMeta(meta));
+    }
+    if (
+      Pro &&
+      revisionsEnabled &&
+      !isMeta(entry.path) &&
+      meta.description !== undefined
+    ) {
+      const uuid = entry.isFile ? entry.uuid : entry.meta?.id;
+      getMetadataID(entry.path, uuid, location, entry.isFile).then((id) => {
+        if (fsEntryMeta.description) {
+          const backupDir = getBackupDir(entry);
+          location.listDirectoryPromise(backupDir, []).then((backup) => {
+            const haveBackup = backup.some((b) =>
+              b.path.endsWith(AppConfig.sidecarRevisionExtension),
+            );
+            if (!haveBackup) {
+              // init description
               const targetPath = entry.isFile
                 ? getBackupFileLocation(
                     entry.path,
@@ -2364,122 +2384,78 @@ export const IOActionsContextProvider = ({
                   path: targetPath + AppConfig.sidecarRevisionExtension,
                   locationID: entry.locationID,
                 },
-                JSON.stringify({
-                  description: meta.description,
-                  ...(author && { author: author }),
-                }),
+                JSON.stringify({ description: fsEntryMeta.description }),
                 false,
               );
-            }, 5);
+            }
           });
         }
-        return saveMetaDataPromise(entry, {
-          ...fsEntryMeta,
-          ...meta,
-          lastUpdated: new Date().getTime(),
-        });
-      })
-      .catch(() => {
-        return saveMetaDataPromise(entry, mergeFsEntryMeta(meta));
+        // wait 5ms in order ot get older timestamp
+        setTimeout(() => {
+          const targetPath = entry.isFile
+            ? getBackupFileLocation(entry.path, id, location.getDirSeparator())
+            : getBackupFolderLocation(
+                entry.path,
+                id,
+                location.getDirSeparator(),
+              );
+          saveTextFilePromise(
+            {
+              path: targetPath + AppConfig.sidecarRevisionExtension,
+              locationID: entry.locationID,
+            },
+            JSON.stringify({
+              description: meta.description,
+              ...(author && { author: author }),
+            }),
+            false,
+          );
+        }, 5);
       });
+    }
+    return saveMetaDataPromise(entry, {
+      ...fsEntryMeta,
+      ...meta,
+      lastUpdated: new Date().getTime(),
+    });
   }
 
-  function savePerspective(
+  async function savePerspective(
     entry: TS.FileSystemEntry,
     perspective: TS.PerspectiveType,
   ): Promise<TS.FileSystemEntryMeta> {
-    return new Promise((resolve, reject) => {
-      findLocation(entry.locationID)
-        .loadMetaDataPromise(entry.path)
-        .then((fsEntryMeta: TS.FileSystemEntryMeta) => {
-          let updatedFsEntryMeta: TS.FileSystemEntryMeta;
-          if (perspective && perspective !== 'unspecified') {
-            updatedFsEntryMeta = {
-              ...fsEntryMeta,
-              perspective,
-            };
-          } else {
-            const { perspective: remove, ...rest } = fsEntryMeta;
-            updatedFsEntryMeta = rest;
-          }
-          saveMetaDataPromise(entry, updatedFsEntryMeta)
-            .then(() => {
-              resolve(updatedFsEntryMeta);
-              return true;
-            })
-            .catch((err) => {
-              console.log(
-                'Error adding perspective for ' + entry.path + ' with ' + err,
-              );
-              reject();
-            });
-          return true;
-        })
-        .catch(() => {
-          const newFsEntryMeta: TS.FileSystemEntryMeta = mergeFsEntryMeta({
-            perspective,
-          });
-          saveMetaDataPromise(entry, newFsEntryMeta)
-            .then(() => {
-              resolve(newFsEntryMeta);
-              return true;
-            })
-            .catch((error) => {
-              console.log(
-                'Error adding perspective for ' + entry.path + ' with ' + error,
-              );
-              reject();
-            });
-        });
-    });
+    const stored = await loadMetaForEdit(
+      findLocation(entry.locationID),
+      entry.path,
+      entry.isFile,
+    );
+    let updatedFsEntryMeta: TS.FileSystemEntryMeta;
+    if (!stored) {
+      updatedFsEntryMeta = mergeFsEntryMeta({ perspective });
+    } else if (perspective && perspective !== 'unspecified') {
+      updatedFsEntryMeta = { ...stored, perspective };
+    } else {
+      const { perspective: remove, ...rest } = stored;
+      updatedFsEntryMeta = rest;
+    }
+    await saveMetaDataPromise(entry, updatedFsEntryMeta);
+    return updatedFsEntryMeta;
   }
 
-  function removeFolderCustomSettings(
+  async function removeFolderCustomSettings(
     path: string,
     perspective: string,
   ): Promise<TS.FileSystemEntryMeta> {
-    return new Promise((resolve, reject) => {
-      currentLocation
-        .loadMetaDataPromise(path)
-        .then((fsEntryMeta: TS.FileSystemEntryMeta) => {
-          let updatedFsEntryMeta: TS.FileSystemEntryMeta = {
-            ...(fsEntryMeta && fsEntryMeta),
-            perspectiveSettings: {
-              ...(fsEntryMeta &&
-                fsEntryMeta.perspectiveSettings &&
-                fsEntryMeta.perspectiveSettings),
-              [perspective]: undefined,
-            },
-          };
-
-          saveCurrentLocationMetaData(path, updatedFsEntryMeta)
-            .then(() => {
-              resolve(updatedFsEntryMeta);
-              return true;
-            })
-            .catch((err) => {
-              console.log('Error ' + path + ' with ' + err);
-              reject();
-            });
-          return true;
-        })
-        .catch(() => {
-          const newFsEntryMeta: TS.FileSystemEntryMeta = mergeFsEntryMeta({
-            perspectiveSettings: {
-              [perspective]: undefined,
-            },
-          });
-          saveCurrentLocationMetaData(path, newFsEntryMeta)
-            .then(() => {
-              resolve(newFsEntryMeta);
-              return true;
-            })
-            .catch((error) => {
-              console.log('Error ' + path + ' with ' + error);
-              reject();
-            });
-        });
-    });
+    const stored = await loadMetaForEdit(currentLocation, path, false);
+    const perspectiveSettings = {
+      ...stored?.perspectiveSettings,
+      [perspective]: undefined,
+    };
+    const updatedFsEntryMeta: TS.FileSystemEntryMeta = stored
+      ? { ...stored, perspectiveSettings }
+      : mergeFsEntryMeta({ perspectiveSettings });
+    await saveCurrentLocationMetaData(path, updatedFsEntryMeta);
+    return updatedFsEntryMeta;
   }
 
   function setAutoSave(entry: TS.FileSystemEntry, autoSave: boolean) {
@@ -2550,7 +2526,7 @@ export const IOActionsContextProvider = ({
         currentLocation?.getDirSeparator(),
       );
       currentLocation
-        .generateURLforPath(folderBgndPath, 604800)
+        .generateURLforPath(folderBgndPath, 86400)
         .then(() => setBackgroundImageChangeAction(entry));
     } else {
       setBackgroundImageChangeAction(entry);
@@ -2608,7 +2584,7 @@ export const IOActionsContextProvider = ({
           location?.getDirSeparator(),
         );
         location
-          .generateURLforPath(folderThumbPath, 604800)
+          .generateURLforPath(folderThumbPath, 86400)
           .then(() => setThumbnailImageChangeAction(entry));
       }
     } else {
@@ -2714,26 +2690,24 @@ export const IOActionsContextProvider = ({
       const currentDirPath = parentDirPath
         ? parentDirPath
         : currentDirectoryPath;
-      toggleDirectoryVisibility(currentDirPath, dir).then(
-        (updatedFsEntryMeta) => {
-          if (updatedFsEntryMeta) {
-            saveCurrentLocationMetaData(currentDirPath, updatedFsEntryMeta)
-              .then(() => {
-                const folders = updatedFsEntryMeta.customOrder?.folders;
-                if (folders) {
-                  setCurrentDirectoryDirs(folders);
-                }
-                const action: TS.PerspectiveActions = { action: 'reload' };
-                setActions(action);
-              })
-              .catch((err) => {
-                console.log(
-                  'Error adding dirs for ' + currentDirPath + ' with ' + err,
-                );
-              });
-          }
-        },
-      );
+      toggleDirectoryVisibility(currentDirPath, dir)
+        .then((updatedFsEntryMeta) =>
+          saveCurrentLocationMetaData(currentDirPath, updatedFsEntryMeta).then(
+            () => {
+              const folders = updatedFsEntryMeta.customOrder?.folders;
+              if (folders) {
+                setCurrentDirectoryDirs(folders);
+              }
+              const action: TS.PerspectiveActions = { action: 'reload' };
+              setActions(action);
+            },
+          ),
+        )
+        .catch((err) => {
+          console.log(
+            'Error adding dirs for ' + currentDirPath + ' with ' + err,
+          );
+        });
     }
   }
 
@@ -2742,40 +2716,31 @@ export const IOActionsContextProvider = ({
    * @param dir
    * return updatedFsEntryMeta
    */
-  function toggleDirectoryVisibility(
+  async function toggleDirectoryVisibility(
     currentDirPath: string,
     dir: TS.OrderVisibilitySettings,
   ): Promise<TS.FileSystemEntryMeta> {
-    return getMetadata(currentDirPath, dir.uuid, currentLocation, false)
-      .then((fsEntryMeta) => {
-        const customOrder: TS.CustomOrder = fsEntryMeta.customOrder
-          ? fsEntryMeta.customOrder
-          : {};
-
-        let dirs: TS.OrderVisibilitySettings[] = [dir];
-        if (customOrder.folders && customOrder.folders.length > 0) {
-          const index = customOrder.folders.findIndex(
-            (col) => col.name === dir.name,
-          );
-          if (index !== -1) {
-            customOrder.folders.splice(index, 1);
-            dirs = customOrder.folders;
-          } else {
-            dirs = [...customOrder.folders, dir];
-          }
-        }
-
-        return {
-          ...fsEntryMeta,
-          customOrder: { ...customOrder, folders: dirs },
-        };
-      })
-      .catch((ex) => {
-        console.log(ex);
-        return mergeFsEntryMeta({
-          customOrder: { folders: [dir] },
-        });
-      });
+    // without stored columns the default ones are on screen
+    const shownColumns = getColumnsOfCurrentDirectory(
+      currentDirPath,
+      currentLocation?.uuid,
+      true,
+    );
+    const stored = await loadMetaForEdit(
+      currentLocation,
+      currentDirPath,
+      false,
+    );
+    const customOrder: TS.CustomOrder = stored?.customOrder ?? {};
+    const columns =
+      customOrder.folders?.length > 0 ? customOrder.folders : shownColumns;
+    return mergeFsEntryMeta({
+      ...stored,
+      customOrder: {
+        ...customOrder,
+        folders: toggleColumn(columns ?? [], dir),
+      },
+    });
   }
 
   function reflectRenameVisibility(
@@ -2837,38 +2802,44 @@ export const IOActionsContextProvider = ({
         })
         .catch((ex) => {
           console.log(ex);
+          // no metadata yet: the renamed column is known only in memory
+          const columns = getColumnsOfCurrentDirectory(
+            parentDirectory,
+            currentLocation?.uuid,
+            true,
+          );
+          if (columns?.some((col) => col.name === oldDir)) {
+            setCurrentDirectoryDirs(
+              renameColumn(
+                columns,
+                oldDir,
+                extractDirectoryName(
+                  newDirPath,
+                  currentLocation?.getDirSeparator(),
+                ),
+              ),
+            );
+            setActions({ action: 'reload' });
+          }
         });
     }
   }
 
-  function getDirectoryOrder(
+  async function getDirectoryOrder(
     path: string,
     dirs: Array<TS.FileSystemEntry>,
   ): Promise<TS.FileSystemEntryMeta> {
     const dirsArray: Array<TS.OrderVisibilitySettings> = dirs
       .filter((dir) => dir !== undefined)
       .map((dir) => ({ uuid: dir.uuid, name: dir.name }));
-    return currentLocation
-      .loadMetaDataPromise(path)
-      .then((fsEntryMeta) => {
-        const customOrder: TS.CustomOrder = fsEntryMeta.customOrder
-          ? fsEntryMeta.customOrder
-          : {};
-
-        return {
-          ...fsEntryMeta,
-          customOrder: { ...customOrder, folders: dirsArray },
-        };
-      })
-      .catch(() => {
-        return {
-          id: getUuid(),
-          customOrder: { folders: dirsArray },
-        };
-      });
+    const stored = await loadMetaForEdit(currentLocation, path, false);
+    return {
+      ...(stored ?? { id: getUuid() }),
+      customOrder: { ...stored?.customOrder, folders: dirsArray },
+    };
   }
 
-  function getFilesOrder(
+  async function getFilesOrder(
     entry: TS.FileSystemEntry,
     filesArray: Array<TS.FileSystemEntry>,
   ): Promise<TS.FileSystemEntryMeta> {
@@ -2878,23 +2849,11 @@ export const IOActionsContextProvider = ({
         uuid: file.uuid,
         name: file.name,
       }));
-    return currentLocation
-      .loadMetaDataPromise(entry.path)
-      .then((fsEntryMeta) => {
-        const customOrder: TS.CustomOrder = fsEntryMeta.customOrder
-          ? fsEntryMeta.customOrder
-          : {};
-        return {
-          ...fsEntryMeta,
-          customOrder: { ...customOrder, files: files },
-        };
-      })
-      .catch(() => {
-        return {
-          id: entry.uuid || getUuid(),
-          customOrder: { files: files },
-        };
-      });
+    const stored = await loadMetaForEdit(currentLocation, entry.path, false);
+    return {
+      ...(stored ?? { id: entry.uuid || getUuid() }),
+      customOrder: { ...stored?.customOrder, files: files },
+    };
   }
 
   /**
@@ -2902,46 +2861,30 @@ export const IOActionsContextProvider = ({
    * @param file
    * @param files === undefined toTop else toBottom
    */
-  function pushFileOrder(
+  async function pushFileOrder(
     path: string,
     file: TS.OrderVisibilitySettings,
     files: Array<TS.OrderVisibilitySettings> = undefined,
   ): Promise<TS.FileSystemEntryMeta> {
-    return currentLocation
-      .loadMetaDataPromise(path)
-      .then((fsEntryMeta) => {
-        const customOrder: TS.CustomOrder = fsEntryMeta.customOrder
-          ? fsEntryMeta.customOrder
-          : {};
-        const customOrderFiles = customOrder.files
-          ? customOrder.files.filter((f) => f.name !== file.name)
-          : [];
-        const orderFiles = files
-          ? [
-              ...customOrderFiles,
-              ...files.filter(
-                (f) =>
-                  f.name !== file.name &&
-                  !customOrderFiles.some((ff) => ff.name === f.name),
-              ),
-              file,
-            ]
-          : [file, ...customOrderFiles];
-
-        return {
-          ...fsEntryMeta,
-          customOrder: { ...customOrder, files: orderFiles },
-        };
-      })
-      .catch(() => {
-        const orderFiles = files
-          ? [...files.filter((f) => f.name !== file.name), file]
-          : [file];
-        return {
-          id: getUuid(),
-          customOrder: { files: orderFiles },
-        };
-      });
+    const stored = await loadMetaForEdit(currentLocation, path, false);
+    const orderedFiles = (stored?.customOrder?.files ?? []).filter(
+      (f) => f.name !== file.name,
+    );
+    const orderFiles = files
+      ? [
+          ...orderedFiles,
+          ...files.filter(
+            (f) =>
+              f.name !== file.name &&
+              !orderedFiles.some((ff) => ff.name === f.name),
+          ),
+          file,
+        ]
+      : [file, ...orderedFiles];
+    return {
+      ...(stored ?? { id: getUuid() }),
+      customOrder: { ...stored?.customOrder, files: orderFiles },
+    };
   }
 
   const context = useMemo(() => {

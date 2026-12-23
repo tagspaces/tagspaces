@@ -57,6 +57,7 @@ import React, {
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import useImageUrlLoader from '-/utils/useImageUrlLoader';
 import useScrollFade from '-/utils/useScrollFade';
 import GridCellsContainer from './GridCellsContainer';
 
@@ -141,6 +142,8 @@ function GridPagination(props: Props) {
 
   const [backgroundImage, setBackgroundImage] = useState<string>('none');
   const [thumbImage, setThumbImage] = useState<string>('none');
+  const loadBgndUrl = useImageUrlLoader();
+  const loadThumbUrl = useImageUrlLoader();
   const containerEl = useRef<HTMLDivElement>(null);
   useScrollFade({ ref: containerEl });
 
@@ -149,16 +152,21 @@ function GridPagination(props: Props) {
       containerEl.current.scrollTop = 0;
     }
     if (currentLocation) {
-      currentLocation
-        .getFolderBgndPath(currentDirectoryPath, directoryMeta?.lastUpdated)
-        .then((bgPath) => {
-          setBackgroundImage(bgPath ? `url("${bgPath}")` : 'none');
-        });
-      currentLocation
-        .getFolderThumbPath(currentDirectoryPath, directoryMeta?.lastUpdated)
-        .then((thumbPath) => {
-          setThumbImage(thumbPath ? `url("${thumbPath}")` : 'none');
-        });
+      loadBgndUrl(
+        currentLocation.getFolderBgndPath(
+          currentDirectoryPath,
+          directoryMeta?.lastUpdated,
+        ),
+        (bgPath) => setBackgroundImage(bgPath ? `url("${bgPath}")` : 'none'),
+      );
+      loadThumbUrl(
+        currentLocation.getFolderThumbPath(
+          currentDirectoryPath,
+          directoryMeta?.lastUpdated,
+        ),
+        (thumbPath) =>
+          setThumbImage(thumbPath ? `url("${thumbPath}")` : 'none'),
+      );
     }
   }, [currentDirectoryPath, directoryMeta?.lastUpdated, currentLocation]);
 

@@ -75,10 +75,14 @@ export const CreateEditLocationDialogContextProvider = ({
 
   return (
     <CreateEditLocationDialogContext.Provider value={context}>
-      <CreateEditLocationDialogAsync
-        open={open.current}
-        onClose={closeDialog}
-      />
+      {/* Not rendered while closed: it would be rendered again with every
+          folder change */}
+      {open.current && (
+        <CreateEditLocationDialogAsync
+          open={open.current}
+          onClose={closeDialog}
+        />
+      )}
       {children}
     </CreateEditLocationDialogContext.Provider>
   );

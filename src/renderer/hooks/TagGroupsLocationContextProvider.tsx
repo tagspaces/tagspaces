@@ -24,6 +24,13 @@ import { getSaveTagInLocation } from '-/reducers/settings';
 import { mergeFsEntryMeta } from '-/services/utils-io';
 import { TS } from '-/tagspaces.namespace';
 import { CommonLocation } from '-/utils/CommonLocation';
+import {
+  addTagGroup,
+  editTagGroup,
+  mergeTagGroup,
+  removeTagGroup,
+} from '-/utils/locationTagGroups';
+import { loadStoredMeta } from '-/utils/storedMeta';
 import versionMeta from '-/version.json';
 import {
   getMetaDirectoryPath,
@@ -132,53 +139,44 @@ export const TagGroupsLocationContextProvider = ({
     return Promise.resolve(undefined);
   }
 
+  /**
+   * Changes the tag groups stored in the location. Rejects if they cannot be
+   * read or saved: saving after a failed read would replace all of them.
+   * @param change returns undefined if there is nothing to save
+   */
+  async function changeLocationTagGroups(
+    location: CommonLocation,
+    change: (stored?: TS.TagGroup[]) => TS.TagGroup[] | undefined,
+  ): Promise<TS.FileSystemEntryMeta> {
+    if (!saveTagInLocation || !Pro || !location) {
+      return undefined;
+    }
+    const stored = await loadStoredMeta(
+      location,
+      getMetaFileLocationForDir(
+        location.path,
+        location.getDirSeparator(),
+        AppConfig.folderLocationsFile,
+      ),
+    );
+    const tagGroups = change(stored?.tagGroups);
+    if (!tagGroups) {
+      return stored;
+    }
+    const updatedEntryMeta: TS.FileSystemEntryMeta = stored
+      ? { ...stored, tagGroups }
+      : mergeFsEntryMeta({ tagGroups });
+    await saveLocationDataPromise(location, updatedEntryMeta);
+    return updatedEntryMeta;
+  }
+
   function createLocationTagGroup(
     location: CommonLocation,
     tagGroup: TS.TagGroup,
   ): Promise<TS.FileSystemEntryMeta> {
-    if (!saveTagInLocation || !Pro || !location) {
-      return Promise.resolve(undefined);
-    }
-    return loadLocationDataPromise(location)
-      .then((fsEntryMeta: TS.FileSystemEntryMeta) => {
-        let tagGroups;
-        if (
-          fsEntryMeta &&
-          fsEntryMeta.tagGroups &&
-          fsEntryMeta.tagGroups.length > 0
-        ) {
-          tagGroups = [
-            ...fsEntryMeta.tagGroups.filter((tg) => tg.uuid !== tagGroup.uuid),
-            tagGroup,
-          ];
-          //tagGroups = [...fsEntryMeta.tagGroups, tagGroup];
-        } else {
-          tagGroups = [tagGroup];
-        }
-        const updatedEntryMeta: TS.FileSystemEntryMeta = {
-          ...(fsEntryMeta && fsEntryMeta),
-          tagGroups,
-        };
-        return saveLocationDataPromise(location, updatedEntryMeta)
-          .then(() => {
-            return updatedEntryMeta;
-          })
-          .catch((err) => {
-            return Promise.reject(err);
-          });
-      })
-      .catch(() => {
-        const newFsEntryMeta: TS.FileSystemEntryMeta = mergeFsEntryMeta({
-          tagGroups: [tagGroup],
-        });
-        return saveLocationDataPromise(location, newFsEntryMeta)
-          .then(() => {
-            return newFsEntryMeta;
-          })
-          .catch((err) => {
-            return Promise.reject(err);
-          });
-      });
+    return changeLocationTagGroups(location, (stored) =>
+      addTagGroup(stored, tagGroup),
+    );
   }
 
   function editLocationTagGroup(
@@ -186,171 +184,27 @@ export const TagGroupsLocationContextProvider = ({
     tagGroup: TS.TagGroup,
     replaceTags = false,
   ): Promise<TS.FileSystemEntryMeta> {
-    if (!saveTagInLocation || !Pro || !location) {
-      return Promise.resolve(undefined);
-    }
-    return new Promise((resolve, reject) => {
-      loadLocationDataPromise(location)
-        .then((fsEntryMeta: TS.FileSystemEntryMeta) => {
-          const oldTagGroup = fsEntryMeta.tagGroups.find(
-            (group) => group.uuid === tagGroup.uuid,
-          );
-
-          let tagGroups;
-          if (!oldTagGroup) {
-            // add new tag group
-            tagGroups = [...fsEntryMeta.tagGroups, tagGroup];
-          } else {
-            let tags = tagGroup.children;
-            if (!replaceTags) {
-              oldTagGroup.children.forEach((oldTag) => {
-                // filter out duplicated tags
-                tags = tags.filter((t) => t.title !== oldTag.title);
-              });
-              tags = [...oldTagGroup.children, ...tags];
-            }
-
-            const newTagGroup = {
-              ...tagGroup,
-              children: tags,
-            };
-            if (fsEntryMeta.tagGroups && fsEntryMeta.tagGroups.length > 0) {
-              tagGroups = [
-                ...fsEntryMeta.tagGroups.filter(
-                  (group) => group.uuid !== tagGroup.uuid,
-                ),
-                newTagGroup,
-              ];
-            } else {
-              tagGroups = [newTagGroup];
-            }
-          }
-          const updatedEntryMeta: TS.FileSystemEntryMeta = {
-            ...fsEntryMeta,
-            tagGroups,
-          };
-          saveLocationDataPromise(location, updatedEntryMeta)
-            .then(() => {
-              resolve(updatedEntryMeta);
-              return true;
-            })
-            .catch((err) => {
-              console.log('Error ' + location.path + ' with ' + err);
-              reject();
-            });
-          return true;
-        })
-        .catch(() => {
-          const newFsEntryMeta: TS.FileSystemEntryMeta = mergeFsEntryMeta({
-            tagGroups: [tagGroup],
-          });
-          saveLocationDataPromise(location, newFsEntryMeta)
-            .then(() => {
-              resolve(newFsEntryMeta);
-              return true;
-            })
-            .catch((error) => {
-              console.log('Error ' + location.path + ' with ' + error);
-              reject();
-            });
-        });
-    });
+    return changeLocationTagGroups(location, (stored) =>
+      editTagGroup(stored, tagGroup, replaceTags),
+    );
   }
 
   function removeLocationTagGroup(
     location: CommonLocation,
     tagGroupUuid: string,
   ): Promise<TS.FileSystemEntryMeta> {
-    if (!saveTagInLocation || !Pro || !location) {
-      return Promise.resolve(undefined);
-    }
-    return new Promise((resolve, reject) => {
-      loadLocationDataPromise(location)
-        .then((fsEntryMeta: TS.FileSystemEntryMeta) => {
-          if (fsEntryMeta) {
-            const tagGroups = fsEntryMeta.tagGroups?.filter(
-              (group) => group.uuid !== tagGroupUuid,
-            );
-            if (tagGroups) {
-              const updatedEntryMeta: TS.FileSystemEntryMeta = {
-                ...fsEntryMeta,
-                tagGroups,
-              };
-              return saveLocationDataPromise(location, updatedEntryMeta)
-                .then(() => {
-                  resolve(updatedEntryMeta);
-                  return true;
-                })
-                .catch((err) => {
-                  console.log('Error ' + location.path + ' with ' + err);
-                  reject();
-                  return false;
-                });
-            }
-          }
-          return true;
-        })
-        .catch((err) => {
-          console.log(err);
-        });
-    });
+    return changeLocationTagGroups(location, (stored) =>
+      removeTagGroup(stored, tagGroupUuid),
+    );
   }
 
   function mergeLocationTagGroup(
     location: CommonLocation,
     tagGroup: TS.TagGroup,
   ): Promise<TS.FileSystemEntryMeta> {
-    if (!saveTagInLocation || !Pro || !location) {
-      return Promise.resolve(undefined);
-    }
-    return new Promise((resolve, reject) => {
-      loadLocationDataPromise(location)
-        .then((fsEntryMeta: TS.FileSystemEntryMeta) => {
-          const oldTagGroup = fsEntryMeta.tagGroups.find(
-            (group) => group.uuid === tagGroup.uuid,
-          );
-          const newTagGroup = { ...tagGroup, children: oldTagGroup.children };
-          let tagGroups;
-          if (fsEntryMeta.tagGroups && fsEntryMeta.tagGroups.length > 0) {
-            tagGroups = [
-              ...fsEntryMeta.tagGroups.filter(
-                (group) => group.uuid !== tagGroup.uuid,
-              ),
-              newTagGroup,
-            ];
-          } else {
-            tagGroups = [newTagGroup];
-          }
-          const updatedEntryMeta: TS.FileSystemEntryMeta = {
-            ...fsEntryMeta,
-            tagGroups,
-          };
-          saveLocationDataPromise(location, updatedEntryMeta)
-            .then(() => {
-              resolve(updatedEntryMeta);
-              return true;
-            })
-            .catch((err) => {
-              console.log('Error ' + location.path + ' with ' + err);
-              reject();
-            });
-          return true;
-        })
-        .catch(() => {
-          const newFsEntryMeta: TS.FileSystemEntryMeta = mergeFsEntryMeta({
-            tagGroups: [tagGroup],
-          });
-          saveLocationDataPromise(location, newFsEntryMeta)
-            .then(() => {
-              resolve(newFsEntryMeta);
-              return true;
-            })
-            .catch((error) => {
-              console.log('Error ' + location.path + ' with ' + error);
-              reject();
-            });
-        });
-    });
+    return changeLocationTagGroups(location, (stored) =>
+      mergeTagGroup(stored, tagGroup),
+    );
   }
 
   async function saveLocationDataPromise(

@@ -33,7 +33,10 @@ import {
   AppNotification,
   NotificationType,
 } from '-/hooks/NotificationContextProvider';
-import { useNotificationContext } from '-/hooks/useNotificationContext';
+import {
+  useNotificationContext,
+  useNotificationStateContext,
+} from '-/hooks/useNotificationContext';
 import { getLastPublishedVersion, isDesktopMode } from '-/reducers/settings';
 import { openURLExternally } from '-/services/utils-io';
 import { useSwipeToDismiss } from '-/utils/useSwipeToDismiss';
@@ -291,8 +294,8 @@ function NotificationToast({
 function PageNotification() {
   const { t } = useTranslation();
   const dispatch: AppDispatch = useDispatch();
-  const { isGeneratingThumbs, setGeneratingThumbs, notifications } =
-    useNotificationContext();
+  const { setGeneratingThumbs } = useNotificationContext();
+  const { isGeneratingThumbs, notifications } = useNotificationStateContext();
   const { findLocation } = useCurrentLocationContext();
   const { isIndexing, indexingProgress, cancelDirectoryIndexing } =
     useLocationIndexContext();

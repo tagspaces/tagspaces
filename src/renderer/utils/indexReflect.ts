@@ -7,6 +7,7 @@
  * published by the Free Software Foundation.
  */
 
+import AppConfig from '-/AppConfig';
 import { TS } from '-/tagspaces.namespace';
 
 /**
@@ -27,6 +28,14 @@ import { TS } from '-/tagspaces.namespace';
  */
 
 type Index = TS.FileSystemEntry[] | undefined;
+
+/**
+ * Thumbnails and sidecar files are reported as new files too, but they are not
+ * part of the index: createIndex skips the metadata folder.
+ */
+function isInMetaFolder(path: string): boolean {
+  return path.split(/[\\/]/).includes(AppConfig.metaFolder);
+}
 
 /**
  * Remove the entry at `path` (exact match). Returns the filtered array,
@@ -55,6 +64,7 @@ export function applyCreateToIndex(
   newEntry: TS.FileSystemEntry,
 ): TS.FileSystemEntry[] | null {
   if (!current || current.length < 1) return null;
+  if (isInMetaFolder(newEntry.path)) return null;
   if (current.some((entry) => entry.path === newEntry.path)) return null;
   return [...current, newEntry];
 }
@@ -80,7 +90,7 @@ export function applyBulkCreateToIndex(
   const toAdd: TS.FileSystemEntry[] = [];
   for (let i = 0; i < newEntries.length; i += 1) {
     const e = newEntries[i];
-    if (e && !existingPaths.has(e.path)) {
+    if (e && !isInMetaFolder(e.path) && !existingPaths.has(e.path)) {
       existingPaths.add(e.path);
       toAdd.push(e);
     }

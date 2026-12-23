@@ -149,7 +149,11 @@ export const FilePropertiesContextProvider = ({
     return setDescriptionChange(
       lastOpenedFile.current,
       lastOpenedFile.current.meta?.description,
-    ).then(() => {
+    ).then((success) => {
+      if (!success) {
+        // the user is notified, the text stays in the editor
+        return false;
+      }
       if (lastOpenedFile.current.path !== openedEntry?.path) {
         lastOpenedFile.current = { ...openedEntry };
       } else {
@@ -192,9 +196,11 @@ export const FilePropertiesContextProvider = ({
           const location = findLocation(entry?.locationID);
           if (entry && location && !location.isReadOnly) {
             setDescriptionChange(entry, entry.meta?.description ?? '').then(
-              () => {
-                isDescriptionChanged.current = false;
-                forceUpdate();
+              (success) => {
+                if (success) {
+                  isDescriptionChanged.current = false;
+                  forceUpdate();
+                }
               },
             );
           }
@@ -259,7 +265,13 @@ export const FilePropertiesContextProvider = ({
           setDescriptionChange(
             fileSnapshot,
             fileSnapshot.meta?.description,
-          ).then(() => {
+          ).then((success) => {
+            if (!success) {
+              // back to the entry with the text that is not saved
+              isDescriptionChanged.current = true;
+              openFsEntry(fileSnapshot);
+              return;
+            }
             // after saving, update refs and UI
             // make lastOpenedFile correspond to currently opened entry (it may have changed)
             lastOpenedFile.current = openedEntry

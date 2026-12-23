@@ -18,6 +18,13 @@
 
 import { useContext } from 'react';
 
-import { NotificationContext } from '-/hooks/NotificationContextProvider';
+import {
+  NotificationContext,
+  NotificationStateContext,
+} from '-/hooks/NotificationContextProvider';
 
 export const useNotificationContext = () => useContext(NotificationContext);
+
+/** Renders the component again with every toast */
+export const useNotificationStateContext = () =>
+  useContext(NotificationStateContext);

@@ -20,9 +20,11 @@ import { useCurrentLocationContext } from '-/hooks/useCurrentLocationContext';
 import { useDirectoryContentContext } from '-/hooks/useDirectoryContentContext';
 import { useEditedEntryMetaContext } from '-/hooks/useEditedEntryMetaContext';
 import { useIOActionsContext } from '-/hooks/useIOActionsContext';
+import { useNotificationContext } from '-/hooks/useNotificationContext';
 import { Pro } from '-/pro';
 import { mergeFsEntryMeta } from '-/services/utils-io';
 import { TS } from '-/tagspaces.namespace';
+import { loadEntryMeta } from '-/utils/storedMeta';
 import useFirstRender from '-/utils/useFirstRender';
 import React, {
   createContext,
@@ -31,6 +33,7 @@ import React, {
   useReducer,
   useRef,
 } from 'react';
+import { useTranslation } from 'react-i18next';
 
 type PerspectiveSettingsContextData = {
   settings: TS.FolderSettings;
@@ -100,6 +103,8 @@ export type PerspectiveSettingsContextProviderProps = {
 export const PerspectiveSettingsContextProvider = ({
   children,
 }: PerspectiveSettingsContextProviderProps) => {
+  const { t } = useTranslation();
+  const { showNotification } = useNotificationContext();
   const { findLocation } = useCurrentLocationContext();
   const {
     currentDirectoryPath,
@@ -185,13 +190,18 @@ export const PerspectiveSettingsContextProvider = ({
    * remove custom folder settings
    */
   function resetLocalSetting() {
-    removeFolderCustomSettings(currentDirectoryPath, currentPerspective).then(
-      (fsEntryMeta: TS.FileSystemEntryMeta) => {
+    removeFolderCustomSettings(currentDirectoryPath, currentPerspective)
+      .then((fsEntryMeta: TS.FileSystemEntryMeta) => {
         setDirectoryMeta(fsEntryMeta);
         settings.current = getSettings(currentPerspective, fsEntryMeta);
         forceUpdate();
-      },
-    );
+      })
+      .catch((err) => {
+        console.log(
+          'Resetting the settings failed for ' + currentDirectoryPath,
+          err,
+        );
+      });
   }
 
   /**
@@ -281,32 +291,30 @@ export const PerspectiveSettingsContextProvider = ({
     }
   }
 
-  function setPerspectiveSettings(
+  /** Rejects if the stored metadata cannot be read; saving would replace it */
+  async function setPerspectiveSettings(
     path: string,
     perspective: string,
     folderSettings?: TS.FolderSettings,
   ): Promise<TS.FileSystemEntryMeta> {
-    const currentLocation = findLocation();
-    return currentLocation
-      ?.loadMetaDataPromise(path)
-      .then((fsEntryMeta: TS.FileSystemEntryMeta) => {
-        return {
-          ...(fsEntryMeta && fsEntryMeta),
-          perspectiveSettings: {
-            ...(fsEntryMeta &&
-              fsEntryMeta.perspectiveSettings &&
-              fsEntryMeta.perspectiveSettings),
-            [perspective]: folderSettings,
-          },
-        };
-      })
-      .catch(() => {
-        return mergeFsEntryMeta({
-          perspectiveSettings: {
-            [perspective]: folderSettings,
-          },
-        });
-      });
+    let stored: TS.FileSystemEntryMeta | undefined;
+    try {
+      stored = await loadEntryMeta(findLocation(), path, false);
+    } catch (err) {
+      showNotification(
+        t('core:genericError', { message: err?.message ?? err }),
+        'error',
+        true,
+      );
+      throw err;
+    }
+    const perspectiveSettings = {
+      ...stored?.perspectiveSettings,
+      [perspective]: folderSettings,
+    };
+    return stored
+      ? { ...stored, perspectiveSettings }
+      : mergeFsEntryMeta({ perspectiveSettings });
   }
 
   const context = useMemo(() => {

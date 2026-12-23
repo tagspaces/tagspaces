@@ -36,6 +36,7 @@ import { useDirectoryContentContext } from '-/hooks/useDirectoryContentContext';
 import { useSelector } from 'react-redux';
 import { defaultTitle } from '-/services/search';
 import useFirstRender from '-/utils/useFirstRender';
+import useBroadcastChannel from '-/utils/useBroadcastChannel';
 
 export const historyKeys = {
   fileOpenKey: 'tsLastOpenedFilesHistory',
@@ -93,20 +94,16 @@ export const HistoryContextProvider = ({
   );
   const [ignored, forceUpdate] = useReducer((x: number) => x + 1, 0, undefined);
   const firstRender = useFirstRender();
-  const broadcast = new BroadcastChannel('history-sync');
   const currentLocation = findLocation();
 
-  useEffect(() => {
-    // Listen for messages from other tabs
-    broadcast.onmessage = (event: MessageEvent) => {
-      const action = event.data as TS.BroadcastMessage;
-      if (instanceId !== action.uuid) {
-        if (action.type === 'historyChanged') {
-          reflectHistory(action.payload, getHistory(action.payload));
-        }
+  // Listen for messages from other tabs
+  const broadcast = useBroadcastChannel('history-sync', (action) => {
+    if (instanceId !== action.uuid) {
+      if (action.type === 'historyChanged') {
+        reflectHistory(action.payload, getHistory(action.payload));
       }
-    };
-  }, []);
+    }
+  });
 
   useEffect(() => {
     if (isSearchMode && currentLocation) {
@@ -204,7 +201,7 @@ export const HistoryContextProvider = ({
       type: 'historyChanged',
       payload: key,
     };
-    broadcast.postMessage(message);
+    broadcast(message);
   }
 
   /**

@@ -44,6 +44,7 @@ import {
   getFirstReadWriteLocation,
   getLocationPathString,
   getLocationPositionByUUID,
+  reconcileLocations,
   validateMoveLocation,
 } from '-/utils/locationUtils';
 import versionMeta from '-/version.json';
@@ -157,6 +158,8 @@ export const CurrentLocationContextProvider = ({
   const allLocations = useRef<CommonLocation[]>(
     locations.map((l) => new CommonLocation(l)),
   );
+  // the redux locations from which allLocations was created
+  const locationsSource = useRef<TS.Location[]>(locations);
   const currentLocationId = useRef<string | undefined>(undefined);
   const selectedLocation = useRef<CommonLocation | undefined>(undefined);
   const skipInitialDirList = useRef<boolean>(false);
@@ -225,7 +228,13 @@ export const CurrentLocationContextProvider = ({
     // location left the context exposing a stale (deleted) entry —
     // which broke any consumer reading `locations` from the context
     // (e.g. the onboarding dialog's slide-5 finish CTA).
-    allLocations.current = locations.map((l) => new CommonLocation(l));
+    allLocations.current = reconcileLocations(
+      allLocations.current,
+      locationsSource.current,
+      locations,
+      (l) => new CommonLocation(l),
+    );
+    locationsSource.current = locations;
 
     if (firstRun && locations.length < 1) {
       // Auto-bootstrap system folders only on first run, not whenever the

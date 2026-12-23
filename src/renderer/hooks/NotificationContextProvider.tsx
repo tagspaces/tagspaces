@@ -26,6 +26,7 @@ import React, {
 } from 'react';
 import ConfirmDialog from '-/components/dialogs/ConfirmDialog';
 import { setGlobalErrorNotifier } from '-/services/globalErrorHandlers';
+import { closeNotifications } from '-/utils/notifications';
 
 export type NotificationType =
   | 'default'
@@ -66,8 +67,6 @@ type NotificationContextData = {
     customCancelText?: string,
   ) => void;
   closeConfirmDialog: () => void;
-  /** Visible toasts, oldest first */
-  notifications: AppNotification[];
   showNotification: (
     text: string,
     notificationType?: NotificationType,
@@ -79,23 +78,37 @@ type NotificationContextData = {
   dismissNotification: (key: number) => void;
   /** Removes a toast once its exit animation finished */
   removeNotification: (key: number) => void;
-  isGeneratingThumbs: boolean;
   setGeneratingThumbs: (isGen: boolean) => void;
   //NotificationTypes: 'default' | 'error';
+};
+
+/**
+ * What the notification area shows. It changes several times while a folder is
+ * opened, so it has its own context: most of the app uses NotificationContext
+ * and would be rendered again with every toast.
+ */
+type NotificationStateContextData = {
+  /** Visible toasts, oldest first */
+  notifications: AppNotification[];
+  isGeneratingThumbs: boolean;
 };
 
 export const NotificationContext = createContext<NotificationContextData>({
   openConfirmDialog: undefined,
   closeConfirmDialog: undefined,
-  notifications: [],
   showNotification: () => {},
   hideNotifications: () => {},
   dismissNotification: () => {},
   removeNotification: () => {},
-  isGeneratingThumbs: false,
   setGeneratingThumbs: () => {},
   //NotificationTypes: 'default'
 });
+
+export const NotificationStateContext =
+  createContext<NotificationStateContextData>({
+    notifications: [],
+    isGeneratingThumbs: false,
+  });
 
 export type NotificationContextProviderProps = {
   children: React.ReactNode;
@@ -225,11 +238,7 @@ export const NotificationContextProvider = ({
   }, [showNotification]);
 
   const hideNotifications = useCallback((excludeTypes: string[] = []) => {
-    setNotifications((prev) =>
-      prev.map((n) =>
-        excludeTypes.includes(n.notificationType) ? n : { ...n, closing: true },
-      ),
-    );
+    setNotifications((prev) => closeNotifications(prev, excludeTypes));
   }, []);
 
   const dismissNotification = useCallback((key: number) => {
@@ -244,8 +253,6 @@ export const NotificationContextProvider = ({
 
   const context = useMemo(() => {
     return {
-      notifications,
-      isGeneratingThumbs,
       setGeneratingThumbs,
       showNotification,
       hideNotifications,
@@ -255,17 +262,22 @@ export const NotificationContextProvider = ({
       closeConfirmDialog,
     };
   }, [
-    notifications,
-    isGeneratingThumbs,
     showNotification,
     hideNotifications,
     dismissNotification,
     removeNotification,
   ]);
 
+  const state = useMemo(
+    () => ({ notifications, isGeneratingThumbs }),
+    [notifications, isGeneratingThumbs],
+  );
+
   return (
     <NotificationContext.Provider value={context}>
-      {children}
+      <NotificationStateContext.Provider value={state}>
+        {children}
+      </NotificationStateContext.Provider>
       <ConfirmDialog
         open={isConfirmDialogOpened}
         onClose={() => setConfirmDialogOpened(false)}

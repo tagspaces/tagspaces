@@ -76,6 +76,7 @@ import { generateClipboardLink } from '-/utils/dom';
 import { formatTimestampLocal } from '-/utils/formatLocalTime';
 import { parseGeoLocation } from '-/utils/geo';
 import useFirstRender from '-/utils/useFirstRender';
+import useImageUrlLoader from '-/utils/useImageUrlLoader';
 import {
   Box,
   Divider,
@@ -461,7 +462,7 @@ function EntryProperties({ tileServer }: Props) {
   const nameInputRef = useRef<HTMLInputElement>(null);
   const tooltipTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const thumbRequest = useRef(0);
-  const bgndRequest = useRef(0);
+  const loadBgndUrl = useImageUrlLoader();
 
   const isRenaming = editName !== undefined;
   const nameInvalid =
@@ -489,15 +490,13 @@ function EntryProperties({ tileServer }: Props) {
 
   const reloadBackground = () => {
     if (!location || !openedEntry || openedEntry.isFile) return;
-    const req = ++bgndRequest.current;
-    location
-      .getFolderBgndPath(openedEntry.path, openedEntry.meta?.lastUpdated)
-      .then((path) => {
-        if (req === bgndRequest.current) setBgndImage(toCssUrl(path));
-      })
-      .catch(() => {
-        if (req === bgndRequest.current) setBgndImage(undefined);
-      });
+    loadBgndUrl(
+      location.getFolderBgndPath(
+        openedEntry.path,
+        openedEntry.meta?.lastUpdated,
+      ),
+      (path) => setBgndImage(toCssUrl(path)),
+    );
   };
 
   useEffect(() => {
@@ -665,12 +664,20 @@ function EntryProperties({ tileServer }: Props) {
   const changePerspective = useCallback(
     (event: any) => {
       const perspective = event.target.value;
+      const oldPerspective = openedEntry.meta?.perspective;
       openedEntry.meta = { ...openedEntry.meta, perspective };
       saveDirectoryPerspective(
         openedEntry,
         perspective,
         openedEntry.locationID,
-      );
+      ).then((success) => {
+        if (!success) {
+          openedEntry.meta = {
+            ...openedEntry.meta,
+            perspective: oldPerspective,
+          };
+        }
+      });
     },
     [openedEntry, saveDirectoryPerspective],
   );

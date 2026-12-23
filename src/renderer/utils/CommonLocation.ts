@@ -18,9 +18,12 @@ import { getUuid, loadJSONString } from '@tagspaces/tagspaces-common/utils-io';
 import { isResolvedWebViewUrl } from '-/services/capacitor-io-utils';
 import { getFulfilledResults, getMimeType } from '-/services/utils-io';
 import { TS } from '-/tagspaces.namespace';
+import { loadS3MetaFile } from '-/utils/folderLoad';
+import { withMetaDefaults } from '-/utils/storedMeta';
 import { getS3HttpIssue } from '-/utils/localNetwork';
 import { encodeLocalPathForUrl } from '-/utils/mediaUrl';
 import { offlineRejectionIfRemote } from '-/utils/OfflineError';
+import { createUrlCache } from '-/utils/urlCache';
 import * as capacitorIO from '-/services/io-capacitor';
 
 /**
@@ -91,7 +94,7 @@ export class CommonLocation implements TS.Location {
   endpointURL?: string;
   autoOpenedFilename?: string;
   ioAPI?: any; //AWS.S3; //common API for IO operations interface
-  urlCache = {};
+  urlCache = createUrlCache();
 
   constructor(location: TS.Location) {
     this.uuid = location.uuid;
@@ -579,30 +582,33 @@ export class CommonLocation implements TS.Location {
     return Promise.reject(new Error('checkDirExist: not implemented'));
   };
 
-  delUrlCache = (path) => {
-    delete this.urlCache[path];
+  delUrlCache = (path: string) => {
+    this.urlCache.delete(path);
   };
 
+  /**
+   * Must wrap every write to S3: a link signed before it would show the old
+   * content from the browser cache.
+   */
+  withoutOldUrls = <T>(write: Promise<T>, ...paths: string[]): Promise<T> =>
+    write.finally(() => paths.forEach(this.delUrlCache));
+
+  /**
+   * @param version modification date of the file, if known
+   */
   getURLforPathInt = async (
     path: string,
     expirationInSeconds: number = 900,
-  ): Promise<string> => {
-    const currentTime = new Date().getTime();
+    version?: number,
+  ): Promise<string> =>
+    this.urlCache.get(path, expirationInSeconds, version) ??
+    this.generateURLforPath(path, expirationInSeconds, version);
 
-    // Check if URL is cached and not expired
-    if (
-      this.urlCache[path] &&
-      this.urlCache[path].expirationTime > currentTime
-    ) {
-      return this.urlCache[path].url;
-    } else {
-      // Generate new URL and cache it with expiration time
-      const url = await this.generateURLforPath(path, expirationInSeconds);
-      return url;
-    }
-  };
-
-  generateURLforPath = async (path, expirationInSeconds) => {
+  generateURLforPath = async (
+    path: string,
+    expirationInSeconds: number,
+    version?: number,
+  ) => {
     const offlineReject = offlineRejectionIfRemote(this, 'sign URL');
     if (offlineReject) return offlineReject;
     let url;
@@ -620,10 +626,7 @@ export class CommonLocation implements TS.Location {
       }
     }
     if (url && expirationInSeconds > 0) {
-      this.urlCache[path] = {
-        url: url,
-        expirationTime: new Date().getTime() + expirationInSeconds * 1000,
-      };
+      this.urlCache.set(path, url, expirationInSeconds, version);
     }
     return url;
   };
@@ -671,6 +674,7 @@ export class CommonLocation implements TS.Location {
           path: dirPath,
           bucketName: this.bucketName,
           location: this,
+          ...(this.encryptionKey && { encryptionKey: this.encryptionKey }),
         });
       }
       return this.ioAPI.createDirectoryPromise(dirPath);
@@ -696,13 +700,16 @@ export class CommonLocation implements TS.Location {
     }
     if (this.ioAPI) {
       if (this.haveObjectStoreSupport()) {
-        return this.ioAPI.copyFilePromise(
-          {
-            path: sourceFilePath,
-            bucketName: this.bucketName,
-            location: this,
-            ...(this.encryptionKey && { encryptionKey: this.encryptionKey }),
-          },
+        return this.withoutOldUrls(
+          this.ioAPI.copyFilePromise(
+            {
+              path: sourceFilePath,
+              bucketName: this.bucketName,
+              location: this,
+              ...(this.encryptionKey && { encryptionKey: this.encryptionKey }),
+            },
+            targetFilePath,
+          ),
           targetFilePath,
         );
       }
@@ -734,15 +741,19 @@ export class CommonLocation implements TS.Location {
     }
     if (this.ioAPI) {
       if (this.haveObjectStoreSupport()) {
-        return this.ioAPI.renameFilePromise(
-          {
-            path: filePath,
-            bucketName: this.bucketName,
-            location: this,
-            ...(this.encryptionKey && { encryptionKey: this.encryptionKey }),
-          },
+        return this.withoutOldUrls(
+          this.ioAPI.renameFilePromise(
+            {
+              path: filePath,
+              bucketName: this.bucketName,
+              location: this,
+              ...(this.encryptionKey && { encryptionKey: this.encryptionKey }),
+            },
+            newFilePath,
+            onProgress,
+          ),
+          filePath,
           newFilePath,
-          onProgress,
         );
       }
       return this.ioAPI.renameFilePromise(filePath, newFilePath, onProgress);
@@ -946,16 +957,19 @@ export class CommonLocation implements TS.Location {
     if (offlineReject) return offlineReject;
     if (this.ioAPI) {
       if (this.haveObjectStoreSupport()) {
-        return this.ioAPI.saveBinaryFilePromise(
-          {
-            ...param,
-            bucketName: this.bucketName,
-            location: this,
-            ...(this.encryptionKey && { encryptionKey: this.encryptionKey }),
-          },
-          content,
-          overwrite,
-          onUploadProgress,
+        return this.withoutOldUrls(
+          this.ioAPI.saveBinaryFilePromise(
+            {
+              ...param,
+              bucketName: this.bucketName,
+              location: this,
+              ...(this.encryptionKey && { encryptionKey: this.encryptionKey }),
+            },
+            content,
+            overwrite,
+            onUploadProgress,
+          ),
+          param.path,
         );
       } else if (AppConfig.isNativeMobile) {
         return this.ioAPI
@@ -996,11 +1010,14 @@ export class CommonLocation implements TS.Location {
     if (offlineReject) return offlineReject;
     if (this.ioAPI) {
       if (this.haveObjectStoreSupport()) {
-        return this.ioAPI.deleteFilePromise({
+        return this.withoutOldUrls(
+          this.ioAPI.deleteFilePromise({
+            path,
+            bucketName: this.bucketName,
+            location: this,
+          }),
           path,
-          bucketName: this.bucketName,
-          location: this,
-        });
+        );
       }
       return this.ioAPI.deleteFilePromise(path);
     } else if (AppConfig.isElectron) {
@@ -1173,6 +1190,30 @@ export class CommonLocation implements TS.Location {
     );
   };
 
+  /**
+   * Loads tsm.json of a folder. Undefined if there is none; rejects on S3 if
+   * the file cannot be read, so that "none" and "unknown" are not mixed up.
+   */
+  loadDirMetaFile = async (
+    dirPath: string,
+  ): Promise<TS.FileSystemEntryMeta | undefined> => {
+    const path = getMetaFileLocationForDir(dirPath, this.getDirSeparator());
+    if (!this.haveObjectStoreSupport()) {
+      const exist = await this.checkFileExist(path);
+      return exist ? this.loadJSONFile(path) : undefined;
+    }
+    const offlineReject = offlineRejectionIfRemote(this, 'load file');
+    if (offlineReject) return offlineReject;
+    const content = await loadS3MetaFile(
+      this.ioAPI,
+      { path, bucketName: this.bucketName, location: this },
+      this.encryptionKey,
+    );
+    return content
+      ? (loadJSONString(content) as TS.FileSystemEntryMeta)
+      : undefined;
+  };
+
   loadJSONFile = (
     filePath: string,
     useEncryption: boolean = true,
@@ -1239,6 +1280,8 @@ export class CommonLocation implements TS.Location {
     });
   };
   /**
+   * Only for showing metadata: a failed read looks like missing metadata. Use
+   * loadEntryMeta (storedMeta.ts) if the metadata is changed and saved again.
    * if you have entryProperties.isFile prefer to use loadFileMetaDataPromise/loadDirMetaDataPromise
    * @param path
    * @param fullDescription
@@ -1269,16 +1312,7 @@ export class CommonLocation implements TS.Location {
           'loadFileMetaDataPromise ' + metaFilePath + ' not exist',
         );
       }
-      return {
-        //id: getUuid(),
-        isFile: true,
-        color: '',
-        tags: [],
-        appName: '',
-        appVersion: '',
-        // lastUpdated: 0,
-        ...metaData,
-      };
+      return withMetaDefaults(metaData, true);
     });
   };
 
@@ -1291,20 +1325,7 @@ export class CommonLocation implements TS.Location {
       if (!metaData) {
         throw new Error('loadDirMetaDataPromise ' + metaDirPath + ' not exist');
       }
-      return {
-        //id: getUuid(),
-        isFile: false,
-        color: '',
-        perspective: 'grid',
-        tags: [],
-        appName: '',
-        appVersion: '',
-        // lastUpdated: 0,
-        ...metaData,
-        /*description: fullDescription
-          ? metaData.description
-          : getDescriptionPreview(metaData.description, 200),*/
-      };
+      return withMetaDefaults(metaData, false);
     });
   };
 

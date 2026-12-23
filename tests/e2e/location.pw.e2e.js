@@ -150,6 +150,29 @@ test.describe('TST03 - Testing locations:', () => {
     expect(lastLocation).toBe(testLocationName);
   });
 
+  test('TST0309 - Moving another location keeps the opened subfolder [web,s3,electron]', async ({
+    isS3,
+    testDataDir,
+  }) => {
+    const otherLocation = 'other' + testLocationName;
+    if (isS3) {
+      await createS3Location('empty_folder', otherLocation);
+    } else {
+      await createPwLocation(testDataDir, otherLocation);
+    }
+    await expectElementExist('[data-tid=location_' + otherLocation + ']');
+    await clickOn('[data-tid=location_' + testLocationName + ']');
+    await openFolder('empty_folder');
+
+    await openLocationMenu(otherLocation);
+    await clickOn('[data-tid=moveLocationUp]');
+    await expect.poll(() => getPwLocationTid(-1)).toBe(testLocationName);
+    // time for the location to be opened again, if it were
+    await global.client.waitForTimeout(1500);
+
+    await expectElementExist('[data-tid=currentDir_empty_folder]', true, 2000);
+  });
+
   test('TST0328 - Creating location index [web,electron,_pro]', async ({
     isS3,
     isWeb,

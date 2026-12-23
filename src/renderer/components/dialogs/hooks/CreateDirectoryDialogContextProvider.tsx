@@ -114,13 +114,17 @@ export const CreateDirectoryDialogContextProvider = ({
 
   return (
     <CreateDirectoryDialogContext.Provider value={context}>
-      <CreateDirectoryDialogAsync
-        open={open.current}
-        onClose={closeDialog}
-        selectedDirectoryPath={selectedDirectoryPath.current}
-        skipSelection={skipSelection.current}
-        callback={callbackFn.current}
-      />
+      {/* Not rendered while closed: it would be rendered again with every
+          folder change */}
+      {open.current && (
+        <CreateDirectoryDialogAsync
+          open={open.current}
+          onClose={closeDialog}
+          selectedDirectoryPath={selectedDirectoryPath.current}
+          skipSelection={skipSelection.current}
+          callback={callbackFn.current}
+        />
+      )}
       {children}
     </CreateDirectoryDialogContext.Provider>
   );

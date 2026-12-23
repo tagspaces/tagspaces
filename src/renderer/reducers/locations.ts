@@ -19,6 +19,7 @@
 import { toTsLocation } from '-/services/utils-io';
 import { TS } from '-/tagspaces.namespace';
 import { CommonLocation } from '-/utils/CommonLocation';
+import { clearDefaultLocation } from '-/utils/locationUtils';
 import { immutablySwapItems } from '@tagspaces/tagspaces-common/misc';
 
 export const types = {
@@ -41,7 +42,7 @@ export default (state: Array<TS.S3Location> = initialState, action: any) => {
   switch (action.type) {
     case types.ADD_LOCATION: {
       const locations = action.location.isDefault
-        ? state.map((location) => ({ ...location, isDefault: false }))
+        ? clearDefaultLocation(state)
         : [...state];
 
       const newLocation: TS.S3Location = {
@@ -58,19 +59,15 @@ export default (state: Array<TS.S3Location> = initialState, action: any) => {
       }
     }
     case types.EDIT_LOCATION: {
-      let indexForEditing = -1;
-      state.forEach((location, index) => {
-        if (location.uuid === action.location.uuid) {
-          indexForEditing = index;
-        }
-        if (action.location.isDefault) {
-          // eslint-disable-next-line no-param-reassign
-          location.isDefault = false;
-        }
-      });
+      const indexForEditing = state.findIndex(
+        (location) => location.uuid === action.location.uuid,
+      );
       if (indexForEditing >= 0) {
+        const locations = action.location.isDefault
+          ? clearDefaultLocation(state)
+          : state;
         return [
-          ...state.slice(0, indexForEditing),
+          ...locations.slice(0, indexForEditing),
           {
             // ...state[indexForEditing],
             ...toTsLocation(action.location),
@@ -80,7 +77,7 @@ export default (state: Array<TS.S3Location> = initialState, action: any) => {
                 : action.location.uuid || state[indexForEditing],
             lastEditedDate: new Date().getTime(),
           },
-          ...state.slice(indexForEditing + 1),
+          ...locations.slice(indexForEditing + 1),
         ];
       }
       return state;

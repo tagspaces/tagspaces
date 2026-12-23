@@ -44,6 +44,7 @@ import {
 import { TS } from '-/tagspaces.namespace';
 import { CommonLocation } from '-/utils/CommonLocation';
 import { base64ToUint8Array } from '-/utils/dom';
+import { selectStaleThumbs } from '-/utils/thumbFreshness';
 import useFirstRender from '-/utils/useFirstRender';
 import { makeCancelable } from '-/utils/useCancelablePerLocation';
 import {
@@ -119,6 +120,17 @@ function runInPool<T>(
   });
 }
 
+type ThumbBatch = {
+  signal?: AbortSignal;
+  /** files whose thumbnail was (re)generated */
+  generated: Set<string>;
+  metaDirectories: Map<string, Promise<any>>;
+};
+
+function createThumbBatch(signal?: AbortSignal): ThumbBatch {
+  return { signal, generated: new Set(), metaDirectories: new Map() };
+}
+
 export const ThumbGenerationContext = createContext<ThumbGenerationContextData>(
   {
     generateThumbnails: undefined,
@@ -136,9 +148,11 @@ export const ThumbGenerationContextProvider = ({
     currentDirectoryPath,
     currentDirectoryEntries,
     updateCurrentDirEntries,
+    updateCurrentDirThumbs,
+    takeMetaListing,
     loadCurrentDirMeta,
   } = useDirectoryContentContext();
-  const { findLocation } = useCurrentLocationContext();
+  const { findLocation, currentLocationId } = useCurrentLocationContext();
   const {
     saveBinaryFilePromise,
     createDirectoryPromise,
@@ -195,7 +209,7 @@ export const ThumbGenerationContextProvider = ({
     return () => {
       thumbGenAbortRef.current?.abort();
     };
-  }, [currentDirectoryPath]);
+  }, [currentDirectoryPath, currentLocationId]);
 
   useEffect(() => {
     if (metaActions && metaActions.length > 0) {
@@ -226,44 +240,35 @@ export const ThumbGenerationContextProvider = ({
           thumbGenAbortRef.current = controller;
           const { signal } = controller;
           const startPath = currentDirectoryPath;
-          const isStale = () =>
-            signal.aborted || currentDirectoryPath !== startPath;
+          const batch = createThumbBatch(signal);
 
-          generateThumbnails(genEntries, signal)
-            .then((success) => {
-              if (isStale()) {
-                return false;
+          const metaListing = takeMetaListing(startPath);
+
+          // The metadata is shown right away: generating the thumbnails of a
+          // big folder can take minutes
+          loadCurrentDirMeta(startPath, genEntries, undefined, {
+            metaListing,
+            signal,
+          }).then((entries) => {
+            if (!signal.aborted) {
+              updateCurrentDirEntries(entries);
+            }
+          });
+
+          generateStaleThumbnails(genEntries, metaListing, batch)
+            .then(async (success) => {
+              if (signal.aborted || !success) {
+                return;
               }
-              if (success) {
-                const entry = pickByExtensionPriority(
-                  genEntries.filter((e) => e.isFile),
-                  [
-                    ...supportedImgs,
-                    'pdf',
-                    'html',
-                    ...supportedVideos,
-                    ...supportedAudio,
-                    ...supportedText,
-                    'url',
-                  ],
-                );
-                if (entry) {
-                  setFolderThumbnailPromise(entry.path, false).then(
-                    (success) => {
-                      if (!success) {
-                        console.debug(
-                          'set automatically thumbnail for folder failed: Thumb already exist',
-                        );
-                      }
-                    },
-                  );
-                }
+              const files = genEntries.filter((e) => e.isFile);
+              if (!(await hasFolderThumb(metaListing))) {
+                setFolderThumbFromFiles(files);
               }
-              return loadCurrentDirMeta(startPath, genEntries).then((ent) => {
-                if (isStale()) return true;
-                updateCurrentDirEntries(ent);
-                return true;
-              });
+              await updateCurrentDirThumbs(
+                startPath,
+                files.filter((e) => batch.generated.has(e.path)),
+                signal,
+              );
             })
             .catch((e) => {
               if (e?.name !== 'AbortError') {
@@ -274,6 +279,60 @@ export const ThumbGenerationContextProvider = ({
       }
     }
   }, [metaActions]);
+
+  async function hasFolderThumb(
+    metaListing: Promise<any[] | undefined>,
+  ): Promise<boolean> {
+    return !!(await metaListing)?.some(
+      ({ path }) =>
+        path === AppConfig.folderThumbFile ||
+        path.endsWith('/' + AppConfig.folderThumbFile),
+    );
+  }
+
+  function setFolderThumbFromFiles(files: TS.FileSystemEntry[]) {
+    const entry = pickByExtensionPriority(files, [
+      ...supportedImgs,
+      'pdf',
+      'html',
+      ...supportedVideos,
+      ...supportedAudio,
+      ...supportedText,
+      'url',
+    ]);
+    if (entry) {
+      setFolderThumbnailPromise(entry.path, false).then((success) => {
+        if (!success) {
+          console.debug(
+            'set automatically thumbnail for folder failed: Thumb already exist',
+          );
+        }
+      });
+    }
+  }
+
+  /**
+   * Generates the missing and outdated thumbnails. If the dates are already
+   * known from the listings, no request is sent for the other files.
+   * @returns true if thumbnails are enabled and there are files to have one
+   */
+  async function generateStaleThumbnails(
+    entries: TS.FileSystemEntry[],
+    metaListing: Promise<any[] | undefined>,
+    batch: ThumbBatch,
+  ): Promise<boolean> {
+    const files = entries.filter((e) => e.isFile);
+    const stale = selectStaleThumbs(files, await metaListing);
+    if (files.length > 0 && stale?.length === 0) {
+      return isGenerationAllowed(findLocation(files[0].locationID));
+    }
+    return generateThumbnails(stale ?? files, batch.signal, batch);
+  }
+
+  /** thumbnails can be disabled in the settings and for each location */
+  function isGenerationAllowed(location: CommonLocation | undefined): boolean {
+    return !!location && !location.isReadOnly && genThumbnailsEnabled(location);
+  }
 
   function genThumbnailsEnabled(location: CommonLocation): boolean {
     if (
@@ -301,6 +360,7 @@ export const ThumbGenerationContextProvider = ({
   function generateThumbnails(
     dirEntries: TS.FileSystemEntry[],
     signal?: AbortSignal,
+    batch: ThumbBatch = createThumbBatch(signal),
   ): Promise<boolean> {
     if (dirEntries.length === 0) {
       return Promise.resolve(false);
@@ -309,30 +369,23 @@ export const ThumbGenerationContextProvider = ({
       return Promise.resolve(false);
     }
     const location: CommonLocation = findLocation(dirEntries[0].locationID);
-    if (
-      !location ||
-      location.disableThumbnailGeneration === true ||
-      location.isReadOnly
-    ) {
-      return Promise.resolve(false); // dont generate thumbnails if it's not enabled in location settings
-    }
-    if (!genThumbnailsEnabled(location)) {
+    if (!isGenerationAllowed(location)) {
       return Promise.resolve(false);
     }
 
     if (AppConfig.isElectron) {
       return isWorkerAvailable().then((isWorkerAvailable) =>
-        generateThumbnails2(dirEntries, isWorkerAvailable, location, signal),
+        generateThumbnails2(dirEntries, isWorkerAvailable, location, batch),
       );
     }
-    return generateThumbnails2(dirEntries, false, location, signal);
+    return generateThumbnails2(dirEntries, false, location, batch);
   }
 
   function generateThumbnails2(
     dirEntries: TS.FileSystemEntry[],
     isWorkerAvailable,
     location: CommonLocation,
-    signal?: AbortSignal,
+    batch: ThumbBatch,
   ): Promise<boolean> {
     const workerEntries: string[] = [];
     const mainEntries: string[] = [];
@@ -395,13 +448,16 @@ export const ThumbGenerationContextProvider = ({
     if (workerEntries.length > 0) {
       setGenThumbs(true);
       return createThumbnailsInWorker(workerEntries, location.fullTextIndex)
-        .then(() =>
-          thumbnailMainGeneration(mainEntries, location, signal).then(() => {
-            console.timeEnd('TMB_GENERATION_WORKER');
-            setGenThumbs(false);
-            return true;
-          }),
-        )
+        .then(() => {
+          workerEntries.forEach((path) => batch.generated.add(path));
+          return thumbnailMainGeneration(mainEntries, location, batch).then(
+            () => {
+              console.timeEnd('TMB_GENERATION_WORKER');
+              setGenThumbs(false);
+              return true;
+            },
+          );
+        })
         .catch((e) => {
           // WS error handle let process thumbgeneration in Main process Generator
           console.log('createThumbnailsInWorker failed: ', e);
@@ -409,7 +465,7 @@ export const ThumbGenerationContextProvider = ({
           return thumbnailMainGeneration(
             [...workerEntries, ...mainEntries],
             location,
-            signal,
+            batch,
           ).then(() => {
             setGenThumbs(false);
             return true;
@@ -417,7 +473,7 @@ export const ThumbGenerationContextProvider = ({
         });
     } else if (mainEntries.length > 0) {
       setGenThumbs(true);
-      return thumbnailMainGeneration(mainEntries, location, signal).then(() => {
+      return thumbnailMainGeneration(mainEntries, location, batch).then(() => {
         console.timeEnd('TMB_GENERATION_RENDERER');
         setGenThumbs(false);
         return true;
@@ -433,14 +489,15 @@ export const ThumbGenerationContextProvider = ({
   function thumbnailMainGeneration(
     mainEntries: string[],
     location: CommonLocation,
-    signal?: AbortSignal,
+    batch: ThumbBatch,
   ): Promise<boolean> {
+    const { signal } = batch;
     if (signal?.aborted) {
       return Promise.resolve(false);
     }
 
     const runOne = (tmbPath: string): Promise<any> => {
-      const p = getThumbnailURLPromise(tmbPath, location);
+      const p = getThumbnailURLPromise(tmbPath, location, batch);
       const wrapped = signal ? makeCancelable(p, signal) : p;
       const timeoutPromise = new Promise((_, reject) => {
         setTimeout(() => {
@@ -463,6 +520,7 @@ export const ThumbGenerationContextProvider = ({
   function getThumbnailURLPromise(
     filePath: string,
     location: CommonLocation,
+    batch: ThumbBatch,
   ): Promise<{ filePath: string; tmbPath?: string }> {
     return location
       .getPropertiesPromise(filePath)
@@ -481,6 +539,7 @@ export const ThumbGenerationContextProvider = ({
                   thumbFilePath,
                   origStats.isFile,
                   location,
+                  batch,
                 )
                   .then((tmbPath) => ({ filePath, tmbPath }))
                   .catch((err) => {
@@ -502,6 +561,7 @@ export const ThumbGenerationContextProvider = ({
                 thumbFilePath,
                 origStats.isFile,
                 location,
+                batch,
               )
                 .then((tmbPath) => {
                   if (tmbPath !== undefined) {
@@ -550,6 +610,7 @@ export const ThumbGenerationContextProvider = ({
     thumbFilePath: string,
     isFile: boolean,
     location: CommonLocation,
+    batch: ThumbBatch,
   ): Promise<string | undefined> {
     const metaDirectory = extractContainingDirectoryPath(
       thumbFilePath,
@@ -562,25 +623,35 @@ export const ThumbGenerationContextProvider = ({
     if (normalizedFileDirectory.endsWith(AppConfig.metaFolder)) {
       return Promise.resolve(undefined); // prevent creating thumbs in meta/.ts folder
     }
-    return location.checkDirExist(metaDirectory).then((exist) => {
-      if (!exist) {
-        return createDirectoryPromise(metaDirectory, location.uuid).then(() => {
-          return createThumbnailSavePromise(
-            filePath,
-            fileSize,
-            thumbFilePath,
-            location,
-          );
-        });
-      } else {
-        return createThumbnailSavePromise(
-          filePath,
-          fileSize,
-          thumbFilePath,
-          location,
+    return ensureMetaDirectory(metaDirectory, location, batch)
+      .then(() =>
+        createThumbnailSavePromise(filePath, fileSize, thumbFilePath, location),
+      )
+      .then((tmbPath) => {
+        if (tmbPath) {
+          batch.generated.add(filePath);
+        }
+        return tmbPath;
+      });
+  }
+
+  /** Checks for the .ts folder once per batch instead of once per thumbnail. */
+  function ensureMetaDirectory(
+    metaDirectory: string,
+    location: CommonLocation,
+    batch: ThumbBatch,
+  ): Promise<any> {
+    let ensured = batch.metaDirectories.get(metaDirectory);
+    if (!ensured) {
+      ensured = location
+        .checkDirExist(metaDirectory)
+        .then(
+          (exist) =>
+            exist || createDirectoryPromise(metaDirectory, location.uuid),
         );
-      }
-    });
+      batch.metaDirectories.set(metaDirectory, ensured);
+    }
+    return ensured;
   }
 
   function createThumbnailSavePromise(

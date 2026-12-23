@@ -16,6 +16,7 @@
  */
 
 import AppConfig from '-/AppConfig';
+import { TS } from '-/tagspaces.namespace';
 import { CommonLocation } from '-/utils/CommonLocation';
 // Note: locationType import kept local to this module for flexibility
 
@@ -214,4 +215,41 @@ export function locationExists(
 export function getLocationPathString(location: CommonLocation): string {
   if (!location) return '';
   return location.path || location.paths?.[0] || '';
+}
+
+/**
+ * Turns the stored locations into CommonLocation instances and keeps the
+ * instances of unchanged locations. A new instance of the current location
+ * means that it is opened again from its root folder.
+ * @param prev - Current instances
+ * @param prevSource - Stored locations the instances were created from
+ * @param next - Stored locations now
+ * @param create - Creates the instance of a new or changed location
+ */
+export function reconcileLocations(
+  prev: CommonLocation[],
+  prevSource: TS.Location[],
+  next: TS.Location[],
+  create: (location: TS.Location) => CommonLocation,
+): CommonLocation[] {
+  return next.map((location) => {
+    const source = prevSource.find((l) => l.uuid === location.uuid);
+    const isUnchanged =
+      source === location ||
+      (source && JSON.stringify(source) === JSON.stringify(location));
+    const instance = isUnchanged && prev.find((l) => l.uuid === location.uuid);
+    return instance || create(location);
+  });
+}
+
+/**
+ * Before another location becomes the default one
+ * @returns The same locations without a default one, without changing them
+ */
+export function clearDefaultLocation<T extends TS.Location>(
+  locations: T[],
+): T[] {
+  return locations.map((location) =>
+    location.isDefault ? { ...location, isDefault: false } : location,
+  );
 }

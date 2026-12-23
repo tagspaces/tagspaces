@@ -110,12 +110,16 @@ export const SettingsDialogContextProvider = ({
 
   return (
     <SettingsDialogContext.Provider value={context}>
-      <SettingsDialogAsync
-        open={open.current}
-        tab={currentTab.current}
-        backup={backupIntent.current}
-        onClose={closeDialog}
-      />
+      {/* Not rendered while closed: it would be rendered again with every
+          folder change */}
+      {open.current && (
+        <SettingsDialogAsync
+          open={open.current}
+          tab={currentTab.current}
+          backup={backupIntent.current}
+          onClose={closeDialog}
+        />
+      )}
       {children}
     </SettingsDialogContext.Provider>
   );

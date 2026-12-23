@@ -13,37 +13,9 @@
  *
  * You should have received a copy of the GNU Affero General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- *
- * https://usehooks-typescript.com/use-event-listener/
- * eslint-disable @typescript-eslint/ban-types
  */
-import { useEffect, useRef } from 'react';
 
-export function useCancelablePerLocation(locationUuid: string) {
-  const controllerRef = useRef<AbortController | null>(null);
-
-  useEffect(() => {
-    if (locationUuid) {
-      // Create a new AbortController for this location
-      const controller = new AbortController();
-      controllerRef.current = controller;
-
-      return () => {
-        // Cleanup: abort the fetch if the location changes or on unmount
-        controller.abort();
-      };
-    } else {
-      controllerRef.current = null;
-    }
-  }, [locationUuid]); // Re-run effect (and abort) only when UUID changes
-
-  return {
-    // Expose the signal and abort method for the current controller
-    signal: controllerRef.current?.signal,
-    abort: () => controllerRef.current?.abort(),
-    cancelAbort: () => (controllerRef.current = null),
-  };
-}
+// The file keeps its name because the Pro module imports makeCancelable from it.
 
 /**
  * Wraps any Promise<T> so that it will reject with
