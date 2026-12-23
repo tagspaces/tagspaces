@@ -17,8 +17,7 @@
  */
 
 import i18n from 'i18next';
-import i18nOptions from './i18nOptions';
-import HttpBackend, { HttpBackendOptions } from 'i18next-http-backend';
+import i18nOptions, { localesBackend } from './i18nOptions';
 import { initReactI18next } from 'react-i18next';
 //import LanguageDetector from 'i18next-browser-languagedetector';
 
@@ -26,8 +25,8 @@ const initI18n = async (lng = undefined) => {
   await i18n
     //.use(LanguageDetector)
     .use(initReactI18next)
-    .use(HttpBackend)
-    .init<HttpBackendOptions>({ ...i18nOptions, ...(lng && { lng: lng }) });
+    .use(localesBackend)
+    .init({ ...i18nOptions, ...(lng && { lng: lng }) });
 
   return i18n;
 };

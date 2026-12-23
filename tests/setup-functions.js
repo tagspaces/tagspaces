@@ -2,8 +2,6 @@ import pathLib from 'path';
 import fs from 'fs';
 import sh from 'shelljs';
 import express from 'express';
-import serveStatic from 'serve-static';
-import portfinder from 'portfinder';
 import http from 'http';
 
 export async function globalSetup() {
@@ -126,21 +124,13 @@ export async function startWebServer(preferredPort = 0) {
 
   // Serve the contents of ../web with index.html as the default
   app.use(
-    serveStatic(pathLib.resolve(__dirname, '../web'), {
+    express.static(pathLib.resolve(__dirname, '../web'), {
       index: ['index.html'],
     }),
   );
-  // If preferredPort is 0, let portfinder choose between 1024 and 49151
-  let portToUse = preferredPort;
-  if (preferredPort === 0) {
-    portfinder.basePort = 1024;
-    portfinder.highestPort = 49151;
-    portToUse = await portfinder.getPortPromise();
-  }
-
   return new Promise((resolve, reject) => {
     // Listen on 0 to let the OS assign a free port
-    const server = app.listen(portToUse, '127.0.0.1', () => {
+    const server = app.listen(preferredPort, '127.0.0.1', () => {
       const { port } = server.address();
       console.log(`Webserver listening at http://127.0.0.1:${port}`);
       resolve({ app, port, server });

@@ -1,4 +1,3 @@
-import chalk from 'chalk';
 import fs from 'fs';
 import HtmlWebpackPlugin from 'html-webpack-plugin';
 import path from 'path';
@@ -33,9 +32,7 @@ if (
   !(fs.existsSync(webpackPaths.dllPath) && fs.existsSync(manifest))
 ) {
   console.log(
-    chalk.black.bgYellow.bold(
-      'The DLL files are missing. Sit back while we build them for you with "npm run build-dll"',
-    ),
+    'The DLL files are missing. Sit back while we build them for you with "npm run build-dll"',
   );
   execSync('npm run postinstall');
 }

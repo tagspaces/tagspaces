@@ -2,4 +2,8 @@
   "inputs": ["./package.json", "./release/app/package.json"],
   "output": "./src/renderer/third-party.txt",
   "overwrite": true,
+  "replace": {
+    // Dual licensed (MPL-2.0 OR Apache-2.0) and ships both texts, we use Apache-2.0
+    "dompurify@3.5.1": "./node_modules/dompurify/LICENSE",
+  },
 }

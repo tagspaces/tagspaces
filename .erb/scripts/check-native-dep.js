@@ -1,6 +1,6 @@
 import fs from 'fs';
-import chalk from 'chalk';
 import { execSync } from 'child_process';
+import { styleText } from 'util';
 import { dependencies } from '../../package.json';
 
 if (dependencies) {
@@ -25,24 +25,28 @@ if (dependencies) {
     if (filteredRootDependencies.length > 0) {
       const plural = filteredRootDependencies.length > 1;
       console.log(`
- ${chalk.whiteBright.bgYellow.bold(
+ ${styleText(
+   ['whiteBright', 'bgYellow', 'bold'],
    'Webpack does not work with native dependencies.',
  )}
-${chalk.bold(filteredRootDependencies.join(', '))} ${
+${styleText('bold', filteredRootDependencies.join(', '))} ${
         plural ? 'are native dependencies' : 'is a native dependency'
       } and should be installed inside of the "./release/app" folder.
  First, uninstall the packages from "./package.json":
-${chalk.whiteBright.bgGreen.bold('npm uninstall your-package')}
- ${chalk.bold(
+${styleText(['whiteBright', 'bgGreen', 'bold'], 'npm uninstall your-package')}
+ ${styleText(
+   'bold',
    'Then, instead of installing the package to the root "./package.json":',
  )}
-${chalk.whiteBright.bgRed.bold('npm install your-package')}
- ${chalk.bold('Install the package to "./release/app/package.json"')}
-${chalk.whiteBright.bgGreen.bold(
+${styleText(['whiteBright', 'bgRed', 'bold'], 'npm install your-package')}
+ ${styleText('bold', 'Install the package to "./release/app/package.json"')}
+${styleText(
+  ['whiteBright', 'bgGreen', 'bold'],
   'cd ./release/app && npm install your-package',
 )}
  Read more about native dependencies at:
-${chalk.bold(
+${styleText(
+  'bold',
   'https://electron-react-boilerplate.js.org/docs/adding-dependencies/#module-structure',
 )}
  `);

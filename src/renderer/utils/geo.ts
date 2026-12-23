@@ -189,3 +189,46 @@ export function parseLatLon(
 
   return { lat, lon };
 }
+
+const EARTH_RADIUS_METERS = 6378137;
+
+export type LatLngPoint = { lat: number; lng: number };
+
+/**
+ * Center (plain average) and bounding box of a list of points, with the box
+ * widened by a margin on every side.
+ * @returns undefined for an empty list
+ */
+export function getGeoBounds(
+  points: LatLngPoint[],
+  marginMeters = 0,
+):
+  | { center: LatLngPoint; topLeft: LatLngPoint; bottomRight: LatLngPoint }
+  | undefined {
+  if (!points.length) {
+    return undefined;
+  }
+  let north = -Infinity;
+  let south = Infinity;
+  let west = Infinity;
+  let east = -Infinity;
+  let latSum = 0;
+  let lngSum = 0;
+  points.forEach(({ lat, lng }) => {
+    north = Math.max(north, lat);
+    south = Math.min(south, lat);
+    west = Math.min(west, lng);
+    east = Math.max(east, lng);
+    latSum += lat;
+    lngSum += lng;
+  });
+  const toDegrees = 180 / Math.PI;
+  const latMargin = (marginMeters / EARTH_RADIUS_METERS) * toDegrees;
+  // A degree of longitude gets shorter towards the poles.
+  const lngMargin = (lat: number) => latMargin / Math.cos(lat / toDegrees);
+  return {
+    center: { lat: latSum / points.length, lng: lngSum / points.length },
+    topLeft: { lat: north + latMargin, lng: west - lngMargin(north) },
+    bottomRight: { lat: south - latMargin, lng: east + lngMargin(south) },
+  };
+}

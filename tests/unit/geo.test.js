@@ -1,4 +1,5 @@
 import {
+    getGeoBounds,
     isGeoTag,
     isMgrsString,
     isPlusCode,
@@ -160,6 +161,42 @@ describe('Geo Utilities', () => {
 
     test('should return false for empty string', () => {
       expect(isGeoTag('')).toBe(false);
+    });
+  });
+
+  describe('getGeoBounds', () => {
+    // Expected values were produced by geolocation-utils, which this replaced.
+    test('averages the points and widens the box by the margin', () => {
+      const { center, topLeft, bottomRight } = getGeoBounds(
+        [
+          { lat: 52.52, lng: 13.405 },
+          { lat: 48.8566, lng: 2.3522 },
+          { lat: 40.7128, lng: -74.006 },
+        ],
+        12000,
+      );
+      expect(center.lat).toBeCloseTo(47.36313333333334, 9);
+      expect(center.lng).toBeCloseTo(-19.41626666666667, 9);
+      expect(topLeft.lat).toBeCloseTo(52.627797834094345, 9);
+      expect(topLeft.lng).toBeCloseTo(-74.18315790836515, 9);
+      expect(bottomRight.lat).toBeCloseTo(40.60500216590566, 9);
+      expect(bottomRight.lng).toBeCloseTo(13.547215633346406, 9);
+    });
+
+    test('widens a single southern point in all directions', () => {
+      const { center, topLeft, bottomRight } = getGeoBounds(
+        [{ lat: -33.8688, lng: 151.2093 }],
+        12000,
+      );
+      expect(center).toEqual({ lat: -33.8688, lng: 151.2093 });
+      expect(topLeft.lat).toBeCloseTo(-33.76100216590566, 9);
+      expect(topLeft.lng).toBeCloseTo(151.07947250068023, 9);
+      expect(bottomRight.lat).toBeCloseTo(-33.97659783409434, 9);
+      expect(bottomRight.lng).toBeCloseTo(151.3391274993198, 9);
+    });
+
+    test('returns undefined without points', () => {
+      expect(getGeoBounds([], 12000)).toBeUndefined();
     });
   });
 });

@@ -1,11 +1,24 @@
 module.exports = {
-  extends: 'erb',
+  extends: [
+    'airbnb',
+    'airbnb/hooks',
+    'plugin:promise/recommended',
+    'plugin:compat/recommended',
+    // Keep last: turns off the rules that conflict with prettier.
+    'plugin:prettier/recommended',
+  ],
+  parser: '@typescript-eslint/parser',
   plugins: ['@typescript-eslint'],
+  env: {
+    browser: true,
+    node: true,
+  },
   globals: {
-    // Standard ES2020 global not recognized by the inherited 'erb' config.
+    // Standard ES2020 global not covered by the env settings above.
     globalThis: 'readonly',
   },
   rules: {
+    'no-param-reassign': ['error', { props: false }],
     // A temporary hack related to IDE not resolving correct package.json
     'import/no-extraneous-dependencies': 'off',
     'react/react-in-jsx-scope': 'off',

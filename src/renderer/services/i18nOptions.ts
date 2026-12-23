@@ -15,22 +15,27 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  *
  */
-import { InitOptions } from 'i18next';
+import { BackendModule, InitOptions } from 'i18next';
 import enCore from '../locales/en/core.json';
 import enPeri from '../locales/en/peri.json';
 
 const defaults: Record<string, any> = { core: enCore, peri: enPeri };
 
-async function loadLocales(options, url: string, payload, callback) {
-  const [lng, ns = 'core'] = url.split('/');
-  try {
-    const locale = await import(`../locales/${lng}/${ns}.json`);
-    callback(null, { status: 200, data: locale });
-  } catch (e) {
-    console.log(`Unable to load locale at ${url}\n`, e);
-    callback(null, { status: 200, data: defaults[ns] ?? defaults.core });
-  }
-}
+// Loads the locale files bundled as lazy webpack chunks, no HTTP involved.
+// A missing locale falls back to English instead of failing the init.
+export const localesBackend: BackendModule = {
+  type: 'backend',
+  init: () => {},
+  // Two parameters, no callback: i18next then expects a promise.
+  read: async (lng: string, ns: string) => {
+    try {
+      return await import(`../locales/${lng}/${ns}.json`);
+    } catch (e) {
+      console.log(`Unable to load locale at ${lng}/${ns}\n`, e);
+      return defaults[ns] ?? defaults.core;
+    }
+  },
+};
 
 // @ts-ignore
 const options: InitOptions = {
@@ -42,11 +47,6 @@ const options: InitOptions = {
   defaultNS: 'core',
   // attributes: ['t', 'i18n'],
   keySeparator: false,
-  backend: {
-    loadPath: '{{lng}}/{{ns}}',
-    // parse: data => data, // comment to have working i18n switch
-    request: loadLocales, // comment to have working i18n switch
-  }, // as HttpBackendOptions
   // getAsync: true,
   // debug: true,
   /* interpolation: {

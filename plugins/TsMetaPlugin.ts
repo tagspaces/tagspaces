@@ -1,9 +1,7 @@
 import webpack from 'webpack';
 import path from 'path';
 import webpackPaths from '../.erb/configs/webpack.paths';
-import fs from 'fs';
 import fsPromises from 'fs/promises';
-import chalk from 'chalk';
 import { spawn } from 'child_process';
 
 export class TsMetaPlugin {
@@ -24,32 +22,17 @@ export class TsMetaPlugin {
       } catch {
         // file is missing
         console.log(
-          chalk.black.bgYellow.bold(
-            'The third-party.txt file is missing. Sit back while we build it for you with "npm run third-party"',
-          ),
+          'The third-party.txt file is missing. Sit back while we build it for you with "npm run third-party"',
         );
 
         const root = path.resolve(webpackPaths.rootPath);
-        const entryPoint = path.join(
-          root,
-          'node_modules',
-          'generate-license-file',
-          'bin',
-          'generate-license-file',
-        );
-
-        if (!fs.existsSync(entryPoint)) {
-          throw new Error(
-            `Cannot find generate-license-file script at ${entryPoint}`,
-          );
-        }
-
         await new Promise<void>((resolve, reject) => {
-          // On Windows, shell=false is fine because we're calling Node directly.
-          const child = spawn(process.execPath, [entryPoint], {
+          // The generator is not a dependency, the script fetches it with npx.
+          // shell: on Windows npm is a .cmd file, which spawn can't run directly.
+          const child = spawn('npm', ['run', 'third-party'], {
             cwd: root,
             stdio: 'inherit',
-            shell: false,
+            shell: true,
           });
 
           child.on('error', reject);
