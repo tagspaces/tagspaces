@@ -56,27 +56,12 @@ const configuration: webpack.Configuration = {
       // Text files
       {
         test: /\.(txt)$/,
-        use: 'raw-loader',
-        type: 'javascript/auto',
+        type: 'asset/source',
       },
       // SVG
       {
         test: /\.svg$/,
-        use: [
-          {
-            loader: '@svgr/webpack',
-            options: {
-              prettier: false,
-              svgo: false,
-              svgoConfig: {
-                plugins: [{ removeViewBox: false }],
-              },
-              titleProp: true,
-              ref: true,
-            },
-          },
-          'file-loader',
-        ],
+        type: 'asset/resource',
       },
     ],
   },
