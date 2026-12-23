@@ -327,7 +327,7 @@
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10475;
+				CURRENT_PROJECT_VERSION = 10478;
 				DEVELOPMENT_TEAM = DLK22E2679;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
@@ -335,7 +335,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 6.15.2;
+				MARKETING_VERSION = 6.15.3;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = org.tagspaces.mobileapp;
 				PRODUCT_NAME = TagSpaces;
@@ -353,7 +353,7 @@
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10475;
+				CURRENT_PROJECT_VERSION = 10478;
 				DEVELOPMENT_TEAM = DLK22E2679;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
@@ -361,7 +361,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 6.15.2;
+				MARKETING_VERSION = 6.15.3;
 				PRODUCT_BUNDLE_IDENTIFIER = org.tagspaces.mobileapp;
 				PRODUCT_NAME = TagSpaces;
 				PROVISIONING_PROFILE_SPECIFIER = "";

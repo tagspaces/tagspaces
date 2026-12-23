@@ -125,3 +125,4 @@ third-party
 
 .ts
 .npmrc
+docs/*

@@ -446,7 +446,10 @@ test.describe('TST08 - File folder properties', () => {
   test('TST0828 - Toggle file revisions [web,s3,electron,_pro]', async () => {
     const fileName = 'sample.html';
     await openFile(fileName);
-    await createRevision('revision content', 'div[class="note-editing-area"]');
+    await createRevision(
+      'revision content',
+      '.jodit-wysiwyg[contenteditable=true]',
+    );
     const revision = await getRevision(0);
     expect(revision).not.toBeUndefined();
   });

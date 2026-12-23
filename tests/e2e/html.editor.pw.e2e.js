@@ -56,7 +56,7 @@ test.describe('TST56 - HTML viewer/editot', () => {
     await clickOn('[data-tid=fileContainerEditFile]');
     await writeTextInIframeInput(
       newFileContent,
-      'div[class=note-editing-area] div[contenteditable=true]',
+      '.jodit-wysiwyg[contenteditable=true]',
     );
     await clickOn('[data-tid=fileContainerSaveFile]');
     await clickOn('[data-tid=cancelEditingTID]');
