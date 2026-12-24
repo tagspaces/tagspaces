@@ -132,6 +132,23 @@ function getS3File(filePath) {
     });
 }
 
+/**
+ * Reads a JSON file. S3Proxy is not atomic: a file read at the moment it is
+ * replaced comes with the size of the old one, so it can be cut off. Such a
+ * file is read again, one that stays broken still fails.
+ */
+async function getS3Json(filePath, attempts = 10) {
+  try {
+    return JSON.parse(await getS3File(filePath));
+  } catch (e) {
+    if (e.name === 'NoSuchKey' || attempts <= 1) {
+      throw e;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    return getS3Json(filePath, attempts - 1);
+  }
+}
+
 function uploadFile(filePath, content = undefined) {
   const fileContent =
     content !== undefined ? content : fs.readFileSync(filePath);
@@ -153,6 +170,14 @@ function uploadFile(filePath, content = undefined) {
     return Promise.reject(err);
   }
 }
+
+function deleteFile(filePath) {
+  const key = path.relative(directoryPath, filePath).replace(/\\/g, '/'); // Normalize path separators
+  return getS3Client().send(
+    new DeleteObjectCommand({ Bucket: bucketName, Key: key }),
+  );
+}
+
 function createDir(dirPath) {
   const key = //path.relative(directoryPath, dirPath)
     dirPath.replace(/\\/g, '/').replace(/\/?$/, '/'); // Ensure trailing slash
@@ -236,6 +261,8 @@ module.exports = {
   uploadTestDirectory,
   refreshS3testData,
   uploadFile,
+  deleteFile,
   createDir,
   getS3File,
+  getS3Json,
 };

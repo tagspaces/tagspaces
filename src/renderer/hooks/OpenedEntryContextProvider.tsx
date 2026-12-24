@@ -45,6 +45,7 @@ import {
 import { TS } from '-/tagspaces.namespace';
 import { CommonLocation } from '-/utils/CommonLocation';
 import { clearURLParam, getURLParameter, updateHistory } from '-/utils/dom';
+import { isOfflineError } from '-/utils/OfflineError';
 import { isPathEscape, parseTsLink, resolveRelativePath } from '-/utils/tsLink';
 import useFirstRender from '-/utils/useFirstRender';
 import versionMeta from '-/version.json';
@@ -780,39 +781,65 @@ export const OpenedEntryContextProvider = ({
           showNotification(t('core:noLocationToOpenFile'), 'warning', true);
           return;
         }
-        getAllPropertiesPromise(cmdPath, location.uuid)
-          .then((fsEntry: TS.FileSystemEntry) => {
-            if (!fsEntry) {
-              showNotification(t('Missing file or folder'), 'warning', true);
-              return true;
+        const notFound = () =>
+          showNotification(
+            t('core:noFileFolderFound') + ': ' + cmdPath,
+            'warning',
+            true,
+          );
+        const openCmdPath = async () => {
+          let fsEntry: TS.FileSystemEntry;
+          try {
+            fsEntry = await getAllPropertiesPromise(cmdPath, location.uuid);
+            if (!fsEntry && parsed.cmdOpenFallback) {
+              fsEntry = await getAllPropertiesPromise(
+                parsed.cmdOpenFallback,
+                location.uuid,
+              );
             }
-            if (!currentLocation || currentLocation.uuid !== location.uuid) {
-              openLocation(location, true);
+          } catch (error) {
+            console.log('Error getting properties for: ' + cmdPath, error);
+            if (isOfflineError(error)) {
+              showNotification(
+                t('core:offlineLocationUnavailable'),
+                'warning',
+                true,
+              );
+            } else {
+              notFound();
             }
-            const sep = location.getDirSeparator();
-            const dirPath = fsEntry.isFile
-              ? extractContainingDirectoryPath(fsEntry.path, sep)
-              : fsEntry.path;
-            return openDirectory(dirPath, undefined, location).then(() => {
-              if (fsEntry.isFile) {
-                openFsEntry(
-                  fsEntry,
-                  options.fullWidth ? TabNames.closedTabs : undefined,
-                );
-                setSelectedEntries([fsEntry]);
-                setEntryInFullWidth(options.fullWidth);
-              } else {
-                // Folder target: navigation above already listed it; also set it
-                // as the opened entry so the details panel refreshes. Matches the
-                // behavior of the 'ts' kind path for folder targets.
-                openEntry(fsEntry);
-              }
-              return true;
-            });
-          })
-          .catch(() => {
-            showNotification(t('Missing file or folder'), 'warning', true);
-          });
+            return;
+          }
+          if (!fsEntry) {
+            notFound();
+            return;
+          }
+          if (!currentLocation || currentLocation.uuid !== location.uuid) {
+            openLocation(location, true);
+          }
+          const dirPath = fsEntry.isFile
+            ? extractContainingDirectoryPath(
+                fsEntry.path,
+                location.getDirSeparator(),
+              )
+            : fsEntry.path;
+          // shows its own notification if the folder cannot be loaded
+          await openDirectory(dirPath, undefined, location);
+          if (fsEntry.isFile) {
+            openFsEntry(
+              fsEntry,
+              options.fullWidth ? TabNames.closedTabs : undefined,
+            );
+            setSelectedEntries([fsEntry]);
+            setEntryInFullWidth(options.fullWidth);
+          } else {
+            // Folder target: navigation above already listed it; also set it
+            // as the opened entry so the details panel refreshes. Matches the
+            // behavior of the 'ts' kind path for folder targets.
+            openEntry(fsEntry);
+          }
+        };
+        openCmdPath().catch((e) => console.log('OpenLink:', e));
         return;
       }
 

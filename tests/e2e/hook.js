@@ -5,6 +5,7 @@ import os from 'os';
 import pathLib from 'path';
 import {
   createDir,
+  deleteFile,
   refreshS3testData,
   uploadFile,
 } from '../s3rver/S3DataRefresh';
@@ -252,6 +253,10 @@ export async function startTestingApp(
         // ...process.env,     // Preserve existing environment variables
         ELECTRON_ENABLE_LOGGING: true,
         ELECTRON_ENABLE_STACK_DUMPING: true,
+        // Set it to keep using the computer while the tests are running
+        ...(process.env.E2E_NO_FOCUS && {
+          E2E_NO_FOCUS: process.env.E2E_NO_FOCUS,
+        }),
         // NODE_ENV: 'test'
       },
     });
@@ -410,6 +415,26 @@ export async function createFileS3(
   );
   await uploadFile(filePath, fileContent); //test content');
 }
+
+/** Deletes a file without the app, as another device or program would do */
+export async function removeFile({ isS3, testDataDir }, fileName, rootFolder) {
+  if (isS3) {
+    await deleteFile(
+      pathLib.join(
+        __dirname,
+        '..',
+        'testdata',
+        'file-structure',
+        'supported-filestypes',
+        rootFolder,
+        fileName,
+      ),
+    );
+  } else {
+    await fse.remove(pathLib.join(testDataDir, rootFolder, fileName));
+  }
+}
+
 export async function createLocalFile(
   testDataDir,
   fileName = 'empty_file.html',

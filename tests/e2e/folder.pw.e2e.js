@@ -25,7 +25,7 @@ import {
   setInputValue,
   typeDescription,
 } from './general.helpers';
-import { getS3File } from '../s3rver/S3DataRefresh';
+import { getS3Json } from '../s3rver/S3DataRefresh';
 import {
   createFileS3,
   createFolderS3,
@@ -72,7 +72,7 @@ async function createPlainFolder(isS3, testDataDir) {
 async function readPlainFolderMeta(isS3, testDataDir) {
   const metaPath = 'empty_folder/' + plainFolder + '/.ts/tsm.json';
   if (isS3) {
-    return getS3File(metaPath).then(JSON.parse, (e) => {
+    return getS3Json(metaPath).catch((e) => {
       if (e.name === 'NoSuchKey') {
         return undefined;
       }
@@ -94,7 +94,7 @@ async function expectNotOverwritten(metaPath, content) {
   const isReported = await isAccessDeniedShown();
   // a write that should not happen gets the time to arrive
   await global.client.waitForTimeout(1000);
-  expect(JSON.parse(await getS3File(metaPath))).toEqual(content);
+  expect(await getS3Json(metaPath)).toEqual(content);
   expect(isReported).toBe(true);
 }
 
@@ -903,11 +903,11 @@ test.describe('TST01 - Folder management', () => {
       await expect
         .poll(
           async () =>
-            JSON.parse(await getS3File(metaPath)).tags.map((tag) => tag.title),
+            (await getS3Json(metaPath)).tags.map((tag) => tag.title),
           { timeout: 15000 },
         )
         .toContain('done');
-      const meta = JSON.parse(await getS3File(metaPath));
+      const meta = await getS3Json(metaPath);
       expect(meta.description).toBe('kept');
       expect(meta.tags.map((tag) => tag.title)).toEqual(['kept-tag', 'done']);
     } finally {
@@ -1082,11 +1082,11 @@ test.describe('TST01 - Folder management', () => {
     }
     await clickOn('[data-tid=saveDescriptionTID]');
     await expect
-      .poll(async () => JSON.parse(await getS3File(metaPath)).description, {
+      .poll(async () => (await getS3Json(metaPath)).description, {
         timeout: 15000,
       })
       .toContain('typed text');
-    const meta = JSON.parse(await getS3File(metaPath));
+    const meta = await getS3Json(metaPath);
     expect(meta.id).toBe(storedMeta.id);
     expect(meta.tags.map((tag) => tag.title)).toEqual(['kept-tag']);
   });
@@ -1107,7 +1107,7 @@ test.describe('TST01 - Folder management', () => {
       await openFolder('empty_folder');
       await openFile('note.txt', 'showPropertiesTID');
       await global.client.waitForTimeout(2000);
-      expect(JSON.parse(await getS3File(metaPath))).toEqual(storedMeta);
+      expect(await getS3Json(metaPath)).toEqual(storedMeta);
     } finally {
       await allowReading();
     }
@@ -1197,7 +1197,7 @@ test.describe('TST01 - Folder management', () => {
     ).toContainText('typed text');
     await clickOn('[data-tid=saveDescriptionTID]');
     await expect
-      .poll(async () => JSON.parse(await getS3File(metaPath)).description, {
+      .poll(async () => (await getS3Json(metaPath)).description, {
         timeout: 15000,
       })
       .toContain('typed text');

@@ -39,6 +39,7 @@ import { useSortedDirContext } from '-/perspectives/grid/hooks/useSortedDirConte
 import { getEntryContainerTab } from '-/reducers/settings';
 import i18n from '-/services/i18n';
 import { TS } from '-/tagspaces.namespace';
+import { getSelectionKey } from '-/utils/selection';
 import DragHandleIcon from '@mui/icons-material/DragHandleOutlined';
 import { Box } from '@mui/material';
 import Typography from '@mui/material/Typography';
@@ -115,7 +116,7 @@ function CellView(props: Props) {
     event.stopPropagation();
     const selectedEntries = selectedEntriesRef.current ?? [];
     const isEntryExist = selectedEntries.some(
-      (entry) => entry.uuid === fsEntry.uuid,
+      (entry) => getSelectionKey(entry) === getSelectionKey(fsEntry),
     );
     if (event.ctrlKey) {
       addToSelection(fsEntry);

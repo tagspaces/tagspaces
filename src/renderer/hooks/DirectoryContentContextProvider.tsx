@@ -23,6 +23,7 @@ import { useEditedEntryContext } from '-/hooks/useEditedEntryContext';
 import { useEditedEntryMetaContext } from '-/hooks/useEditedEntryMetaContext';
 import { useNotificationContext } from '-/hooks/useNotificationContext';
 import { useSelectedEntriesContext } from '-/hooks/useSelectedEntriesContext';
+import { useSelectedEntriesRef } from '-/hooks/useSelectedEntriesRef';
 import { PerspectiveIDs } from '-/perspectives';
 import { defaultSettings as defaultGridSettings } from '-/perspectives/grid';
 import { defaultSettings as defaultListSettings } from '-/perspectives/list';
@@ -54,7 +55,9 @@ import { arrayBufferToDataURL, updateHistory } from '-/utils/dom';
 import { isOfflineError } from '-/utils/OfflineError';
 import { FolderLoad, loadFolder } from '-/utils/folderLoad';
 import { createLatestGuard, NavToken } from '-/utils/latestGuard';
+import { applyReloadedMeta } from '-/utils/reloadMeta';
 import { runConcurrent } from '-/utils/runConcurrent';
+import { findSelected } from '-/utils/selection';
 import { makeCancelable } from '-/utils/useCancelablePerLocation';
 import useFirstRender from '-/utils/useFirstRender';
 import useBroadcastChannel from '-/utils/useBroadcastChannel';
@@ -175,6 +178,7 @@ type DirectoryContentContextData = {
     options?: {
       metaListing?: Promise<any[] | undefined>;
       signal?: AbortSignal;
+      unread?: Set<string>;
     },
   ) => Promise<TS.FileSystemEntry[]>;
   takeMetaListing: (directoryPath: string) => Promise<any[] | undefined>;
@@ -279,6 +283,7 @@ export const DirectoryContentContextProvider = ({
   const { metaActions, setReflectMetaActions } = useEditedEntryMetaContext();
   const { showNotification, hideNotifications } = useNotificationContext();
   const { selectedEntries, setSelectedEntries } = useSelectedEntriesContext();
+  const selectedEntriesRef = useSelectedEntriesRef();
 
   const currentLocationPath = useRef<string>('');
   //const useGenerateThumbnails = useSelector(getUseGenerateThumbnails);
@@ -988,11 +993,6 @@ export const DirectoryContentContextProvider = ({
       return undefined;
     }
 
-    // Ensure selectedEntries is cleared if not empty
-    if (selectedEntries.length > 0) {
-      setSelectedEntries([]);
-    }
-
     // until the .ts folder is listed, a reload keeps the thumbnail on screen
     const oldThumbPath = reloadMeta
       ? directoryMeta.current?.thumbPath
@@ -1003,6 +1003,16 @@ export const DirectoryContentContextProvider = ({
       location,
       showHiddenEntries,
     );
+    // selectedEntries is the selection from when the loading started, it ends
+    // here. Entries selected since then stay selected if they are still listed.
+    // All others have to go: they would not be visible as selected, but the
+    // next delete or move would still include them.
+    const stillSelected =
+      selectedEntries.length > 0
+        ? []
+        : findSelected(entries, selectedEntriesRef.current);
+    setSelectedEntries([]); // the same paths alone are not seen as a change
+    setSelectedEntries(stillSelected);
     if (loadMeta) {
       applyDirectoryMeta(
         oldThumbPath
@@ -1020,7 +1030,7 @@ export const DirectoryContentContextProvider = ({
     // On a reload of the directory that's already on screen, keep the
     // already-loaded sidecar meta of surviving entries so it doesn't flash away
     // before loadCurrentDirMeta re-resolves it. loadCurrentDirMeta still runs
-    // afterwards and overwrites with the authoritative on-disk meta.
+    // afterwards and its on-disk meta replaces this one, see applyReloadedMeta.
     setCurrentDirectoryEntries(
       reloadMeta
         ? carryForwardMeta(entries, currentDirectoryEntries.current)
@@ -1262,14 +1272,26 @@ export const DirectoryContentContextProvider = ({
     }
     if (reloadMeta) {
       // load meta files (reload of the same directory is not handled from ThumbGenerationContextProvider)
+      const carriedMeta = new Map(
+        currentDirectoryEntries.current.map((e) => [e.path, e.meta]),
+      );
+      const unread = new Set<string>();
       const entries = await makeCancelable(
         loadCurrentDirMeta(dirPath, dirEntries, undefined, {
           metaListing: loadedMetaListing.current?.listing,
           signal: nav.signal,
+          unread,
         }),
         nav.signal,
       );
-      updateCurrentDirEntries(entries);
+      setCurrentDirectoryEntries(
+        applyReloadedMeta(
+          currentDirectoryEntries.current,
+          entries,
+          carriedMeta,
+          unread,
+        ),
+      );
     }
     setReflectMetaActions({
       action: 'thumbGenerate',
@@ -1628,6 +1650,8 @@ export const DirectoryContentContextProvider = ({
    * Loads the metadata of files and subfolders: first the files, a few at once.
    * @param options.metaListing content of the .ts folder, if already requested
    * @param options.signal stops loading, the result is then incomplete
+   * @param options.unread gets the paths whose metadata could not be read, to
+   * tell them from those without metadata
    */
   async function loadCurrentDirMeta(
     directoryPath: string,
@@ -1636,6 +1660,7 @@ export const DirectoryContentContextProvider = ({
     options: {
       metaListing?: Promise<any[] | undefined>;
       signal?: AbortSignal;
+      unread?: Set<string>;
     } = {},
   ): Promise<TS.FileSystemEntry[]> {
     if (!currentLocation) {
@@ -1653,6 +1678,9 @@ export const DirectoryContentContextProvider = ({
       // without a listing it is unknown which files have metadata
       const metaFiles = getMetaFilesByName(metaListing ?? []);
       const files = pageFiles ?? dirEntries.filter((entry) => entry.isFile);
+      if (!metaListing) {
+        files.forEach((entry) => options.unread?.add(entry.path));
+      }
       const isRemote =
         currentLocation.haveObjectStoreSupport() ||
         currentLocation.haveWebDavSupport();
@@ -1661,10 +1689,23 @@ export const DirectoryContentContextProvider = ({
         [
           ...files
             .filter((entry) => hasMetaFile(entry, metaFiles))
-            .map((entry) => () => getMetaForEntry(entry)),
+            .map((entry) => async () => {
+              const withMeta = await getMetaForEntry(entry);
+              if (withMeta === entry) {
+                // the file is listed, but nothing could be read from it
+                options.unread?.add(entry.path);
+              }
+              return withMeta;
+            }),
           ...dirEntries
             .filter((entry) => !entry.isFile)
-            .map((entry) => () => getEnhancedDir(entry)),
+            .map(
+              (entry) => () =>
+                getEnhancedDir(entry, options.unread).catch((e) => {
+                  options.unread?.add(entry.path);
+                  throw e;
+                }),
+            ),
         ],
         (load) => load(),
         isRemote ? MAX_REMOTE_META_REQUESTS : MAX_LOCAL_META_REQUESTS,
@@ -1681,6 +1722,7 @@ export const DirectoryContentContextProvider = ({
       return mergeByPath([...loaded, ...thumbs], dirEntries);
     } catch (ex) {
       console.log(ex);
+      dirEntries.forEach((entry) => options.unread?.add(entry.path));
       return dirEntries;
     }
   }
@@ -1804,6 +1846,7 @@ export const DirectoryContentContextProvider = ({
 
   function getEnhancedDir(
     entry: TS.FileSystemEntry,
+    unread?: Set<string>,
   ): Promise<TS.FileSystemEntry> {
     if (!entry) {
       return Promise.resolve(undefined);
@@ -1817,7 +1860,7 @@ export const DirectoryContentContextProvider = ({
       return Promise.resolve(entry);
     }
     const location = findLocation(entry.locationID);
-    return getDirMeta(entry.path, location).then((meta) => ({
+    return getDirMeta(entry.path, location, unread).then((meta) => ({
       ...entry,
       meta,
     }));
@@ -1881,9 +1924,11 @@ export const DirectoryContentContextProvider = ({
       });
   }
 
+  /** @param unread gets dirPath if there is metadata that cannot be read */
   async function getDirMeta(
     dirPath: string,
     location: CommonLocation,
+    unread?: Set<string>,
   ): Promise<TS.FileSystemEntryMeta> {
     const metaListing = await location
       .listMetaDirectoryPromise(dirPath)
@@ -1893,7 +1938,11 @@ export const DirectoryContentContextProvider = ({
       });
     if (!metaListing) {
       // listing can be refused although the files are readable
-      return location.loadDirMetaFile(dirPath);
+      const meta = await location.loadDirMetaFile(dirPath);
+      if (!meta) {
+        unread?.add(dirPath);
+      }
+      return meta;
     }
     const metaFilePath = getMetaFileLocationForDir(
       dirPath,
@@ -1904,7 +1953,11 @@ export const DirectoryContentContextProvider = ({
       metaListing.some((metaFile) => metaFilePath.endsWith(metaFile.path)) &&
       dirPath.indexOf(AppConfig.metaFolder + location?.getDirSeparator()) === -1
     ) {
-      return loadMetaForDir(dirPath, location, { thumbPath });
+      const meta = await loadMetaForDir(dirPath, location, { thumbPath });
+      if (!meta) {
+        unread?.add(dirPath);
+      }
+      return meta;
     }
     if (thumbPath) {
       return { id: '', thumbPath, lastUpdated: new Date().getTime() };

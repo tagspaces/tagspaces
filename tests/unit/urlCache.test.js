@@ -43,6 +43,23 @@ test.describe('createUrlCache', () => {
     expect(cache.get('a.jpg', DAY)).toBe('v1');
   });
 
+  test('every change of a file shortens the validity of its next link', () => {
+    expect(cache.getSigningSeconds('a.jpg', DAY)).toBe(DAY);
+    cache.delete('/a.jpg');
+    expect(cache.getSigningSeconds('a.jpg', DAY)).toBe(DAY - 1);
+    cache.delete('a.jpg');
+    expect(cache.getSigningSeconds('/a.jpg', DAY)).toBe(DAY - 2);
+    expect(cache.getSigningSeconds('b.jpg', DAY)).toBe(DAY);
+  });
+
+  test('the validity is shortened by less than a minute', () => {
+    for (let i = 0; i < 200; i += 1) {
+      cache.delete('a.jpg');
+      expect(cache.getSigningSeconds('a.jpg', DAY)).toBeGreaterThan(DAY - 60);
+      expect(cache.getSigningSeconds('a.jpg', 30)).toBe(30);
+    }
+  });
+
   test('inherited object properties are not links', () => {
     expect(cache.get('constructor', 900)).toBeUndefined();
   });

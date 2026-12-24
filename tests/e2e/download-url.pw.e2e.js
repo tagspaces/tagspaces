@@ -14,7 +14,7 @@ import {
   reloadDirectory,
   setInputValue,
 } from './general.helpers';
-import { startTestingApp, stopApp } from './hook';
+import { startTestingApp, stopApp, testDataRefresh } from './hook';
 import {
   createPwLocation,
   createS3Location,
@@ -110,14 +110,8 @@ test.afterAll(async () => {
 });
 
 test.afterEach(async ({ isS3, testDataDir }) => {
-  // Keep the shared local test data clean (S3 is reset by other suites' refresh).
-  // Downloads carry an auto datetime tag in the filename (e.g. sample[…].txt),
-  // so match by prefix rather than exact name.
-  if (!isS3) {
-    fs.readdirSync(testDataDir)
-      .filter((name) => /^(sample|page|download)[[.]/.test(name))
-      .forEach((name) => fs.rmSync(path.join(testDataDir, name), { force: true }));
-  }
+  // the downloads would change the file list for the next tests
+  await testDataRefresh(isS3, testDataDir);
   await clearDataStorage();
 });
 

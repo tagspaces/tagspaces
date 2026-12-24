@@ -205,6 +205,8 @@ test.describe('TST10 - Move/Copy dialog new features', () => {
       '[data-tid=fsEntryName_empty_folder]',
       'fileMenuMoveCopyDirectoryTID',
     );
+    // The app remembers the mode and TST1006 (Pro) leaves it on Copy
+    await clickOn('[data-tid=mcfModeMove]');
     await expectElementExist('[data-tid=confirmMoveFiles]', true, 10000);
 
     // Descend INTO empty_folder via the picker — target now equals the source
@@ -425,6 +427,8 @@ test.describe('TST10 - Move/Copy dialog new features', () => {
       '[data-tid=fsEntryName_' + sourceName + ']',
       'fileMenuMoveCopyDirectoryTID',
     );
+    // The dialog opens in the last used mode, earlier tests leave it on Copy.
+    await clickOn('[data-tid=mcfModeMove]');
     await expectElementExist('[data-tid=confirmMoveFiles]', true, 10000);
 
     // 3. Descend into dest-parent so target = root/<destParent>.

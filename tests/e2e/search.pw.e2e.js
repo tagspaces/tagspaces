@@ -40,18 +40,13 @@ import { openContextEntryMenu } from './test-utils';
 import { clearDataStorage } from './welcome.helpers';
 
 test.beforeAll(
-  async ({ isWeb, isS3, webServerPort, testDataDir }, testInfo) => {
+  async ({ isWeb, isS3, webServerPort }, testInfo) => {
     await startTestingApp(
       { isWeb, isS3, webServerPort, testInfo },
       'extconfig-two-locations.js',
     );
     // await startTestingApp('extconfig-without-locations.js');
     // await clearDataStorage();
-    if (isS3) {
-      await createFileS3();
-    } else {
-      await createLocalFile(testDataDir);
-    }
   },
 );
 
@@ -335,8 +330,7 @@ test.describe('TST06 - Test Search in file structure:', () => {
     isS3,
     testDataDir,
   }) => {
-    // the reset after every test removes the file created at the start, and
-    // the index can still have the files of the previous test
+    // the index can still be the one of the previous test
     if (isS3) {
       await createFileS3();
     } else {
@@ -414,7 +408,21 @@ test.describe('TST06 - Test Search in file structure:', () => {
     await expectElementExist(getGridFileSelector('note.txt'), true, 5000);
   });
 
-  test('TST0633 - Search q. comp - scope (location) [web,s3,electron]', async () => {
+  test('TST0633 - Search q. comp - scope (location) [web,s3,electron]', async ({
+    isS3,
+    testDataDir,
+  }) => {
+    // the index can still be the one of the previous test
+    if (isS3) {
+      await createFileS3();
+    } else {
+      await createLocalFile(testDataDir);
+    }
+    await clickOn('[data-tid=toggleSearch]');
+    await clickOn('[data-tid=advancedSearch]');
+    await rebuildIndex();
+    await clickOn('[data-tid=closeSearchTID]');
+
     await addSearchCommand('sc:', false);
     await clickOn('#textQuery-option-0');
     await addSearchCommand('empty_file.html', true);

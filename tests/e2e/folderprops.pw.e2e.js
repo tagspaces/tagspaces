@@ -52,11 +52,23 @@ test.beforeEach(
         'extconfig.js',
       );
     }
+    // files left in empty_folder by an earlier test change how it looks
+    await testDataRefresh(isS3, testDataDir);
     await createLocation({ isS3, testDataDir });
 
     await openFolderProp('empty_folder');
   },
 );
+
+/**
+ * A menu or dialog that fades out slightly changes the colors below it. Closed
+ * dialogs can stay in the page, but hidden.
+ */
+async function waitForClosedDialogs() {
+  await expect(global.client.locator('.MuiModal-root:visible')).toHaveCount(0, {
+    timeout: 10000,
+  });
+}
 
 test.describe('TST02 - Folder properties', () => {
   test('TST0201 - Open in main area [web,s3,electron]', async ({
@@ -286,6 +298,7 @@ test.describe('TST02 - Folder properties', () => {
     await openFolder('empty_folder');
     await checkSettings('[data-tid=settingsSetShowUnixHiddenEntries]', false);
     const targetSelector = '[data-tid=backgroundTID]';
+    await waitForClosedDialogs();
     const initScreenshot = await getElementScreenshot(
       '[data-tid=perspectiveGridFileTable]',
     );
@@ -318,10 +331,12 @@ test.describe('TST02 - Folder properties', () => {
       15000,
     );
 
-    const bgnRemovedScreenshot = await getElementScreenshot(
-      '[data-tid=perspectiveGridFileTable]',
-    );
-    expect(initScreenshot).toBe(bgnRemovedScreenshot);
+    await waitForClosedDialogs();
+    await expect
+      .poll(() => getElementScreenshot('[data-tid=perspectiveGridFileTable]'), {
+        timeout: 10000,
+      })
+      .toBe(initScreenshot);
   });
 
   test('TST0219 - Set and remove predefined folder thumbnail [web,s3,electron,_pro]', async ({
@@ -333,6 +348,7 @@ test.describe('TST02 - Folder properties', () => {
       getGridFileSelector('empty_folder'),
       'showProperties',
     );
+    await waitForClosedDialogs();
     const initScreenshot = await getElementScreenshot(screenshotSelector);
     await clickOn('[data-tid=changeThumbnailTID]');
     await clickOn('ul[data-tid=predefinedThumbnailsTID] > li');
@@ -354,11 +370,14 @@ test.describe('TST02 - Folder properties', () => {
     await clickOn('[data-tid=changeThumbnailTID]');
     await clickOn('[data-tid=clearThumbnail]');
 
-    const thumbRemovedScreenshot =
-      await getElementScreenshot(screenshotSelector);
+    await expectElementExist(screenshotSelector + ' img', false, 10000);
     if (!isWeb && !isWin) {
       // thumbnails are visual equal on windows but with diff base64 screenshots
-      expect(initScreenshot).toBe(thumbRemovedScreenshot);
+      await expect
+        .poll(() => getElementScreenshot(screenshotSelector), {
+          timeout: 10000,
+        })
+        .toBe(initScreenshot);
     }
     //todo check if tsb.jpg not exist
   });
@@ -383,14 +402,15 @@ test.describe('TST02 - Folder properties', () => {
     );
     await clickOn('[data-tid=colorPickerConfirm]');
 
-    const loaded = await isBackgroundImageLoaded(targetSelector);
-    expect(loaded).toBe(true);
+    await expect
+      .poll(() => isBackgroundImageLoaded(targetSelector), { timeout: 10000 })
+      .toBe(true);
 
     // Remove background
     await clickOn('[data-tid=changeBackgroundImageTID]');
     await clickOn('[data-tid=clearBackground]');
-    const loaded2 = await isBackgroundImageLoaded(targetSelector);
-    expect(loaded2).toBe(false);
-
+    await expect
+      .poll(() => isBackgroundImageLoaded(targetSelector), { timeout: 10000 })
+      .toBe(false);
   });
 });

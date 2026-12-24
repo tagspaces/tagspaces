@@ -21,7 +21,14 @@ export async function createMdCard(cardName, column = 'empty_folder') {
   // template to reach the editable name/content form (produces an .md file).
   await clickOn('[data-tid=newFileTemplateTile_templateMd]');
   await expectElementExist('[data-tid=newEntryDialogInputTID]', true, 5000);
-  await typeInputValue('[data-tid=newEntryDialogInputTID] input', cardName, 0);
+  // Shortly after opening, the dialog selects the suggested name without its
+  // timestamp. If that happens while filling, the timestamp stays in the name.
+  await expect(async () => {
+    await typeInputValue('[data-tid=newEntryDialogInputTID] input', cardName);
+    await expect(
+      global.client.locator('[data-tid=newEntryDialogInputTID] input'),
+    ).toHaveValue(cardName, { timeout: 500 });
+  }).toPass({ timeout: 5000 });
   const newValue = await global.client.locator('[data-tid=newEntryDialogInputTID] input').inputValue();
   //console.log('newValue:'+dataTidFormat(newValue));
   await clickOn('[data-tid=createTID]');
@@ -104,4 +111,10 @@ export async function expectFirstColumnElement(elId, column = 'empty_folder') {
 export async function expectLastColumnElement(elId, column = 'empty_folder') {
   const el = await getColumnEntries(column);
   expect(elId).toBe(el[el.length - 1]);
+}
+
+export async function expectColumnOrder(elIds, column) {
+  await expect
+    .poll(() => getColumnEntries(column), { timeout: 10000 })
+    .toEqual(elIds);
 }

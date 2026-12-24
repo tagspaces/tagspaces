@@ -103,6 +103,10 @@ test.describe('TST69 - Markdown editor', () => {
       frame,
     );
     expect(settingsExists).toBeTruthy();
+
+    // The app keeps running: do not leave the file in edit mode for the next test
+    await clickOn('[data-tid=cancelEditingTID]');
+    await expectElementExist('[data-tid=fileContainerEditFile]', true, 5000);
   });
 
   test('TST6903 - Save text [web,s3,electron]', async () => {

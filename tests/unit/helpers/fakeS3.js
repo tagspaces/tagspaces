@@ -57,8 +57,9 @@ function listObjects(store, searchParams) {
  * - `log` holds the received requests, e.g. `LIST a/.ts/`, `PUT a/x`
  * - `requests` holds the same requests as `{ op, headers }`
  * - `failWhen((op) => status)` answers matching requests with that HTTP status
- * - `folderBased` refuses to delete a folder that is not empty, like servers
- *   which keep the objects in a file system (S3Proxy)
+ * - `folderBased` behaves like servers which keep the objects in a file system
+ *   (S3Proxy): it refuses to delete a folder that is not empty and finds the
+ *   marker object `dir/` of a folder also as `dir`
  * - `undeletable` keys are reported as errors of a multi-object delete
  */
 async function startFakeS3({
@@ -140,6 +141,12 @@ async function startFakeS3({
     } else if (req.method === 'DELETE') {
       store.delete(key);
       respond(204);
+    } else if (folderBased && store.has(key.replace(/\/?$/, '/'))) {
+      respond(200, '', {
+        'content-length': 0,
+        'content-type': 'application/x-directory',
+        'last-modified': new Date(LAST_MODIFIED).toUTCString(),
+      });
     } else if (!store.has(key)) {
       respond(404, '<Error><Code>NoSuchKey</Code></Error>');
     } else {

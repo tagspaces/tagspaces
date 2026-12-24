@@ -16,13 +16,7 @@
  *
  */
 
-import React, {
-  createContext,
-  useCallback,
-  useMemo,
-  useReducer,
-  useState,
-} from 'react';
+import React, { createContext, useCallback, useMemo, useReducer } from 'react';
 import {
   extractTagsAsObjects,
   isMeta,
@@ -31,6 +25,7 @@ import { TS } from '-/tagspaces.namespace';
 import AppConfig from '-/AppConfig';
 import { useSelector } from 'react-redux';
 import { getTagDelimiter } from '-/reducers/settings';
+import { useActionQueue } from '-/utils/useActionQueue';
 
 type EditedEntryContextData = {
   actions: TS.EditAction[] | undefined;
@@ -65,32 +60,12 @@ export const EditedEntryContextProvider = ({
   children,
 }: EditedEntryContextProviderProps) => {
   const tagDelimiter: string = useSelector(getTagDelimiter);
-  const [actions, setActions] = useState<TS.EditAction[] | undefined>(
-    undefined,
-  );
-
-  const setReflectActions = useCallback((...actionsArray: TS.EditAction[]) => {
-    // keep the array as provided — immutability is preserved
-    setActions(actionsArray.length > 0 ? [...actionsArray] : undefined);
-  }, []);
+  const [actions, setReflectActions] = useActionQueue<TS.EditAction>();
 
   const reflectDeleteEntries = useCallback(
     (...entries: TS.FileSystemEntry[]) => {
-      if (!entries || entries.length === 0) {
-        setActions(undefined);
-        return;
-      }
       // Internal .ts sidecar/thumbnail/revision files are never shown in any
-      // view, so no consumer acts on their delete actions. Emitting them is
-      // not only useless — it's harmful: deleteFile()/deleteEntries() reflect
-      // the real file first and then reflect this meta cleanup. When the two
-      // setActions() calls aren't separated by a macrotask (Capacitor resolves
-      // a non-existent-file delete via a microtask, unlike Electron's IPC),
-      // React 18 batches them and the meta-only update clobbers the real
-      // file-delete — leaving the grid and the opened viewer stale until a
-      // manual reload. Drop meta entries; if nothing user-visible remains,
-      // don't touch `actions` at all (an empty/undefined update would clobber
-      // the preceding real delete just the same).
+      // view, so no receiver acts on their delete actions.
       const visibleEntries = entries.filter(
         (entry) => entry && !isMeta(entry.path),
       );
@@ -101,14 +76,13 @@ export const EditedEntryContextProvider = ({
         action: 'delete',
         entry,
       }));
-      setActions(actionsArray);
+      setReflectActions(...actionsArray);
     },
     [],
   );
 
   const reflectUpdateMeta = useCallback((...entries: TS.FileSystemEntry[]) => {
-    if (!entries || entries.length === 0) {
-      setActions(undefined);
+    if (entries.length === 0) {
       return;
     }
     const actionsArray: TS.EditAction[] = entries.map((fsEntry) => ({
@@ -116,7 +90,7 @@ export const EditedEntryContextProvider = ({
       entry: fsEntry,
       oldEntryPath: fsEntry.path,
     }));
-    setActions(actionsArray);
+    setReflectActions(...actionsArray);
   }, []);
 
   const reflectAddEntryPath = useCallback(
@@ -130,7 +104,7 @@ export const EditedEntryContextProvider = ({
             entry,
           }));
         if (newActions.length > 0) {
-          setActions(newActions);
+          setReflectActions(...newActions);
         }
         return true;
       } catch (err) {
@@ -166,7 +140,7 @@ export const EditedEntryContextProvider = ({
         ...(typeof actionSource !== 'boolean' && { source: actionSource }),
         ...(skipSelection !== undefined && { skipSelection }),
       };
-      setActions([currentAction]);
+      setReflectActions(currentAction);
     },
     [],
   );

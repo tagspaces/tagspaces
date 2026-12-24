@@ -1738,7 +1738,7 @@ export const IOActionsContextProvider = ({
 
         // thumb file
         uploadJobs.push({
-          src: getThumbFileLocationForFile(path, AppConfig.dirSeparator),
+          src: getThumbFileLocationForFile(path, AppConfig.dirSeparator, false),
           dst: getThumbFileLocationForFile(
             target,
             currentLocation?.getDirSeparator(),

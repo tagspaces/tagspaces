@@ -22,6 +22,7 @@ import {
   createLocalFolder,
   startTestingApp,
   stopApp,
+  testDataRefresh,
 } from './hook';
 import {
   createPwLocation,
@@ -32,6 +33,7 @@ import {
   createColumn,
   createMdCard,
   dragKanBanColumn,
+  expectColumnOrder,
   expectFirstColumnElement,
   getColumnsIds,
 } from './perspective-kanban.helpers';
@@ -196,7 +198,7 @@ test.describe('TST49 - Perspective KanBan', () => {
 
   test('TST4906 - Rename card in column [web,s3,electron,_pro]', async () => {
     const cardName = 'testCard1';
-    const newCardName = 'testCard2';
+    const newCardName = 'renamedCard.md';
     const {id, name} = await createMdCard(cardName);
 
     await rightClickOn('[data-entry-id="' + id + '"]');
@@ -208,9 +210,16 @@ test.describe('TST49 - Perspective KanBan', () => {
     );
     await clickOn('[data-tid=confirmRenameEntry]');
 
+    const column = '[data-tid=empty_folderCTID] ';
     await expectElementExist(
-      '[data-tid=fsEntryName_' + dataTidFormat(name) + '_md]',
+      column + '[data-tid=fsEntryName_' + dataTidFormat(newCardName) + ']',
       true,
+      10000,
+    );
+    await expectElementExist(
+      column + '[data-tid=fsEntryName_' + dataTidFormat(name) + '_md]',
+      false,
+      10000,
     );
   });
 
@@ -294,8 +303,9 @@ test.describe('TST49 - Perspective KanBan', () => {
   });
 
   test('TST4910 - prev/next button [web,s3,electron,_pro]', async () => {
-    const fileName = 'sample.bmp';
-    const nextFileName = 'sample.c';
+    // not sample.bmp: TST4909 moves it to another column
+    const fileName = 'sample.c';
+    const nextFileName = 'sample.coffee';
     if (await isDisplayed('[data-tid=showFolderContentTID]')) {
       await clickOn('[data-tid=showFolderContentTID]');
     }
@@ -358,7 +368,14 @@ test.describe('TST49 - Perspective KanBan', () => {
     //const bgnRemovedScreenshot = await getElementScreenshot(targetSelector);
     //expect(initScreenshot).toBe(withBgnColorScreenshot);
   });
-  test('TST4912 - Move card to top / bottom [web,s3,electron,_pro]', async () => {
+  test('TST4912 - Move card to top / bottom [web,s3,electron,_pro]', async ({
+    isS3,
+    testDataDir,
+  }) => {
+    // the cards and folders of earlier tests would change the order
+    await testDataRefresh(isS3, testDataDir);
+    await clickOn('[data-tid=location_' + defaultLocationName + ']');
+    await clickOn('[data-tid=openKanbanPerspective]');
     const cardName1 = 'testCard1';
     const cardName2 = 'testCard2';
     const card1 = await createMdCard(cardName1);
@@ -390,6 +407,31 @@ test.describe('TST49 - Perspective KanBan', () => {
     await expectElementExist(sel1, true, 5000);
     // card1 moved to top: card1 should now be first
     await expectFirstColumnElement(card1.id);
+  });
+
+  test('TST4912a - Order of cards in a new column [web,s3,electron,_pro]', async () => {
+    const column = 'new_order_column';
+    await createColumn(column);
+    const card1 = await createMdCard('orderCard1', column);
+    const card2 = await createMdCard('orderCard2', column);
+    const card3 = await createMdCard('orderCard3', column);
+    // Close any opened file panel so it doesn't block right-click on cards
+    await clickOn('[data-tid=fileContainerCloseOpenedFile]');
+    await expectColumnOrder([card3.id, card2.id, card1.id], column);
+
+    const cardSelector = (name) =>
+      `[data-tid=${column}CTID] [data-tid=fsEntryName_${dataTidFormat(name)}_md]`;
+    await rightClickOn(cardSelector('orderCard3'));
+    await clickOn('[data-tid=reorderBottomTID]');
+    await expectColumnOrder([card2.id, card1.id, card3.id], column);
+
+    await rightClickOn(cardSelector('orderCard1'));
+    await clickOn('[data-tid=reorderTopTID]');
+    await expectColumnOrder([card1.id, card2.id, card3.id], column);
+
+    // the order is stored, not only shown
+    await clickOn('[data-tid=kanbanPerspectiveOnReloadDirectory]');
+    await expectColumnOrder([card1.id, card2.id, card3.id], column);
   });
 
   test('TST4913 - Show column details [web,s3,electron,_pro]', async () => {

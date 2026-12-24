@@ -620,7 +620,10 @@ export class CommonLocation implements TS.Location {
           location: this,
           ...(this.encryptionKey && { encryptionKey: this.encryptionKey }),
         };
-        url = await this.ioAPI.getURLforPath(param, expirationInSeconds);
+        url = await this.ioAPI.getURLforPath(
+          param,
+          this.urlCache.getSigningSeconds(path, expirationInSeconds),
+        );
       } else if (this.haveWebDavSupport()) {
         url = this.ioAPI.getURLforPath(path);
       }
@@ -1081,10 +1084,8 @@ export class CommonLocation implements TS.Location {
   ): Promise<string> => {
     const offlineReject = offlineRejectionIfRemote(this, 'load file');
     if (offlineReject) return offlineReject;
-    let filePath = this.getPath(param);
-    try {
-      filePath = decodeURIComponent(filePath);
-    } catch (ex) {}
+    // not decoded: `%20` in a path is part of the file name
+    const filePath = this.getPath(param);
     if (this.ioAPI) {
       if (this.haveObjectStoreSupport()) {
         return this.ioAPI

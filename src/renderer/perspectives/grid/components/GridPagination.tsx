@@ -57,6 +57,7 @@ import React, {
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import { getSelectionKey } from '-/utils/selection';
 import useImageUrlLoader from '-/utils/useImageUrlLoader';
 import useScrollFade from '-/utils/useScrollFade';
 import GridCellsContainer from './GridCellsContainer';
@@ -120,10 +121,10 @@ function GridPagination(props: Props) {
   // O(1) per-cell selection lookup. CellViews are memoised on the `selected`
   // boolean alone, so swapping a Set in here means a single click only
   // re-renders the previously-selected and the newly-selected cells.
-  const selectedUuidSet = useMemo(() => {
+  const selectedKeys = useMemo(() => {
     const s = new Set<string>();
     if (selectedEntries) {
-      for (const e of selectedEntries) s.add(e.uuid);
+      for (const e of selectedEntries) s.add(getSelectionKey(e));
     }
     return s;
   }, [selectedEntries]);
@@ -531,7 +532,7 @@ function GridPagination(props: Props) {
                     key={entry.path}
                     fsEntry={entry}
                     index={index}
-                    selected={selectedUuidSet.has(entry.uuid)}
+                    selected={selectedKeys.has(getSelectionKey(entry))}
                     selectionMode={selectionMode}
                     cellContent={getCellContent}
                     isLast={index === pageFiles.length - 1}

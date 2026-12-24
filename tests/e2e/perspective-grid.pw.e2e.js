@@ -9,6 +9,7 @@ import { expect, test } from './fixtures';
 import {
   clickOn,
   clickOnIfVisible,
+  createFile,
   expectAllFileSelected,
   expectElementExist,
   expectElementSelected,
@@ -19,7 +20,12 @@ import {
   selectRowFiles,
   setSettings
 } from './general.helpers';
-import { startTestingApp, stopApp, testDataRefresh } from './hook';
+import {
+  removeFile,
+  startTestingApp,
+  stopApp,
+  testDataRefresh,
+} from './hook';
 import {
   createPwLocation,
   createS3Location,
@@ -82,6 +88,50 @@ test.describe('TST50 - Perspective Grid', () => {
     await expectAllFileSelected(true);
     await selectAllFiles();
     await expectAllFileSelected(false);
+  });
+
+  test('TST5056 - Files selected while the folder reloads stay selected [web,s3,electron]', async ({
+    isS3,
+  }) => {
+    test.skip(!isS3, 'Only the requests to S3 can be delayed');
+    // a reload gives the files new ids, only some have a stored one
+    const getFileId = () =>
+      global.client.getAttribute(
+        getGridFileSelector('sample.txt'),
+        'data-entry-id',
+      );
+    let continueListing;
+    const canList = new Promise((resolve) => {
+      continueListing = resolve;
+    });
+    const isListing = (url) => url.searchParams.get('list-type') === '2';
+    await global.client.route(isListing, async (route) => {
+      await canList;
+      await route.continue();
+    });
+    try {
+      const listing = global.client.waitForRequest((request) =>
+        isListing(new URL(request.url())),
+      );
+      await clickOn('[data-tid=location_' + defaultLocationName + ']');
+      await listing;
+      const oldId = await getFileId();
+      await selectAllFiles();
+      await expectAllFileSelected(true);
+
+      continueListing();
+      await expect.poll(getFileId, { timeout: 10000 }).not.toBe(oldId);
+      await expectAllFileSelected(true);
+    } finally {
+      continueListing();
+      await global.client.unroute(isListing);
+    }
+    // nothing may stay selected without being shown
+    await selectAllFiles();
+    await expectAllFileSelected(false);
+    await expect(
+      global.client.locator('[data-tid=gridPerspectiveDeleteMultipleFiles]'),
+    ).toBeHidden();
   });
 
   // This scenario includes "Add tags" && "Remove tags" to be fulfilled
@@ -186,6 +236,8 @@ test.describe('TST50 - Perspective Grid', () => {
 
     await expectElementExist(getGridFileSelector(fileName), true);
     await expectMetaFilesExist(arrayMeta, true);
+    // The file panel would still show the tags of sample.svg in TST5010
+    await clickOn('[data-tid=fileContainerCloseOpenedFile]');
     // Reset the source sidecar (and the toggled persist-tags setting via the
     // mode toggle persisting through Redux) before the next test reuses
     // sample.svg with a clean state.
@@ -255,6 +307,47 @@ test.describe('TST50 - Perspective Grid', () => {
     // tests in this file (e.g. TST5048) can still find them.
     await testDataRefresh(isS3, testDataDir);
   });
+
+  for (const { id, change, changeSidecar } of [
+    {
+      id: 'TST5014a',
+      change: 'the sidecar file is deleted',
+      changeSidecar: (env, name) => removeFile(env, name, '.ts'),
+    },
+    {
+      id: 'TST5014b',
+      change: 'the tags are removed from the sidecar file',
+      changeSidecar: (env, name) =>
+        createFile(env, name, '{"id":"0123456789abcdef"}', '.ts'),
+    },
+  ]) {
+    test(`${id} - Reload hides old tags after ${change} outside the app [web,s3,electron]`, async ({
+      isS3,
+      testDataDir,
+    }) => {
+      const fileName = 'sample.txt';
+      const tagSelector =
+        getGridFileSelector(fileName) + ' [data-tid=tagContainer_reload-tag]';
+      await openFile(fileName, 'showPropertiesTID');
+      await setSettings('[data-tid=settingsSetPersistTagsInSidecarFile]', true);
+      await AddRemovePropertiesTags(['reload-tag'], {
+        add: true,
+        remove: false,
+      });
+      await clickOn('[data-tid=fileContainerCloseOpenedFile]');
+      await expectElementExist(tagSelector, true, 5000);
+
+      await changeSidecar({ isS3, testDataDir }, fileName + '.json');
+      await clickOn('[data-tid=location_' + defaultLocationName + ']');
+
+      await expectElementExist(tagSelector, false, 10000);
+      await expectElementExist(getGridFileSelector(fileName), true, 5000);
+      // the thumbnails are updated after a reload and must not bring them back
+      await global.client.waitForTimeout(1500);
+      await expectElementExist(tagSelector, false, 1000);
+      await removeFile({ isS3, testDataDir }, fileName + '.json', '.ts');
+    });
+  }
 
   test.skip('TST5015 - Tag file drag&drop in perspective [manual]', async () => {});
 

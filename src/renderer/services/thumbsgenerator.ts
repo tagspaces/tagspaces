@@ -147,6 +147,8 @@ export function generateThumbnailPromise(
 ) {
   const ext = extractFileExtension(fileURL, dirSeparator).toLowerCase();
 
+  // Only for loaders which request the file as an URL. The IO functions
+  // (loadTextFilePromise, getFileContentPromise) expect the real path.
   const fileURLEscaped =
     /^https?:\/\//.test(fileURL) || AppConfig.isElectron
       ? fileURL
@@ -169,27 +171,23 @@ export function generateThumbnailPromise(
       );
     }
   } else if (ext === 'pdf') {
-    return getFileContentPromise({ path: fileURLEscaped }, 'arraybuffer').then(
+    return getFileContentPromise({ path: fileURL }, 'arraybuffer').then(
       (buffer) => generatePDFThumbnail(buffer, pdfMaxSize),
     );
   } else if (ext === 'html') {
-    return generateHtmlThumbnail(fileURLEscaped, maxSize, loadTextFilePromise);
+    return generateHtmlThumbnail(fileURL, maxSize, loadTextFilePromise);
   } else if (ext === 'url') {
-    return generateUrlThumbnail(fileURLEscaped, maxSize, loadTextFilePromise);
+    return generateUrlThumbnail(fileURL, maxSize, loadTextFilePromise);
   } else if (supportedAudio.includes(ext)) {
     if (fileSize && fileSize < maxFileSize) {
-      return generateAudioThumbnail(
-        fileURLEscaped,
-        maxSize,
-        getFileContentPromise,
-      );
+      return generateAudioThumbnail(fileURL, maxSize, getFileContentPromise);
     }
   } else if (supportedText.includes(ext)) {
-    return generateTextThumbnail(fileURLEscaped, maxSize, loadTextFilePromise);
+    return generateTextThumbnail(fileURL, maxSize, loadTextFilePromise);
   } else if (supportedContainers.includes(ext)) {
     if (fileSize && fileSize < maxFileSize) {
       return generateZipContainerImageThumbnail(
-        fileURLEscaped,
+        fileURL,
         maxSize,
         supportedImgs,
         getFileContentPromise,
@@ -719,16 +717,8 @@ export async function generateZipContainerImageThumbnail(
   let objectURL: string | null = null;
 
   try {
-    // Decode URL
-    let decodedFileURL = fileURL;
-    try {
-      decodedFileURL = decodeURIComponent(fileURL);
-    } catch (e) {
-      /* ignore */
-    }
-
     // Load Zip
-    const content = await getFileContentPromise(decodedFileURL);
+    const content = await getFileContentPromise(fileURL);
     const zipFile = await JSZip.loadAsync(content);
 
     const keywords = ['cover', 'thumbnail', 'preview'];

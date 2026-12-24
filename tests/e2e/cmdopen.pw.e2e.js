@@ -1,4 +1,5 @@
 /* Copyright (c) 2016-present - TagSpaces GmbH. All rights reserved. */
+import fs from 'fs';
 import pathLib from 'path';
 import { dataTidFormat } from '../../src/renderer/services/test';
 import {
@@ -220,5 +221,37 @@ test.describe('TST51 - Command line file opening', () => {
       false,
       5000,
     );
+  });
+
+  test('TST5106 - Show the path if the file opened via cmdopen is missing [electron]', async ({
+    testDataDir,
+  }) => {
+    const filePath = pathLib.join(testDataDir, 'not-existing.md');
+    await openFileViaCmdOpen(filePath);
+
+    await expect(
+      global.client.locator('[data-tid=notificationTID]', {
+        hasText: 'not-existing.md',
+      }),
+    ).toBeVisible({ timeout: 15000 });
+  });
+
+  test('TST5107 - Open file with an encoded sequence in its name via cmdopen [electron]', async ({
+    testDataDir,
+  }) => {
+    const fileName = 'report%20final.md';
+    const filePath = pathLib.join(testDataDir, fileName);
+    fs.writeFileSync(filePath, '# Report');
+    try {
+      await openFileViaCmdOpen(filePath);
+
+      await expect
+        .poll(() => getPropertiesFileName().catch(() => undefined), {
+          timeout: 15000,
+        })
+        .toBe(fileName);
+    } finally {
+      fs.rmSync(filePath, { force: true });
+    }
   });
 });

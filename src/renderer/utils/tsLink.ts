@@ -31,6 +31,8 @@ export interface TsLinkParsed {
   dPath?: string;
   ePath?: string;
   cmdOpen?: string;
+  /** Path to try if cmdOpen does not exist, see resolveMarkdownLink */
+  cmdOpenFallback?: string;
   id?: string;
 }
 
@@ -43,6 +45,10 @@ export const EXTERNAL_PROTOCOLS = [
   'file://',
 ];
 
+/**
+ * The value is already URL-decoded. Do not decode it again, it would break
+ * names containing sequences like %20.
+ */
 function readParam(name: string, url: string): string | null {
   try {
     const param = new URL(url).searchParams.get(name);
@@ -53,8 +59,7 @@ function readParam(name: string, url: string): string | null {
   }
 }
 
-function safeDecode(value: string | null): string | undefined {
-  if (value === null) return undefined;
+function safeDecode(value: string): string {
   try {
     return decodeURIComponent(value);
   } catch {
@@ -104,7 +109,8 @@ export function parseTsLink(
       kind: 'cmd',
       decodedURI,
       lid: lidRaw || undefined,
-      cmdOpen: safeDecode(cmdOpenRaw),
+      cmdOpen: cmdOpenRaw,
+      cmdOpenFallback: readParam('cmdopenfallback', url) || undefined,
       id: idRaw || undefined,
     };
   }
@@ -113,9 +119,9 @@ export function parseTsLink(
     return {
       kind: 'ts',
       decodedURI,
-      lid: safeDecode(lidRaw),
-      dPath: safeDecode(dPathRaw),
-      ePath: safeDecode(ePathRaw),
+      lid: lidRaw,
+      dPath: dPathRaw || undefined,
+      ePath: ePathRaw || undefined,
       id: idRaw || undefined,
     };
   }
@@ -150,4 +156,57 @@ export function resolveRelativePath(
   // the result (e.g. '/home/...' → 'home/...') via its drive-path trim,
   // which also fires for unix-style paths joined with '/' on win32.
   return baseDir.endsWith(sep) ? baseDir + relPath : baseDir + sep + relPath;
+}
+
+/** Like resolveRelativePath, but also follows `..` segments. */
+function resolveFromFolder(folderPath: string, relativePath: string): string {
+  const separator = folderPath.includes('\\') ? '\\' : '/';
+  // leading slash of an absolute path, or the two of a Windows network share
+  const prefix = folderPath.match(/^[\\/]*/)[0];
+  const parts = folderPath.split(/[\\/]/).filter(Boolean);
+  for (const part of relativePath.split(/[\\/]/)) {
+    if (part === '..') {
+      parts.pop();
+    } else if (part !== '.') {
+      parts.push(part);
+    }
+  }
+  return prefix + parts.join(separator);
+}
+
+/**
+ * Turns the href of a link in a rendered markdown into a link for openLink.
+ * Relative links become cmdopen links, everything else is returned unchanged.
+ * @param locationId location of the markdown, without it openLink has to guess
+ */
+export function resolveMarkdownLink(
+  href: string,
+  currentFolder?: string,
+  locationId?: string,
+): string {
+  const lowerCaseHref = href.toLowerCase();
+  if (
+    !currentFolder ||
+    href.startsWith('/') ||
+    href.includes('://') ||
+    EXTERNAL_PROTOCOLS.some((p) => lowerCaseHref.startsWith(p))
+  ) {
+    return href;
+  }
+  // Link URLs are URL-encoded so they roundtrip safely through the markdown
+  // serializer. Decode them to match the real entry names.
+  const toPath = (link: string) =>
+    encodeURIComponent(resolveFromFolder(currentFolder, safeDecode(link)));
+
+  let link = 'ts://?cmdopen=' + toPath(href);
+  // `other.md#section` links to a heading, but `C# notes.md` is a file name:
+  // the link picker does not encode the #. Only a lookup can tell them apart.
+  const anchorIndex = href.lastIndexOf('#');
+  if (anchorIndex > 0) {
+    link += '&cmdopenfallback=' + toPath(href.substring(0, anchorIndex));
+  }
+  if (locationId) {
+    link += '&tslid=' + encodeURIComponent(locationId);
+  }
+  return link;
 }

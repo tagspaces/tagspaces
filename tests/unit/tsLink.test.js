@@ -2,9 +2,11 @@ import {
   isPathEscape,
   isRelativeLink,
   parseTsLink,
+  resolveMarkdownLink,
   resolveRelativePath,
 } from '-/utils/tsLink';
 import { describe, expect, test } from '@playwright/test';
+import { generateSharingLink } from '@tagspaces/tagspaces-common/paths';
 
 describe('tsLink', () => {
   describe('isPathEscape', () => {
@@ -196,6 +198,117 @@ describe('tsLink', () => {
     test('strips trailing backslash from params (milkdown workaround)', () => {
       const r = parseTsLink('ts://?tslid=demo&tsepath=foo.md\\');
       expect(r.ePath).toBe('foo.md');
+    });
+  });
+
+  describe('parseTsLink cmdopen decoding', () => {
+    for (const path of [
+      '/a/report%20final.md',
+      '/a/50%25.md',
+      '/a/x%2Fy.md',
+      '/a/100%.md',
+      '/a/#1 & b?=+.md',
+    ]) {
+      test(`keeps ${path} unchanged`, () => {
+        const url = 'ts://?cmdopen=' + encodeURIComponent(path);
+        expect(parseTsLink(url).cmdOpen).toBe(path);
+      });
+    }
+  });
+
+  describe('sharing links', () => {
+    for (const name of [
+      'report%20final.md',
+      '50%25.md',
+      'x%2Fy.md',
+      '100%.md',
+      '#1 & b?=+ [tag].md',
+      'Straße 東京.md',
+    ]) {
+      test(`lead back to ${name}`, () => {
+        const link = generateSharingLink('loc1', `dir/${name}`, `dir ${name}`);
+        expect(parseTsLink(link)).toMatchObject({
+          kind: 'ts',
+          lid: 'loc1',
+          ePath: `dir/${name}`,
+          dPath: `dir ${name}`,
+        });
+      });
+    }
+
+    test('do not turn an encoded traversal into a real one', () => {
+      const link = 'ts://?tslid=loc1&tsdpath=%252e%252e%252fsecret';
+      expect(parseTsLink(link).dPath).toBe('%2e%2e%2fsecret');
+    });
+
+    test('without paths have no paths', () => {
+      const parsed = parseTsLink(generateSharingLink('loc1'));
+      expect(parsed.dPath).toBeUndefined();
+      expect(parsed.ePath).toBeUndefined();
+    });
+  });
+
+  describe('resolveMarkdownLink', () => {
+    const open = (href, folder = '/notes') =>
+      parseTsLink(resolveMarkdownLink(href, folder, 'loc1'));
+
+    for (const href of [
+      'https://example.com/a',
+      'mailto:someone@example.com',
+      'MAILTO:someone@example.com',
+      'tel:+4912345',
+      'ts://?tslid=x&tsepath=y',
+      '/absolute.md',
+    ]) {
+      test(`leaves ${href} unchanged`, () => {
+        expect(resolveMarkdownLink(href, '/notes', 'loc1')).toBe(href);
+      });
+    }
+
+    test('leaves the link unchanged without a folder', () => {
+      expect(resolveMarkdownLink('a.md', undefined, 'loc1')).toBe('a.md');
+    });
+
+    test('resolves relative links against the folder', () => {
+      expect(open('a.md')).toMatchObject({
+        kind: 'cmd',
+        cmdOpen: '/notes/a.md',
+        lid: 'loc1',
+      });
+      expect(open('./sub/a.md').cmdOpen).toBe('/notes/sub/a.md');
+      expect(open('../a.md').cmdOpen).toBe('/a.md');
+      expect(open('a.md', 'C:\\notes').cmdOpen).toBe('C:\\notes\\a.md');
+      expect(open('a.md', 'bucket/notes').cmdOpen).toBe('bucket/notes/a.md');
+    });
+
+    test('keeps the prefix of a Windows network share', () => {
+      expect(open('a.md', '\\\\server\\share').cmdOpen).toBe(
+        '\\\\server\\share\\a.md',
+      );
+    });
+
+    test('keeps colons in file names', () => {
+      expect(open('note:%20a.md').cmdOpen).toBe('/notes/note: a.md');
+    });
+
+    test('decodes the link exactly once', () => {
+      expect(open('a%20b%5Bt%5D.md').cmdOpen).toBe('/notes/a b[t].md');
+      expect(open('a%23b%3F.md').cmdOpen).toBe('/notes/a#b?.md');
+      expect(open('report%2520final.md').cmdOpen).toBe(
+        '/notes/report%20final.md',
+      );
+      expect(open('100%.md').cmdOpen).toBe('/notes/100%.md');
+    });
+
+    test('offers the path without the heading anchor as a fallback', () => {
+      const parsed = open('sub/other.md#my-section');
+      expect(parsed.cmdOpen).toBe('/notes/sub/other.md#my-section');
+      expect(parsed.cmdOpenFallback).toBe('/notes/sub/other.md');
+    });
+
+    test('has no fallback without an anchor', () => {
+      expect(open('other.md').cmdOpenFallback).toBeUndefined();
+      expect(open('a%23b.md').cmdOpenFallback).toBeUndefined();
     });
   });
 

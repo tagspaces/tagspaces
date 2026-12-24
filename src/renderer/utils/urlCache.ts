@@ -10,6 +10,9 @@
 /** A link is replaced this long before it expires, so it still loads when used */
 const EXPIRY_MARGIN = 5 * 60 * 1000;
 
+/** A signature changes once per second, so a minute of changes is plenty */
+const MAX_CHANGES = 60;
+
 type CachedUrl = {
   url: string;
   expirationTime: number;
@@ -26,12 +29,21 @@ export type UrlCache = {
    */
   get(path: string, validSeconds: number, version?: number): string | undefined;
   set(path: string, url: string, validSeconds: number, version?: number): void;
+  /** Must be called after every change of the file */
   delete(path: string): void;
+  /**
+   * How long a new link should be valid. Links signed within the same second
+   * for the same time are identical, and the browser would show the old content
+   * from its cache. So every change of the file makes the next link valid for
+   * one second less.
+   */
+  getSigningSeconds(path: string, validSeconds: number): number;
 };
 
 /** Signed links of the files of one location */
 export function createUrlCache(now: () => number = Date.now): UrlCache {
   const cache = new Map<string, CachedUrl>();
+  const changes = new Map<string, number>();
   const getKey = (path: string) => path.replace(/^\/+/, '');
 
   return {
@@ -53,7 +65,14 @@ export function createUrlCache(now: () => number = Date.now): UrlCache {
       });
     },
     delete(path) {
-      cache.delete(getKey(path));
+      const key = getKey(path);
+      cache.delete(key);
+      changes.set(key, ((changes.get(key) ?? 0) + 1) % MAX_CHANGES);
+    },
+    getSigningSeconds(path, validSeconds) {
+      return validSeconds > MAX_CHANGES
+        ? validSeconds - (changes.get(getKey(path)) ?? 0)
+        : validSeconds;
     },
   };
 }

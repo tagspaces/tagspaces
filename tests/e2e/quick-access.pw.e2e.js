@@ -143,6 +143,13 @@ test.describe('TST09 - Quick access', () => {
     //await clickOn('[data-tid=folderContainerOpenDirMenu]');
     //await clickOn('[data-tid=showProperties]');
 
+    // The file of the previous test may still be open until the folder is loaded
+    await expectElementExist(
+      '[data-tid=OpenedTID' + testFolder + ']',
+      true,
+      8000,
+    );
+
     // Create
     await clickOn('[data-tid=toggleBookmarkTID]');
     await clickOn('[data-tid=fileContainerCloseOpenedFile]');

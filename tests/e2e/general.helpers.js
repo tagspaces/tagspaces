@@ -412,15 +412,18 @@ export async function expectMediaPlay(visible = true, expectedFileName) {
   }
 }
 
+/** Waits until all files, or none of them, are shown as selected. */
 export async function expectAllFileSelected(isSelected = true) {
-  let filesList = await global.client.$$(selectorFile);
-  for (let i = 0; i < filesList.length; i++) {
-    let file = await filesList[i].$('div');
-    file = await file.$('div');
-    const selectedAttr = await file.getAttribute('data-selected'); 
-    const selected = selectedAttr === 'true';
-    expect(selected).toBe(isSelected);
-  }
+  const files = global.client.locator(selectorFile + '//*[@data-selected]');
+  await expect
+    .poll(
+      () =>
+        files.evaluateAll((els) => [
+          ...new Set(els.map((el) => el.getAttribute('data-selected'))),
+        ]),
+      { timeout: 5000 },
+    )
+    .toEqual([String(isSelected)]);
 }
 
 export async function expectElementSelected(
@@ -813,14 +816,23 @@ export async function writeTextInIframeInput(
   }
 }
 
+export async function saveAndExitEditing() {
+  await clickOn('[data-tid=fileContainerSaveFile]');
+  // The exit button moves when the save button disappears: a click at that
+  // moment is lost.
+  await expect(
+    global.client.locator('[data-tid=fileContainerSaveFile]'),
+  ).toHaveCount(0, { timeout: 15000 });
+  await clickOn('[data-tid=cancelEditingTID]');
+}
+
 export async function createRevision(
   newFileContent = 'txt',
   editorSelector = '#monaco_editor',
 ) {
   await clickOn('[data-tid=fileContainerEditFile]');
   await writeTextInIframeInput(newFileContent, editorSelector);
-  await clickOn('[data-tid=fileContainerSaveFile]');
-  await clickOn('[data-tid=cancelEditingTID]');
+  await saveAndExitEditing();
 
   // The Revisions tab is rendered only once the just-created backup dir
   // is detected; on object-store/remote (S3) locations that can lag the

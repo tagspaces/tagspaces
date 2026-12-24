@@ -443,6 +443,33 @@ test.describe('TST08 - File folder properties', () => {
     );
   });
 
+  test('TST0832 - Sharing link of a file with an encoded sequence in its name [web,s3,electron]', async ({
+    isS3,
+    testDataDir,
+  }) => {
+    const fileName = 'report%20final.txt';
+    if (isS3) {
+      await createFileS3(fileName, 'report');
+    } else {
+      await createLocalFile(testDataDir, fileName, 'report');
+    }
+    await openFolder('empty_folder');
+    await expectElementExist(getGridFileSelector(fileName), true, 8000);
+    await openFile(fileName, 'showPropertiesTID');
+
+    const sharingLinkValue = await global.client.inputValue(
+      '[data-tid=sharingLinkTID] input',
+    );
+    await clickOn('[data-tid=fileContainerCloseOpenedFile]');
+    const openedFile = '[data-tid=OpenedTID' + dataTidFormat(fileName) + ']';
+    await expectElementExist(openedFile, false, 5000);
+
+    await clickOn('[data-tid=openLinkNavigationTID]');
+    await setInputValue('[data-tid=openLinkTID] input', sharingLinkValue);
+    await clickOn('[data-tid=confirmOpenLink]');
+    await expectElementExist(openedFile, true, 8000);
+  });
+
   test('TST0828 - Toggle file revisions [web,s3,electron,_pro]', async () => {
     const fileName = 'sample.html';
     await openFile(fileName);

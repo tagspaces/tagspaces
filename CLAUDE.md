@@ -254,6 +254,9 @@ npm run build-e2e-web    # Web
 npm run test-playwright-s3              # Electron + S3
 npm run test-playwright-web-headless    # Web + S3
 
+# Keep using the computer while Electron tests run (invisible windows, no focus stealing)
+E2E_NO_FOCUS=true npx playwright test --project=electron-light
+
 # Run a single test
 npx playwright test --project=electron-s3 -g 'TST0101'
 npx playwright test --project=web-s3 -g 'TST0101'

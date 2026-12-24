@@ -11,7 +11,7 @@ import {
   getGridFileSelector,
   writeTextInIframeInput,
 } from './general.helpers';
-import { startTestingApp, stopApp } from './hook';
+import { startTestingApp, stopApp, testDataRefresh } from './hook';
 import { clearDataStorage, closeWelcomePlaywright } from './welcome.helpers';
 import { dataTidFormat } from '../../src/renderer/services/test';
 
@@ -29,6 +29,8 @@ test.beforeEach(
       { isWeb, isS3, webServerPort, testInfo },
       isS3 ? undefined : 'extconfig.js',
     );
+    // earlier tests rename sample.txt by adding tags to its name
+    await testDataRefresh(isS3, testDataDir);
     if (isS3) {
       await closeWelcomePlaywright();
       await createS3Location('', defaultLocationName, true);

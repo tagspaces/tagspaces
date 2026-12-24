@@ -128,26 +128,36 @@ test.describe('TST03 - Testing locations:', () => {
   });
 
   test('TST0307 - Move location Up and Down [web,s3,electron]', async ({
-    isWeb,
     isS3,
+    testDataDir,
   }) => {
-    if (isWeb) {
-      // in web there is no other locations
-      if (isS3) {
-        await createS3Location('empty_folder');
-      }
+    // locations of earlier tests can still be in the list, so the order is
+    // checked with a location which is added right after this one
+    const otherLocation = 'other' + testLocationName;
+    if (isS3) {
+      await createS3Location('empty_folder', otherLocation);
+    } else {
+      await createPwLocation(testDataDir, otherLocation);
     }
-    await openLocationMenu(testLocationName);
-    await clickOn('[data-tid=moveLocationUp]');
-
-    const prevLocation = await getPwLocationTid(-2);
-    expect(prevLocation).toBe(testLocationName);
+    const lastLocations = async () => [
+      await getPwLocationTid(-2),
+      await getPwLocationTid(-1),
+    ];
+    await expect
+      .poll(lastLocations)
+      .toEqual([testLocationName, otherLocation]);
 
     await openLocationMenu(testLocationName);
     await clickOn('[data-tid=moveLocationDown]');
+    await expect
+      .poll(lastLocations)
+      .toEqual([otherLocation, testLocationName]);
 
-    const lastLocation = await getPwLocationTid(-1);
-    expect(lastLocation).toBe(testLocationName);
+    await openLocationMenu(testLocationName);
+    await clickOn('[data-tid=moveLocationUp]');
+    await expect
+      .poll(lastLocations)
+      .toEqual([testLocationName, otherLocation]);
   });
 
   test('TST0309 - Moving another location keeps the opened subfolder [web,s3,electron]', async ({

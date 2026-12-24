@@ -31,6 +31,7 @@ import buildTrayMenu from './electron-tray-menu';
 import { EXTERNAL_EXTENSION_PACKAGES, getExtensions } from './extension-utils';
 import loadMainEvents from './mainEvents';
 import protocol from './protocol';
+import { getPathFromArgs } from './startup-args';
 import { Extensions } from './types';
 import { buildAppWindowUrl, isExternalUrlAllowed } from './url-utils';
 import { resolveHtmlPath } from './util';
@@ -43,12 +44,17 @@ let globalShortcutsEnabled = false;
 let startupFilePath: string | undefined;
 let portableMode: boolean | undefined;
 let wsProcess: UtilityProcess | null = null;
-const SUPPORTED_EXTS = new Set(['.md', '.mmd', '.txt', '.html', '.glb']);
 
 // --- Debug/Dev Mode ---
 const isDebug =
   process.env.NODE_ENV === 'development' || process.env.DEBUG_PROD === 'true';
 const testMode = process.env.NODE_ENV === 'test';
+// Opt-in for e2e tests: the windows are invisible, do not take the focus and
+// let mouse clicks through, so the computer can be used in the meantime
+const noFocusMode = process.env.E2E_NO_FOCUS === 'true';
+if (noFocusMode && isMacLike) {
+  app.setActivationPolicy('accessory');
+}
 
 if (isDebug || testMode) {
   require('electron-debug')({ showDevTools: false });
@@ -61,36 +67,16 @@ if (isDebug || testMode) {
 }
 
 // --- Parse Startup Arguments ---
-process.argv.forEach((arg, count) => {
-  console.log('Opening file: ' + arg);
-  if (
-    arg.toLowerCase() === '-d' ||
-    arg.toLowerCase() === '--debug' ||
-    arg.startsWith('--remote-debugging-port=') ||
-    arg.startsWith('--inspect=')
-  ) {
-    // debugMode = true;
-  } else if (arg.toLowerCase() === '-p' || arg.toLowerCase() === '--portable') {
-    app.setPath('userData', process.cwd() + '/tsprofile'); // making the app portable
-    portableMode = true;
-  } else if (testMode || isDebug) {
-    arg = '';
-  } else if (
-    arg.endsWith('main.prod.js') ||
-    arg.indexOf('node_modules/electron/dist/') > -1 ||
-    arg.endsWith('electronmon/src/hook.js') ||
-    arg === '.' ||
-    arg === '--require' ||
-    count === 0
-  ) {
-    // ignore
-  } else if (arg.length > 2) {
-    startupFilePath = arg;
-  }
-  if (portableMode) {
-    startupFilePath = undefined;
-  }
-});
+const entryScript = path.join(__dirname, 'main.js');
+if (
+  process.argv.some((arg) => ['-p', '--portable'].includes(arg.toLowerCase()))
+) {
+  app.setPath('userData', process.cwd() + '/tsprofile'); // making the app portable
+  portableMode = true;
+}
+if (!portableMode && !testMode && !isDebug) {
+  startupFilePath = getPathFromArgs(process.argv, process.cwd(), entryScript);
+}
 
 // --- Browser Window Options ---
 const browserWindowOptions: BrowserWindowConstructorOptions = {
@@ -107,6 +93,8 @@ const browserWindowOptions: BrowserWindowConstructorOptions = {
   }),
   webPreferences: {
     spellcheck: true,
+    // windows behind other apps must not be slowed down
+    ...(noFocusMode && { backgroundThrottling: false }),
     // Renderer is fully isolated: all main-process access goes through the
     // `electronIO` contextBridge in preload.ts. These match Electron's secure
     // defaults — kept explicit so an unrelated webPreferences change can't
@@ -152,12 +140,22 @@ function getSpellcheckLanguage(i18n: string) {
   return 'en';
 }
 
+function showWindow(win: BrowserWindow) {
+  if (noFocusMode) {
+    win.setOpacity(0); // not supported on Linux, use xvfb there
+    win.setIgnoreMouseEvents(true);
+    win.showInactive();
+  } else {
+    win.show();
+  }
+}
+
 function showApp() {
   const windows = BrowserWindow.getAllWindows();
   windows.forEach((win, i) => {
     if (win && i < 1) {
       if (win.isMinimized()) win.restore();
-      else win.show();
+      else showWindow(win);
     }
   });
 }
@@ -165,7 +163,7 @@ function showApp() {
 function showMainWindow() {
   if (mainWindow) {
     if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.show();
+    showWindow(mainWindow);
   }
 }
 
@@ -306,9 +304,10 @@ function createNewWindowInstance(url?: string) {
     height: mainWindowState.height,
     x: mainWindowState.x,
     y: mainWindowState.y,
-    show: true,
+    show: !noFocusMode,
     center: true,
   });
+  if (noFocusMode) showWindow(newWindowInstance);
   if (mainWindow) {
     // @ts-ignore
     mainWindow.fileChanged = false;
@@ -416,12 +415,7 @@ const createWindow = async (i18n: any) => {
   let startupParameter = '';
   if (startupFilePath) {
     console.log('Startup file path: ' + startupFilePath);
-    if (startupFilePath.startsWith('./') || startupFilePath.startsWith('.\\')) {
-      startupParameter =
-        '?cmdopen=' + encodeURIComponent(path.join(__dirname, startupFilePath));
-    } else if (startupFilePath !== 'data:,') {
-      startupParameter = '?cmdopen=' + encodeURIComponent(startupFilePath);
-    }
+    startupParameter = '?cmdopen=' + encodeURIComponent(startupFilePath);
   }
 
   if (isDebug) await installExtensions();
@@ -461,7 +455,7 @@ const createWindow = async (i18n: any) => {
   mainWindow.on('ready-to-show', () => {
     if (!mainWindow) throw new Error('"mainWindow" is not defined');
     if (process.env.START_MINIMIZED) mainWindow.minimize();
-    else mainWindow.show();
+    else showWindow(mainWindow);
   });
 
   mainWindow.on('show', () => {
@@ -529,11 +523,18 @@ if (!isDebug) {
     app.quit();
   } else {
     // Windows and Linux solution for opening files
-    app.on('second-instance', (event, argv) => {
-      const fileArg = argv.find((arg) =>
-        SUPPORTED_EXTS.has(path.extname(arg).toLowerCase()),
-      );
-      const startupParameter = '?cmdopen=' + encodeURIComponent(fileArg);
+    app.on('second-instance', (event, argv, workingDirectory) => {
+      const filePath = getPathFromArgs(argv, workingDirectory, entryScript);
+      if (!filePath) {
+        // started again without a file: bring the running app to the front
+        if (BrowserWindow.getAllWindows().length === 0) {
+          createWindow(appI18N);
+        } else {
+          showApp();
+        }
+        return;
+      }
+      const startupParameter = '?cmdopen=' + encodeURIComponent(filePath);
       const url = resolveHtmlPath('index.html') + startupParameter;
       createNewWindowInstance(url);
     });
@@ -678,7 +679,9 @@ app
           .catch((err) => console.error('load-extensions', err));
       });
 
-      ipcMain.on('focus-window', () => mainWindow?.focus());
+      ipcMain.on('focus-window', () => {
+        if (!noFocusMode) mainWindow?.focus();
+      });
       ipcMain.on('get-user-home-path', (event) => {
         event.returnValue = app.getPath('home');
       });

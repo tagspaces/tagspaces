@@ -9,6 +9,7 @@ import {
   expectElementExist,
   expectFileContain,
   getGridFileSelector,
+  saveAndExitEditing,
   writeTextInIframeInput,
 } from './general.helpers';
 import { startTestingApp, stopApp } from './hook';
@@ -58,8 +59,7 @@ test.describe('TST56 - HTML viewer/editot', () => {
       newFileContent,
       '.jodit-wysiwyg[contenteditable=true]',
     );
-    await clickOn('[data-tid=fileContainerSaveFile]');
-    await clickOn('[data-tid=cancelEditingTID]');
+    await saveAndExitEditing();
     await clickOn('[data-tid=propsActionsMenuTID]');
     await clickOn('[data-tid=reloadPropertiesTID]');
     await expectFileContain(newFileContent, 10000);
