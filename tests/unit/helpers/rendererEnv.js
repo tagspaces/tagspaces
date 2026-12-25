@@ -11,3 +11,17 @@ Object.defineProperty(global.navigator, 'onLine', {
   value: true,
   configurable: true,
 });
+
+// Runs the tests without the Pro version. As an installed package it is
+// TypeScript in node_modules, which Playwright does not compile. Only the
+// symlink used for the development of Pro would work.
+const Module = require('module');
+const loadModule = Module._load;
+Module._load = function load(request, ...args) {
+  if (request.endsWith('@tagspacespro/tagspacespro')) {
+    const error = new Error(`Cannot find module '${request}'`);
+    error.code = 'MODULE_NOT_FOUND';
+    throw error;
+  }
+  return loadModule.call(this, request, ...args);
+};
