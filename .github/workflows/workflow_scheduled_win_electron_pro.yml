@@ -4,29 +4,25 @@ on:
     - cron: '0 0 * * *'
   workflow_dispatch:
 
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-
 jobs:
   e2eTestsElectronWin:
     name: Test TagSpaces Pro on Windows
     runs-on: windows-latest
     steps:
       - name: Checking out default branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: develop
           submodules: true
       - name: Checkout TestData
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: tagspaces/testdata
           path: tests/testdata
       - name: Configure NPM for TagSpaces Pro
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22.x'
-          always-auth: true
           registry-url: https://npm.pkg.github.com/
           scope: '@tagspacespro'
       - name: Running npm install, prettier and type checks
@@ -43,7 +39,7 @@ jobs:
         run: |
           npm run build-e2e
           npm run test-playwright-pro
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: test-artifacts-electron-win

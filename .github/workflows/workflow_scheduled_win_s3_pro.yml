@@ -4,34 +4,30 @@ on:
     - cron: '0 1 * * *'
   workflow_dispatch:
 
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-
 jobs:
   e2eTestsElectronWin:
     name: Test TagSpaces Pro on Windows with S3Proxy
     runs-on: windows-latest
     steps:
       - name: Checking out default branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: develop
           submodules: true
       - name: Checkout TestData
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: tagspaces/testdata
           path: tests/testdata
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '21'
       - name: Configure NPM for TagSpaces Pro
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22.x'
-          always-auth: true
           registry-url: https://npm.pkg.github.com/
           scope: '@tagspacespro'
       - name: Running npm install, prettier and type checks
@@ -46,7 +42,7 @@ jobs:
         run: npm run test-unit
       - name: Cache S3Proxy JAR
         id: cache-s3proxy
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: tests/s3proxy.jar
           key: s3proxy-3.0.0
@@ -57,7 +53,7 @@ jobs:
         run: |
           npm run build-e2e
           npm run test-playwright-s3
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: test-artifacts-electron-s3-win

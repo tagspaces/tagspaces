@@ -4,26 +4,23 @@ on:
     - cron: '0 2 * * *'
   workflow_dispatch:
 
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-
 jobs:
   e2eTestsElectronMac:
     name: Test TagSpaces Lite Desktop on Mac
     runs-on: macos-latest
     steps:
       - name: Checking out default branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: develop
           submodules: true
       - name: Checkout TestData
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: tagspaces/testdata
           path: tests/testdata
       - name: Configure NPM
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22.x'
       - name: Running npm install, prettier and type checks
@@ -38,7 +35,7 @@ jobs:
         run: |
           npm run build-e2e
           npm run test-playwright
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: test-artifacts

@@ -1,9 +1,6 @@
 name: Pull Request Workflow Dispatch Trigger
 on: pull_request
 
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-
 jobs:
   e2eTestsWin:
     name: Test desktop pro app on Windows
@@ -12,19 +9,18 @@ jobs:
       PD_PLATFORM: node
     steps:
       - name: Checking out default branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: true
       - name: Checkout TestData
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: tagspaces/testdata
           path: tests/testdata
       - name: Configure NPM for TagSpaces Pro
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22.x'
-          always-auth: true
           registry-url: https://npm.pkg.github.com/
           scope: '@tagspacespro'
       - name: Running npm install, prettier and type checks
@@ -41,7 +37,7 @@ jobs:
         run: |
           npm run build-e2e
           npm run test-playwright
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: test-artifacts-desktop-win
@@ -56,24 +52,23 @@ jobs:
       PD_PLATFORM: node
     steps:
       - name: Checking out default branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: true
       - name: Checkout TestData
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: tagspaces/testdata
           path: tests/testdata
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '21'
       - name: Configure NPM for TagSpaces Pro
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22.x'
-          always-auth: true
           registry-url: https://npm.pkg.github.com/
           scope: '@tagspacespro'
       - name: Running npm install, prettier and type checks
@@ -88,7 +83,7 @@ jobs:
         run: npm run test-unit
       - name: Cache S3Proxy JAR
         id: cache-s3proxy
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: tests/s3proxy.jar
           key: s3proxy-3.0.0
@@ -99,7 +94,7 @@ jobs:
         run: |
           npm run build-e2e
           npm run test-playwright-s3
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: test-artifacts-desktop-s3-win
@@ -114,24 +109,23 @@ jobs:
       PD_PLATFORM: web
     steps:
       - name: Checking out default branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: true
       - name: Checkout TestData
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: tagspaces/testdata
           path: tests/testdata
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '21'
       - name: Configure NPM for TagSpaces Pro
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22.x'
-          always-auth: true
           registry-url: https://npm.pkg.github.com/
           scope: '@tagspacespro'
       - name: Running npm install, prettier and type checks
@@ -146,7 +140,7 @@ jobs:
         run: npm run test-unit
       - name: Cache S3Proxy JAR
         id: cache-s3proxy
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: tests/s3proxy.jar
           key: s3proxy-3.0.0
@@ -157,7 +151,7 @@ jobs:
         run: |
           npm run build-e2e-web
           npm run test-playwright-web-headless
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: test-artifacts-web-s3-win
@@ -172,24 +166,23 @@ jobs:
       PD_PLATFORM: web
     steps:
       - name: Checking out default branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: true
       - name: Checkout TestData
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: tagspaces/testdata
           path: tests/testdata
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '21'
       - name: Configure NPM for TagSpaces Pro
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22.x'
-          always-auth: true
           registry-url: https://npm.pkg.github.com/
           scope: '@tagspacespro'
       - name: Running npm install, prettier and type checks
@@ -204,7 +197,7 @@ jobs:
         run: npm run test-unit
       - name: Cache S3Proxy JAR
         id: cache-s3proxy
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: tests/s3proxy.jar
           key: s3proxy-3.0.0
@@ -215,7 +208,7 @@ jobs:
         run: |
           npm run build-e2e-web
           npm run test-playwright-web-headless
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: test-artifacts-web-mac-s3
