@@ -157,6 +157,8 @@
   "credentialsEncryptionEnabled": "Stored credentials are now encrypted. Note: a previous backup may still contain plaintext — consider rotating the affected keys for maximum safety.",
   "credentialsEncryptionDisabled": "Stored credentials are no longer encrypted.",
   "credentialsEncryptionFailed": "Could not enable credential encryption. Your credentials were left unchanged.",
+  "settingsUnreadable": "Your saved settings could not be read completely. Default values are used for the missing parts and a copy of the unreadable data was kept.",
+  "settingsNotSaved": "Your settings could not be saved. Changes will be lost when the app is closed.",
   "credentialsCouldNotBeUnlocked": "Could not unlock saved credentials for: {{names}}. Please re-enter them or import from an encrypted backup.",
   "credentialsUnlockTitle": "Unlock stored credentials",
   "credentialsUnlockSubtitle": "Enter the password you used to encrypt your stored credentials on this device.",

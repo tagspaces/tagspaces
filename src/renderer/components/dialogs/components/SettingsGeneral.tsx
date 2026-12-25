@@ -55,13 +55,13 @@ import {
   isDevMode,
   isHideProFeatures,
 } from '-/reducers/settings';
-import { actions as LocationActions } from '-/reducers/locations';
 import {
   getPersistorRef,
   setCredentialKey,
   setEncryptAtRestEnabled,
   setKeySource,
 } from '-/services/encryptAtRestState';
+import { CORRUPT_BACKUP_KEY, PERSIST_KEY } from '-/services/statePersistence';
 import {
   defaultKdfIterations,
   deriveRawKey,
@@ -227,25 +227,21 @@ function SettingsGeneral({ searchInputRef }: Props = {}) {
       setEncryptAtRestEnabled(true);
       dispatch(SettingsActions.setEncryptCredentialsAtRest(true));
       dispatch(SettingsActions.setEncryptCredentialsKeySource(targetKeySource));
-      // Force a fresh reference on the locations slice so redux-persist
-      // re-serializes it through the now-active transform (its
-      // persistoid skips slices whose reference did not change).
-      dispatch(LocationActions.touchLocations());
-      await persistor.flush();
+      // Also the unchanged slices have to go through the now-active transform
+      await persistor.rewriteAll();
       // Active scrub of the obsolete plaintext, IF the flush produced
       // any ciphertext. (Multi-writer guard already passed.)
-      // redux-persist v5: pause() stops writes, persist() resumes.
       // A "no tsenc: present" outcome here is legitimate: either the
       // user has no whitelisted data yet, or the persisted slices that
       // hold secrets are blacklisted on this platform (e.g. `locations`
       // on web). Future writes will be encrypted by the transform as
       // soon as there is something to encrypt — no revert needed.
-      const enc = localStorage.getItem('persist:root');
+      const enc = localStorage.getItem(PERSIST_KEY);
       if (enc && enc.indexOf('tsenc:') !== -1) {
-        persistor.pause();
-        localStorage.removeItem('persist:root');
-        localStorage.setItem('persist:root', enc);
-        persistor.persist();
+        localStorage.removeItem(PERSIST_KEY);
+        localStorage.setItem(PERSIST_KEY, enc);
+        // could contain the credentials as plain text
+        localStorage.removeItem(CORRUPT_BACKUP_KEY);
       }
       if (AppConfig.isElectron && window.electronIO?.ipcRenderer) {
         try {
@@ -277,8 +273,7 @@ function SettingsGeneral({ searchInputRef }: Props = {}) {
       setCredentialKey(null);
       dispatch(SettingsActions.setEncryptCredentialsAtRest(false));
       dispatch(SettingsActions.setEncryptCredentialsKeySource('off'));
-      dispatch(LocationActions.touchLocations());
-      await persistor.flush();
+      await persistor.rewriteAll();
       try {
         localStorage.removeItem('tsCredKdf');
         localStorage.removeItem('tsCredVerify');

@@ -4,6 +4,7 @@ import {
   cleanSearchesForExport,
   evaluatePasswordStrength,
   locationsHaveCredentials,
+  mergeImportedSearches,
   mergeImportedSettings,
   normalizeEnvelope,
   stripNonImportableSettings,
@@ -167,6 +168,34 @@ describe('export-import validators', () => {
         locationsHaveCredentials([{ uuid: 'a', name: 'local', type: '0' }]),
       ).toBe(false);
       expect(locationsHaveCredentials([])).toBe(false);
+    });
+  });
+
+  describe('mergeImportedSearches', () => {
+    const a = { uuid: 'a', title: 'A' };
+    const b = { uuid: 'b', title: 'B' };
+
+    test('keeps existing searches which are not in the import', () => {
+      const c = { uuid: 'c', title: 'C' };
+      expect(mergeImportedSearches([a, b], [c])).toEqual([c, a, b]);
+    });
+
+    test('an imported search replaces the existing one with the same uuid', () => {
+      const newA = { uuid: 'a', title: 'A imported' };
+      expect(mergeImportedSearches([a, b], [newA])).toEqual([newA, b]);
+    });
+
+    test('works without existing searches', () => {
+      expect(mergeImportedSearches([], [a])).toEqual([a]);
+      expect(mergeImportedSearches(undefined, [a])).toEqual([a]);
+    });
+
+    test('does not change its arguments', () => {
+      const current = [a];
+      const imported = [b];
+      mergeImportedSearches(current, imported);
+      expect(current).toEqual([a]);
+      expect(imported).toEqual([b]);
     });
   });
 

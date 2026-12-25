@@ -122,7 +122,7 @@ test.describe('TST44 - Unified Export / Import:', () => {
     expect(await global.client.isChecked(toggle)).toBe(true);
     await clickOn('[data-tid=closeSettingsDialog]');
 
-    // survives a hard reload (redux-persist rehydration)
+    // survives a hard reload (loading of the persisted state)
     await reloadApp();
     await clickOn('[data-tid=settings]');
     expect(await global.client.isChecked(toggle)).toBe(true);
@@ -147,5 +147,34 @@ test.describe('TST44 - Unified Export / Import:', () => {
 
     await reloadApp();
     expect(await readLocalStorage('tsSavedSearches')).toContain('e2e-s-uuid');
+  });
+
+  test('TST4404 - Importing searches keeps the existing ones [electron,_pro]', async () => {
+    const importSearches = async (searches) => {
+      await clickOn('[data-tid=settings]');
+      await clickOn('[data-tid=backupRestoreSettingsDialog]');
+      await setImportFile('backupImportFileInput', envelope({ searches }));
+      await clickOn('[data-tid=exportImportConfirmTID]');
+      await clickOn('[data-tid=closeSettingsDialog]');
+    };
+    const savedTitles = async () =>
+      JSON.parse(await readLocalStorage('tsSavedSearches')).map((s) => s.title);
+
+    await importSearches([
+      { uuid: 'e2e-s-1', title: 'E2EFirst', textQuery: 'one' },
+      { uuid: 'e2e-s-2', title: 'E2ESecond', textQuery: 'two' },
+    ]);
+    expect(await savedTitles()).toEqual(['E2EFirst', 'E2ESecond']);
+
+    // one search is new, the other one is an update of an existing search
+    await importSearches([
+      { uuid: 'e2e-s-3', title: 'E2EThird', textQuery: 'three' },
+      { uuid: 'e2e-s-1', title: 'E2EFirstUpdated', textQuery: 'one' },
+    ]);
+    const expected = ['E2EThird', 'E2EFirstUpdated', 'E2ESecond'];
+    expect(await savedTitles()).toEqual(expected);
+
+    await reloadApp();
+    expect(await savedTitles()).toEqual(expected);
   });
 });

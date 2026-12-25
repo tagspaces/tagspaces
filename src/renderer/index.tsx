@@ -45,8 +45,8 @@ const container = document.getElementById('root') as HTMLElement;
 const root = createRoot(container);
 
 // Synchronous: seed the at-rest key-source singleton BEFORE configureStore
-// so redux-persist's outbound transform sees the right provider during
-// rehydration. Critical for shipped Electron-keychain users — without
+// so the stored credentials are decrypted with the right provider while the
+// state is loaded. Critical for shipped Electron-keychain users — without
 // this, their encrypted credentials would be blanked on first run after
 // this build's upgrade.
 const credBootstrap = probeBootstrap();
@@ -56,10 +56,10 @@ function bootApp() {
   // Re-probe in case the unlock/reset flow modified storage. Idempotent
   // and cheap (sync localStorage reads only).
   seedKeySourceFromProbe(probeBootstrap());
-  const { store, persistor } = configureStore({});
+  const store = configureStore();
   // https://github.com/electron-react-boilerplate/electron-react-boilerplate/issues/2395#issuecomment-651328378
   const Root = require('./containers/Root').default;
-  root.render(<Root store={store} persistor={persistor} />);
+  root.render(<Root store={store} />);
 }
 
 if (

@@ -17,7 +17,7 @@
  */
 
 /**
- * redux-persist transform that encrypts credential fields at rest (opt-in).
+ * Encrypts credential fields of the persisted state at rest (opt-in).
  * Synchronous; uses a pluggable provider:
  *
  * - **Keychain** (Electron): a 256-bit key sealed in `safeStorage` lives in
@@ -33,12 +33,11 @@
  * - outbound (localStorage → store): always attempt to decrypt anything
  *   carrying a `tsenc:` prefix; non-`tsenc:` (legacy plaintext) passes
  *   through. The provider returns null for values it can't unlock; that
- *   field is blanked (never crashes rehydrate).
+ *   field is blanked (never crashes the start).
  *
  * Scope is a declarative registry — one entry per persisted slice.
  */
 
-import { createTransform } from 'redux-persist';
 import AppConfig from '-/AppConfig';
 import {
   getCredentialKey,
@@ -48,6 +47,7 @@ import {
 } from '-/services/encryptAtRestState';
 import { decryptWithRawKey, encryptWithRawKey } from '-/services/secure-crypto';
 import { notifyUser } from '-/services/globalErrorHandlers';
+import type { SliceTransform } from '-/services/statePersistence';
 
 /** Any value carrying any at-rest scheme prefix. */
 const ENC_PREFIX = 'tsenc:';
@@ -145,20 +145,21 @@ const defaultSync: SyncFn = (channel, values) => {
 /* -------------------------- transform ------------------------------ */
 
 function notifyDecryptFailure(names: string[]): void {
-  let msg: string;
-  try {
-    // Lazy require so this module has no eager i18n dependency.
-    // eslint-disable-next-line @typescript-eslint/no-var-requires, global-require
-    const i18n = require('-/services/i18n').default;
-    msg = i18n.t('core:credentialsCouldNotBeUnlocked', {
-      names: names.join(', '),
-    });
-  } catch {
-    msg = `Could not unlock saved credentials for: ${names.join(
-      ', ',
-    )}. Please re-enter them or import from an encrypted backup.`;
-  }
-  notifyUser(msg, 'warning', 'credentialUnlockTID');
+  const getText = () => {
+    try {
+      // Lazy require so this module has no eager i18n dependency.
+      // eslint-disable-next-line @typescript-eslint/no-var-requires, global-require
+      const i18n = require('-/services/i18n').default;
+      return i18n.t('core:credentialsCouldNotBeUnlocked', {
+        names: names.join(', '),
+      });
+    } catch {
+      return `Could not unlock saved credentials for: ${names.join(
+        ', ',
+      )}. Please re-enter them or import from an encrypted backup.`;
+    }
+  };
+  notifyUser(getText, 'warning', 'credentialUnlockTID');
 }
 
 /**
@@ -280,20 +281,20 @@ function providerAvailable(): boolean {
   return false;
 }
 
-export function createCredentialsTransform(syncFn: SyncFn = defaultSync) {
-  return createTransform(
+export function createCredentialsTransform(
+  syncFn: SyncFn = defaultSync,
+): SliceTransform {
+  return {
     // inbound: store → persisted
-    (subState: any, key: any) => {
+    in: (subState, key) => {
       if (!isEncryptAtRestEnabled() || !providerAvailable()) {
         return subState;
       }
-      return transformSlice(subState, key as string, 'encrypt', syncFn);
+      return transformSlice(subState, key, 'encrypt', syncFn);
     },
     // outbound: persisted → store (flag-independent; tries any tsenc: value)
-    (subState: any, key: any) =>
-      transformSlice(subState, key as string, 'decrypt', syncFn),
-    { whitelist: Object.keys(REGISTRY) },
-  );
+    out: (subState, key) => transformSlice(subState, key, 'decrypt', syncFn),
+  };
 }
 
 export const credentialsTransform = createCredentialsTransform();

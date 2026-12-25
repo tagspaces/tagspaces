@@ -26,7 +26,7 @@
  * Wire format (after the prefix):  b64(iv12) "." b64(tag16) "." b64(ct)
  *
  * The 256-bit key is high-entropy random (see secureStorage.ts), so there is
- * deliberately NO password KDF here — this runs on every redux-persist write.
+ * deliberately NO password KDF here — this runs on every write of the persisted state.
  */
 
 import crypto from 'crypto';

@@ -37,6 +37,7 @@ import defaultSettings from './settings-default';
 
 export const types = {
   UPGRADE_SETTINGS: 'SETTINGS/UPGRADE_SETTINGS',
+  APPLY_EXTERNAL_SETTINGS: 'SETTINGS/APPLY_EXTERNAL_SETTINGS',
   IMPORT_SETTINGS: 'SETTINGS/IMPORT_SETTINGS',
   SET_LANGUAGE: 'SETTINGS/SET_LANGUAGE',
   TOGGLE_SHOWUNIXHIDDENENTRIES: 'SETTINGS/TOGGLE_SHOWUNIXHIDDENENTRIES',
@@ -187,6 +188,9 @@ export default (state: any = defaultSettings, action: any) => {
           return ext;
         }),
       };
+    }
+    case types.APPLY_EXTERNAL_SETTINGS: {
+      return { ...state, ...action.settings };
     }
     case types.IMPORT_SETTINGS: {
       // Merge imported settings over the current (trusted) state — never over
@@ -1005,6 +1009,11 @@ export const actions = {
   setOnboardingVersion: (onboardingVersion: number) => ({
     type: types.SET_ONBOARDING_VERSION,
     onboardingVersion,
+  }),
+  /** Settings changed in another window */
+  applyExternalSettings: (settings: Record<string, any>) => ({
+    type: types.APPLY_EXTERNAL_SETTINGS,
+    settings,
   }),
   upgradeSettings: () => ({
     type: types.UPGRADE_SETTINGS,

@@ -16,11 +16,8 @@
  *
  */
 import AppConfig from '-/AppConfig';
-import { credentialsTransform } from '-/services/credentialsTransform';
 import { loadJSONString } from '@tagspaces/tagspaces-common/utils-io';
-import { persistCombineReducers, PersistConfig } from 'redux-persist';
-import getStoredStateMigrateV4 from 'redux-persist/lib/integration/getStoredStateMigrateV4';
-import storage from 'redux-persist/lib/storage';
+import { combineReducers } from 'redux';
 import app from './app';
 import locations from './locations';
 import searches from './searches';
@@ -268,26 +265,17 @@ if (!extConfigApplied) {
   }
 }
 
-const blacklist = ['app'];
+/** The slices which are saved by services/statePersistence.ts */
+export const persistedSlices = ['settings'];
 if (
-  !AppConfig.ExtSaveLocationsInBrowser &&
-  (externalLocations || AppConfig.isWeb)
+  AppConfig.ExtSaveLocationsInBrowser ||
+  (!externalLocations && !AppConfig.isWeb)
 ) {
-  blacklist.push('locations');
+  persistedSlices.push('locations');
 }
-if (externalSearches) {
-  blacklist.push('searches');
+if (!externalSearches) {
+  persistedSlices.push('searches');
 }
-
-const rootPersistConfig: PersistConfig = {
-  key: 'root',
-  getStoredState: getStoredStateMigrateV4({ blacklist }),
-  storage,
-  version: 2,
-  blacklist,
-  transforms: [credentialsTransform],
-  debug: false,
-};
 
 // Freeze externally-pinned slices so accidental mutations (e.g. a
 // reducer or component pushing into the array) throw in strict mode
@@ -301,7 +289,7 @@ if (externalSearches && Array.isArray(externalSearches)) {
   Object.freeze(externalSearches);
 }
 
-const rootReducer = persistCombineReducers(rootPersistConfig, {
+const rootReducer = combineReducers({
   settings,
   app,
   locations: externalLocations ? () => externalLocations : locations,

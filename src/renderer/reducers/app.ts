@@ -45,57 +45,15 @@ export const types = {
   PROGRESS: 'APP/PROGRESS',
   PROGRESS_FINISH: 'APP/PROGRESS_FINISH',
   RESET_PROGRESS: 'APP/RESET_PROGRESS',
-  LOGIN_FAILURE: 'APP/LOGIN_FAILURE',
-  LOGOUT: 'APP/LOGOUT',
-  SET_DIRECTORY_META: 'APP/SET_DIRECTORY_META',
   SET_SEARCH_FILTER: 'APP/SET_SEARCH_FILTER',
   SET_NEW_VERSION_AVAILABLE: 'APP/SET_NEW_VERSION_AVAILABLE',
-  SET_CURRENLOCATIONID: 'APP/SET_CURRENLOCATIONID',
-  SET_FILEDRAGGED: 'APP/SET_FILEDRAGGED',
-  CLOSE_ALLVERTICAL_PANELS: 'APP/CLOSE_ALLVERTICAL_PANELS',
 };
 
-let showLocations = true;
-let showTagLibrary = false;
-let showSearch = false;
-if (AppConfig.ExtDefaultVerticalPanel === 'none') {
-  showLocations = false;
-  showTagLibrary = false;
-  showSearch = false;
-} else if (AppConfig.ExtDefaultVerticalPanel === 'locations') {
-  showLocations = true;
-  showTagLibrary = false;
-  showSearch = false;
-} else if (AppConfig.ExtDefaultVerticalPanel === 'taglibrary') {
-  showLocations = false;
-  showTagLibrary = true;
-  showSearch = false;
-} else if (AppConfig.ExtDefaultVerticalPanel === 'search') {
-  showLocations = false;
-  showTagLibrary = false;
-  showSearch = true;
-}
-
 export const initialState = {
-  error: null,
-  loggedIn: false,
   isOnline: deriveInitialOnline(),
-  lastError: '',
   progress: [],
-  isUpdateInProgress: false,
   isUpdateAvailable: false,
-  searchResults: [],
-  notificationStatus: {
-    visible: false,
-    text: 'Test',
-    notificationType: '',
-    autohide: false,
-  },
-  createDirectoryDialogOpened: null,
-  tagLibraryChanged: false,
-  isEntryInFullWidth: false,
-  tagLibraryPanelOpened: showTagLibrary,
-  searchPanelOpened: showSearch,
+  searchFilter: undefined,
 };
 
 // The state described here will not be persisted
@@ -103,10 +61,10 @@ export const initialState = {
 export default (state: any = initialState, action: any) => {
   switch (action.type) {
     case types.DEVICE_ONLINE: {
-      return { ...state, isOnline: true, error: null };
+      return { ...state, isOnline: true };
     }
     case types.DEVICE_OFFLINE: {
-      return { ...state, isOnline: false, error: null };
+      return { ...state, isOnline: false };
     }
     case types.PROGRESS: {
       const path = cleanFrontDirSeparator(action.path);
@@ -257,10 +215,5 @@ export const actions = {
 // Selectors
 export const getProgress = (state: any) => state.app.progress;
 export const isUpdateAvailable = (state: any) => state.app.isUpdateAvailable;
-export const isUpdateInProgress = (state: any) => state.app.isUpdateInProgress;
 export const isOnline = (state: any) => state.app.isOnline;
-export const isTagLibraryChanged = (state: any) => state.app.tagLibraryChanged;
-export const getNotificationStatus = (state: any) =>
-  state.app.notificationStatus;
-export const isEntryInFullWidth = (state: any) => state.app.isEntryInFullWidth;
 export const getSearchFilter = (state: any) => state.app.searchFilter;

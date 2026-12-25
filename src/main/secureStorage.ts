@@ -22,7 +22,7 @@
  * / Linux libsecret) and kept in `userData/credkey.bin`.
  *
  * The unsealed key NEVER leaves the main process: the renderer's synchronous
- * redux-persist transform calls `encryptCredentials` / `decryptCredentials`
+ * transform of the persisted state calls `encryptCredentials` / `decryptCredentials`
  * over `sendSync`, and only the resulting strings cross the IPC boundary.
  *
  * Failure policy (data-loss avoidance): if `safeStorage` is unavailable, or
@@ -42,7 +42,7 @@ const KEY_BYTES = 32;
 
 let cachedKey: Buffer | null = null;
 // Negative cache so a persistently-failing keychain isn't hit on every
-// redux-persist write. Cleared by the status check so the user can retry
+// write of the persisted state. Cleared by the status check so the user can retry
 // after unlocking their keyring.
 let negativeCache = false;
 

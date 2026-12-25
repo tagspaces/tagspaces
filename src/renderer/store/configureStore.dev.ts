@@ -17,22 +17,12 @@
  */
 /* global TagSpaces */
 /* eslint no-undef: "error" */
-import { createStore, applyMiddleware, compose } from 'redux';
-import { persistStore } from 'redux-persist';
-import { thunk } from 'redux-thunk';
+import { applyMiddleware, compose } from 'redux';
 import { createLogger } from 'redux-logger';
-import AppConfig from '-/AppConfig';
-import rootReducer from '../reducers';
-import onlineListener from '../services/onlineListener';
-import { getEncryptCredentialsAtRest } from '../reducers/settings';
-import {
-  setEncryptAtRestEnabled,
-  setKeySource,
-  setPersistorRef,
-} from '../services/encryptAtRestState';
-import { inferKeySource } from '../services/credentialsBootstrap';
+import { thunk } from 'redux-thunk';
+import createAppStore from './createAppStore';
 
-const configureStore = (initialState) => {
+const configureStore = () => {
   // Redux Configuration
   const middleware = [];
   const enhancers = [];
@@ -63,58 +53,9 @@ const configureStore = (initialState) => {
 
   // Apply Middleware & Compose Enhancers
   enhancers.push(applyMiddleware(...middleware));
-  // enhancers.push(autoRehydrate()); removed in v5
   const enhancer = composeEnhancers(...enhancers);
 
-  // Create Store
-  const store = createStore(rootReducer, initialState, enhancer);
-
-  onlineListener(store.dispatch);
-
-  const syncEncryptState = () => {
-    try {
-      const state: any = store.getState();
-      // CRITICAL: persistStore() synchronously dispatches PERSIST before
-      // the async REHYDRATE arrives. Without this gate, the subscription
-      // would fire on PERSIST while state.settings still holds defaults
-      // (flag=false, source='off'), overwrite the probe seed to 'off',
-      // and then transform.out during REHYDRATE would have no provider
-      // and blank every `tsenc:*:` value. Skip until rehydration is done.
-      if (!state._persist?.rehydrated) {
-        return;
-      }
-      const enabled = getEncryptCredentialsAtRest(state);
-      // Read raw so an undefined value (shipped users without the new
-      // field) takes the back-compat path inside `inferKeySource`.
-      const explicit = state.settings?.encryptCredentialsKeySource;
-      setEncryptAtRestEnabled(enabled);
-      setKeySource(inferKeySource(enabled, explicit, AppConfig.isElectron));
-    } catch (e) {
-      /* ignore */
-    }
-  };
-  // The probe in index.tsx already seeded the singleton based on the
-  // persisted settings; the subscription only takes over once rehydration
-  // has run (the gate above).
-  store.subscribe(syncEncryptState);
-
-  const persistor = persistStore(store, null, () => {
-    // languageChanged event is not handled in main process on store loaded (App is not ready)
-    setTimeout(() => {
-      if (AppConfig.isElectron) {
-        window.electronIO.ipcRenderer.sendMessage(
-          'set-language',
-          // @ts-ignore
-          store.getState().settings.interfaceLanguage,
-        );
-      }
-    }, 500);
-    // document.dispatchEvent(new Event('storeLoaded'));
-    // store.dispatch(push('/main'));
-    // console.log('Store rehydrated.');
-  });
-
-  setPersistorRef(persistor);
+  const store = createAppStore(enhancer);
 
   if (module.hot) {
     module.hot.accept(
@@ -123,7 +64,7 @@ const configureStore = (initialState) => {
     );
   }
 
-  return { store, persistor };
+  return store;
 };
 
 export default { configureStore };

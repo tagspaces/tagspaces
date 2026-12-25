@@ -37,13 +37,13 @@ import { historyKeys } from '-/hooks/HistoryContextProvider';
 import { useHistoryContext } from '-/hooks/useHistoryContext';
 import { useSavedSearchesContext } from '-/hooks/useSavedSearchesContext';
 import { useSearchQueryContext } from '-/hooks/useSearchQueryContext';
+import { AppDispatch } from '-/reducers/app';
 import {
   actions as SettingsActions,
   getFileEditHistory,
   getFileOpenHistory,
   getFolderOpenHistory,
   getShowBookmarks,
-  getShowUnixHiddenEntries,
   getStoredSearchesVisible,
   isDesktopMode,
 } from '-/reducers/settings';
@@ -59,28 +59,12 @@ import React, {
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { connect, useSelector } from 'react-redux';
-import { bindActionCreators } from 'redux';
+import { useDispatch, useSelector } from 'react-redux';
 import useScrollFade from '-/utils/useScrollFade';
 import { Pro } from '../pro';
 import SidePanelTitle from './SidePanelTitle';
 import { SettingsTab } from './dialogs/SettingsDialog';
 import { useSettingsDialogContext } from './dialogs/hooks/useSettingsDialogContext';
-
-interface Props {
-  style?: any;
-  showUnixHiddenEntries: boolean;
-  storedSearchesVisible: boolean;
-  showBookmarks: boolean;
-  fileOpenHistory: boolean;
-  folderOpenHistory: boolean;
-  fileEditHistory: boolean;
-  setStoredSearchesVisible: (value: boolean) => void;
-  setShowBookmarks: (value: boolean) => void;
-  setFileOpenHistory: (value: boolean) => void;
-  setFolderOpenHistory: (value: boolean) => void;
-  setFileEditHistory: (value: boolean) => void;
-}
 
 /**
  * Short summary of a saved search in the search box syntax, e.g.
@@ -115,8 +99,14 @@ function filterByPath<T extends { path?: string }>(
   return (items || []).filter((it) => it.path?.toLowerCase().includes(query));
 }
 
-function StoredSearches(props: Props) {
+function StoredSearches() {
   const { t } = useTranslation();
+  const dispatch: AppDispatch = useDispatch();
+  const storedSearchesVisible = useSelector(getStoredSearchesVisible);
+  const showBookmarks = useSelector(getShowBookmarks);
+  const showFileOpenHistory = useSelector(getFileOpenHistory);
+  const showFolderOpenHistory = useSelector(getFolderOpenHistory);
+  const showFileEditHistory = useSelector(getFileEditHistory);
   const listRef = useScrollFade();
   const { searches, findFromSavedSearch } = useSavedSearchesContext();
   const { openSaveSearchDialog } = useSearchQueryContext();
@@ -216,11 +206,11 @@ function StoredSearches(props: Props) {
 
   // While filtering, force every section open so matches are visible and hide
   // sections that have no match; otherwise honour the user's collapse state.
-  const searchesExpanded = filterActive || props.storedSearchesVisible;
-  const bookmarksExpanded = filterActive || props.showBookmarks;
-  const fileOpenExpanded = filterActive || props.fileOpenHistory;
-  const fileEditExpanded = filterActive || props.fileEditHistory;
-  const folderOpenExpanded = filterActive || props.folderOpenHistory;
+  const searchesExpanded = filterActive || storedSearchesVisible;
+  const bookmarksExpanded = filterActive || showBookmarks;
+  const fileOpenExpanded = filterActive || showFileOpenHistory;
+  const fileEditExpanded = filterActive || showFileEditHistory;
+  const folderOpenExpanded = filterActive || showFolderOpenHistory;
 
   const showSearchesSection = !filterActive || !noSearchesFound;
   const showBookmarksSection = !filterActive || bookmarksAvailable;
@@ -351,13 +341,17 @@ function StoredSearches(props: Props) {
             <Grid size={10} sx={{ alignSelf: 'center' }}>
               <TsIconButton
                 data-tid={
-                  props.storedSearchesVisible
+                  storedSearchesVisible
                     ? 'storedSearchesVisibleTID'
                     : 'storedSearchesHiddenTID'
                 }
                 sx={{ minWidth: 'auto', padding: '7px' }}
                 onClick={() =>
-                  props.setStoredSearchesVisible(!props.storedSearchesVisible)
+                  dispatch(
+                    SettingsActions.setStoredSearchesVisible(
+                      !storedSearchesVisible,
+                    ),
+                  )
                 }
               >
                 {searchesExpanded ? (
@@ -371,7 +365,11 @@ function StoredSearches(props: Props) {
                 sx={{ display: 'inline' }}
                 noWrap
                 onClick={() =>
-                  props.setStoredSearchesVisible(!props.storedSearchesVisible)
+                  dispatch(
+                    SettingsActions.setStoredSearchesVisible(
+                      !storedSearchesVisible,
+                    ),
+                  )
                 }
               >
                 {t('core:savedSearchesTitle')}
@@ -444,7 +442,9 @@ function StoredSearches(props: Props) {
               <TsIconButton
                 data-tid="BookmarksTID"
                 sx={{ minWidth: 'auto', padding: '7px' }}
-                onClick={() => props.setShowBookmarks(!props.showBookmarks)}
+                onClick={() =>
+                  dispatch(SettingsActions.setShowBookmarks(!showBookmarks))
+                }
               >
                 {bookmarksExpanded ? (
                   <SmallArrowDownIcon />
@@ -456,7 +456,9 @@ function StoredSearches(props: Props) {
                 variant="inherit"
                 sx={{ display: 'inline' }}
                 noWrap
-                onClick={() => props.setShowBookmarks(!props.showBookmarks)}
+                onClick={() =>
+                  dispatch(SettingsActions.setShowBookmarks(!showBookmarks))
+                }
               >
                 {t('core:showBookmarks')}
               </Typography>
@@ -494,12 +496,16 @@ function StoredSearches(props: Props) {
             <Grid size={10} sx={{ alignSelf: 'center' }}>
               <TsIconButton
                 data-tid={
-                  props.fileOpenHistory
+                  showFileOpenHistory
                     ? 'fileCloseHistoryTID'
                     : 'fileOpenHistoryTID'
                 }
                 sx={{ minWidth: 'auto', padding: '7px' }}
-                onClick={() => props.setFileOpenHistory(!props.fileOpenHistory)}
+                onClick={() =>
+                  dispatch(
+                    SettingsActions.setFileOpenHistory(!showFileOpenHistory),
+                  )
+                }
               >
                 {fileOpenExpanded ? (
                   <SmallArrowDownIcon />
@@ -511,7 +517,11 @@ function StoredSearches(props: Props) {
                 variant="inherit"
                 sx={{ display: 'inline' }}
                 noWrap
-                onClick={() => props.setFileOpenHistory(!props.fileOpenHistory)}
+                onClick={() =>
+                  dispatch(
+                    SettingsActions.setFileOpenHistory(!showFileOpenHistory),
+                  )
+                }
               >
                 {t('core:fileOpenHistory')}
               </Typography>
@@ -550,7 +560,11 @@ function StoredSearches(props: Props) {
               <TsIconButton
                 data-tid="fileEditHistoryTID"
                 sx={{ minWidth: 'auto', padding: '7px' }}
-                onClick={() => props.setFileEditHistory(!props.fileEditHistory)}
+                onClick={() =>
+                  dispatch(
+                    SettingsActions.setFileEditHistory(!showFileEditHistory),
+                  )
+                }
               >
                 {fileEditExpanded ? (
                   <SmallArrowDownIcon />
@@ -562,7 +576,11 @@ function StoredSearches(props: Props) {
                 variant="inherit"
                 sx={{ display: 'inline' }}
                 noWrap
-                onClick={() => props.setFileEditHistory(!props.fileEditHistory)}
+                onClick={() =>
+                  dispatch(
+                    SettingsActions.setFileEditHistory(!showFileEditHistory),
+                  )
+                }
               >
                 {t('core:fileEditHistory')}
               </Typography>
@@ -600,13 +618,17 @@ function StoredSearches(props: Props) {
             <Grid size={10} sx={{ alignSelf: 'center' }}>
               <TsIconButton
                 data-tid={
-                  props.folderOpenHistory
+                  showFolderOpenHistory
                     ? 'folderCloseHistoryTID'
                     : 'folderOpenHistoryTID'
                 }
                 sx={{ minWidth: 'auto', padding: '7px' }}
                 onClick={() =>
-                  props.setFolderOpenHistory(!props.folderOpenHistory)
+                  dispatch(
+                    SettingsActions.setFolderOpenHistory(
+                      !showFolderOpenHistory,
+                    ),
+                  )
                 }
               >
                 {folderOpenExpanded ? (
@@ -620,7 +642,11 @@ function StoredSearches(props: Props) {
                 sx={{ display: 'inline' }}
                 noWrap
                 onClick={() =>
-                  props.setFolderOpenHistory(!props.folderOpenHistory)
+                  dispatch(
+                    SettingsActions.setFolderOpenHistory(
+                      !showFolderOpenHistory,
+                    ),
+                  )
                 }
               >
                 {t('core:folderOpenHistory')}
@@ -689,39 +715,4 @@ function StoredSearches(props: Props) {
   );
 }
 
-function mapStateToProps(state) {
-  return {
-    showUnixHiddenEntries: getShowUnixHiddenEntries(state),
-    storedSearchesVisible: getStoredSearchesVisible(state),
-    showBookmarks: getShowBookmarks(state),
-    fileOpenHistory: getFileOpenHistory(state),
-    folderOpenHistory: getFolderOpenHistory(state),
-    fileEditHistory: getFileEditHistory(state),
-  };
-}
-
-function mapDispatchToProps(dispatch) {
-  return bindActionCreators(
-    {
-      setStoredSearchesVisible: SettingsActions.setStoredSearchesVisible,
-      setShowBookmarks: SettingsActions.setShowBookmarks,
-      setFileOpenHistory: SettingsActions.setFileOpenHistory,
-      setFolderOpenHistory: SettingsActions.setFolderOpenHistory,
-      setFileEditHistory: SettingsActions.setFileEditHistory,
-    },
-    dispatch,
-  );
-}
-
-const areEqual = (prevProp, nextProp) =>
-  nextProp.storedSearchesVisible === prevProp.storedSearchesVisible &&
-  nextProp.showBookmarks === prevProp.showBookmarks &&
-  nextProp.fileOpenHistory === prevProp.fileOpenHistory &&
-  nextProp.folderOpenHistory === prevProp.folderOpenHistory &&
-  nextProp.fileEditHistory === prevProp.fileEditHistory &&
-  nextProp.currentDirectory === prevProp.currentDirectory;
-
-export default connect(
-  mapStateToProps,
-  mapDispatchToProps,
-)(React.memo(StoredSearches, areEqual));
+export default React.memo(StoredSearches);

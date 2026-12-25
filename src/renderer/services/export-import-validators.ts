@@ -251,6 +251,21 @@ export function validateSettings(x: any): Record<string, any> | undefined {
 }
 
 /**
+ * Adds the imported searches in front of the existing ones. An imported search
+ * replaces the existing one with the same uuid, all other searches are kept.
+ */
+export function mergeImportedSearches(
+  current: TS.SearchQuery[] | undefined,
+  imported: TS.SearchQuery[],
+): TS.SearchQuery[] {
+  const importedIds = new Set(imported.map((item) => item.uuid));
+  return [
+    ...imported,
+    ...(current || []).filter((item) => !importedIds.has(item.uuid)),
+  ];
+}
+
+/**
  * Pure settings merge used by the IMPORT_SETTINGS reducer case. Merges the
  * incoming (file) settings over the current trusted state — never over
  * defaults — strips non-portable keys, applies the sensitive `aiProviders` /

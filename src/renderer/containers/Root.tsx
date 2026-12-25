@@ -60,12 +60,10 @@ import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 import { Provider as ReduxProvider } from 'react-redux';
 import { Store } from 'redux';
-import { PersistGate } from 'redux-persist/integration/react';
 import { actions as AppActions } from '../reducers/app';
 
 type RootType = {
   store: Store<{}>;
-  persistor: any;
 };
 
 function safeT(key: string, fallback: string) {
@@ -248,21 +246,26 @@ const SHARED_PROVIDERS = [
   RecentDestinationsContextProvider,
 ] as React.ComponentType<any>[];
 
-export default function Root({ store, persistor }: RootType) {
+export default function Root({ store }: RootType) {
   const [initialized, setInitialized] = useState(false);
 
   useEffect(() => {
-    // Safe read of language setting; fall back to 'en' if anything is missing
-    try {
-      const language: string =
-        (store.getState() as any).settings?.interfaceLanguage ?? 'en';
-      i18nInit(language)
-        .then(() => setInitialized(true))
-        .catch(() => setInitialized(true));
-    } catch (err) {
-      // if anything goes wrong, still allow app to render
+    const startApp = () => {
+      if (!AppConfig.ExtIsAmplify) {
+        try {
+          // @ts-ignore
+          store.dispatch(AppActions.initApp());
+        } catch (err) {
+          console.error('initApp failed:', err);
+        }
+      }
       setInitialized(true);
-    }
+    };
+    // Safe read of language setting; fall back to 'en' if anything is missing
+    const language: string =
+      (store.getState() as any).settings?.interfaceLanguage ?? 'en';
+    // if anything goes wrong, still allow app to render
+    i18nInit(language).then(startApp, startApp);
     // we intentionally run this once on mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -297,28 +300,7 @@ export default function Root({ store, persistor }: RootType) {
         // @ts-ignore
         store={store}
       >
-        {/**
-         * PersistGate delays the rendering of the app's UI until the persisted state has been retrieved
-         * and saved to redux.
-         * The `loading` prop can be `null` or any react instance to show during loading (e.g. a splash screen),
-         * for example `loading={<SplashScreen />}`.
-         * @see https://github.com/rt2zz/redux-persist/blob/master/docs/PersistGate.md
-         */}
-        <PersistGate
-          // loading={<LoadingScreen />}
-          onBeforeLift={() => {
-            // eslint-disable-next-line react/prop-types
-            if (!AppConfig.ExtIsAmplify) {
-              // || store.app.user !== undefined
-              // @ts-ignore
-              store.dispatch(AppActions.initApp());
-            }
-          }}
-          // @ts-ignore
-          persistor={persistor}
-        >
-          {appContent}
-        </PersistGate>
+        {appContent}
       </ReduxProvider>
     </ErrorBoundary>
   );

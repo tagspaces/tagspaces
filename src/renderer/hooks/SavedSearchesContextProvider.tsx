@@ -10,6 +10,7 @@ import React, {
   useRef,
 } from 'react';
 import { TS } from '-/tagspaces.namespace';
+import { mergeImportedSearches } from '-/services/export-import-validators';
 import { instanceId } from '-/services/utils-io';
 import { useSelector } from 'react-redux';
 import { getSearches } from '-/reducers/searches';
@@ -107,14 +108,7 @@ export const SavedSearchesContextProvider = ({
   }
 
   function addSearches(newSearches: TS.SearchQuery[]) {
-    if (searches.current) {
-      searches.current = searches.current.filter((item) =>
-        newSearches.some((newItem) => newItem.uuid === item.uuid),
-      );
-      searches.current.unshift(...newSearches);
-    } else {
-      searches.current.push(...newSearches);
-    }
+    searches.current = mergeImportedSearches(searches.current, newSearches);
 
     localStorage.setItem(searchesKey, JSON.stringify(searches.current));
     sendMessage();

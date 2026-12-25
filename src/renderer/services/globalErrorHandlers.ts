@@ -28,12 +28,19 @@ let installed = false;
 let errorListener: ((event: ErrorEvent) => void) | null = null;
 let rejectionListener: ((event: PromiseRejectionEvent) => void) | null = null;
 
+/** A function is called when the notice is shown, for translated texts */
+type NoticeText = string | (() => string);
+
 type PendingNotice = {
-  text: string;
+  text: NoticeText;
   type: 'default' | 'info' | 'warning' | 'error';
   tid: string;
 };
 const pendingNotices: PendingNotice[] = [];
+
+function resolveText(text: NoticeText): string {
+  return typeof text === 'function' ? text() : text;
+}
 
 export function setGlobalErrorNotifier(fn: Notifier | null) {
   currentNotifier = fn;
@@ -41,7 +48,7 @@ export function setGlobalErrorNotifier(fn: Notifier | null) {
     const queued = pendingNotices.splice(0, pendingNotices.length);
     queued.forEach((n) => {
       try {
-        fn(n.text, n.type, true, n.tid);
+        fn(resolveText(n.text), n.type, true, n.tid);
       } catch (e) {
         console.error('globalErrorHandlers: notifier threw', e);
       }
@@ -51,17 +58,18 @@ export function setGlobalErrorNotifier(fn: Notifier | null) {
 
 /**
  * Surface a user notification from non-React code. If no notifier is
- * registered yet (e.g. during redux-persist rehydrate, before the
+ * registered yet (e.g. while the persisted state is loaded, before the
  * NotificationContext mounts), the notice is queued and flushed once one is.
+ * The translations are not loaded at this time, so pass the text as function.
  */
 export function notifyUser(
-  text: string,
+  text: NoticeText,
   type: 'default' | 'info' | 'warning' | 'error' = 'warning',
   tid = 'globalNoticeTID',
 ) {
   if (currentNotifier) {
     try {
-      currentNotifier(text, type, true, tid);
+      currentNotifier(resolveText(text), type, true, tid);
       return;
     } catch (e) {
       console.error('globalErrorHandlers: notifier threw', e);

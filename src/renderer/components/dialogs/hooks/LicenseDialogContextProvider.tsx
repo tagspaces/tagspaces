@@ -64,7 +64,7 @@ export const LicenseDialogContextProvider = ({
   // Auto-open whenever firstRun becomes true. This covers fresh installs
   // (defaults to true) and manual resets (Settings → Restore Defaults clears
   // localStorage, reload re-applies defaults). Reactive — works regardless
-  // of redux-persist rehydration timing.
+  // of when the persisted state is loaded.
   //
   // Native mobile (App Store / Play Store) is the exception: the store handles
   // the EULA, the AGPL doesn't require end-user acceptance to run a copy

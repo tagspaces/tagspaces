@@ -21,7 +21,7 @@
  *
  * Runs SYNCHRONOUSLY in index.tsx BEFORE `configureStore` so the
  * `encryptAtRestState` singleton has the right `keySource` by the time
- * redux-persist rehydration calls the transform's outbound. Critical: a
+ * the persisted state is loaded with the transform's outbound. Critical: a
  * shipped Electron-keychain user with `encryptCredentialsAtRest=true` and
  * no `encryptCredentialsKeySource` yet must be inferred as `'keychain'`
  * here — otherwise the gate sees `'off'`, the keychain provider isn't
@@ -98,7 +98,7 @@ function safeJson<T = any>(text: string | null | undefined): T | undefined {
 
 /**
  * Read the persisted `settings` substate from `persist:root` without going
- * through redux-persist (we're pre-store). redux-persist v5 stores each
+ * through the store (it does not exist yet). statePersistence.ts stores each
  * slice as a JSON-encoded string inside an outer JSON object.
  */
 function readPersistedSettings(): any | undefined {
@@ -207,7 +207,7 @@ export function readPersistedThemeSettings(): PersistedThemeSettings {
 /**
  * Fields the credentialsTransform encrypts — duplicated here for the
  * pre-store reset path (cannot import the transform's REGISTRY without
- * pulling in redux-persist + i18n side effects this early).
+ * pulling in its i18n side effects this early).
  */
 const LOCATION_SECRET_FIELDS = [
   'secretAccessKey',

@@ -28,9 +28,9 @@ import { closeWelcomePlaywright } from './welcome.helpers';
 const UPDATE_HOST_PATTERN = '**/updates.tagspaces.org/**';
 
 async function setCheckForUpdates(enabled) {
-  // Reach into redux-persist's serialised settings blob, flip the flag,
+  // Reach into the serialised settings blob, flip the flag,
   // and write it back. More reliable than driving the Settings UI; the
-  // app reads from this same localStorage entry at boot via redux-persist
+  // app reads from this same localStorage entry at boot,
   // before initApp dispatches checkForUpdate().
   await global.client.evaluate((next) => {
     const raw = localStorage.getItem('persist:root');

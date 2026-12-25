@@ -42,7 +42,7 @@ import { clearDataStorage, closeWelcomePlaywright } from './welcome.helpers';
 const tslContent =
   '{"appName":"TagSpaces","appVersion":"5.3.6","description":"","lastUpdated":"2023-06-08T16:51:23.926Z","tagGroups":[{"uuid":"collected_tag_group_id","title":"Collected Tags","color":"#61DD61","textcolor":"white","children":[{"title":"Stanimir","color":"#61DD61","textcolor":"white","type":"sidecar"}],"created_date":1686119562860,"modified_date":1686243083871,"expanded":true,"locationId":"dc1ffaaeeb5747e39dd171c7e551afd6"}]}';
 
-// Hard reload the renderer to re-run the bootstrap (redux-persist rehydration),
+// Hard reload the renderer to re-run the bootstrap (loading the persisted state),
 // i.e. simulate relaunching the app / opening a fresh window.
 async function reloadApp() {
   await global.client.reload();

@@ -1,0 +1,50 @@
+{
+  "_comment": "persist:root values recorded from redux-persist 5.10.0 with the credentials transform. Do not edit by hand.",
+  "rawKey": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+Pw==",
+  "expected": {
+    "settings": {
+      "interfaceLanguage": "de_DE",
+      "currentTheme": "dark",
+      "maxSearchResult": 500,
+      "firstRun": false,
+      "zoomFactor": 1.2,
+      "author": "",
+      "mapTileServers": [
+        {
+          "uuid": "m1",
+          "name": "Tiles",
+          "serverURL": "https://tiles.example.com/{z}?key=abc",
+          "serverInfo": "info"
+        }
+      ]
+    },
+    "locations": [
+      {
+        "uuid": "loc-1",
+        "name": "Local",
+        "type": "0",
+        "path": "/Users/test/Документи",
+        "isDefault": true
+      },
+      {
+        "uuid": "loc-2",
+        "name": "Bucket",
+        "type": "1",
+        "bucketName": "b",
+        "accessKeyId": "AKIATEST",
+        "secretAccessKey": "secret/with+chars=\"\\",
+        "encryptionKey": "enc-key"
+      }
+    ],
+    "searches": [
+      {
+        "uuid": "s-1",
+        "title": "Old search",
+        "textQuery": "invoice"
+      }
+    ]
+  },
+  "plain": "{\"settings\":\"{\\\"interfaceLanguage\\\":\\\"de_DE\\\",\\\"currentTheme\\\":\\\"dark\\\",\\\"maxSearchResult\\\":500,\\\"firstRun\\\":false,\\\"zoomFactor\\\":1.2,\\\"author\\\":\\\"\\\",\\\"mapTileServers\\\":[{\\\"uuid\\\":\\\"m1\\\",\\\"name\\\":\\\"Tiles\\\",\\\"serverURL\\\":\\\"https://tiles.example.com/{z}?key=abc\\\",\\\"serverInfo\\\":\\\"info\\\"}],\\\"encryptCredentialsAtRest\\\":false,\\\"encryptCredentialsKeySource\\\":\\\"off\\\"}\",\"locations\":\"[{\\\"uuid\\\":\\\"loc-1\\\",\\\"name\\\":\\\"Local\\\",\\\"type\\\":\\\"0\\\",\\\"path\\\":\\\"/Users/test/Документи\\\",\\\"isDefault\\\":true},{\\\"uuid\\\":\\\"loc-2\\\",\\\"name\\\":\\\"Bucket\\\",\\\"type\\\":\\\"1\\\",\\\"bucketName\\\":\\\"b\\\",\\\"accessKeyId\\\":\\\"AKIATEST\\\",\\\"secretAccessKey\\\":\\\"secret/with+chars=\\\\\\\"\\\\\\\\\\\",\\\"encryptionKey\\\":\\\"enc-key\\\"}]\",\"searches\":\"[{\\\"uuid\\\":\\\"s-1\\\",\\\"title\\\":\\\"Old search\\\",\\\"textQuery\\\":\\\"invoice\\\"}]\",\"_persist\":\"{\\\"version\\\":2,\\\"rehydrated\\\":true}\"}",
+  "keychain": "{\"settings\":\"{\\\"interfaceLanguage\\\":\\\"de_DE\\\",\\\"currentTheme\\\":\\\"dark\\\",\\\"maxSearchResult\\\":500,\\\"firstRun\\\":false,\\\"zoomFactor\\\":1.2,\\\"author\\\":\\\"\\\",\\\"mapTileServers\\\":[{\\\"uuid\\\":\\\"m1\\\",\\\"name\\\":\\\"Tiles\\\",\\\"serverURL\\\":\\\"tsenc:v1:aHR0cHM6Ly90aWxlcy5leGFtcGxlLmNvbS97en0/a2V5PWFiYw==\\\",\\\"serverInfo\\\":\\\"tsenc:v1:aW5mbw==\\\"}],\\\"encryptCredentialsAtRest\\\":true,\\\"encryptCredentialsKeySource\\\":\\\"keychain\\\"}\",\"locations\":\"[{\\\"uuid\\\":\\\"loc-1\\\",\\\"name\\\":\\\"Local\\\",\\\"type\\\":\\\"0\\\",\\\"path\\\":\\\"/Users/test/Документи\\\",\\\"isDefault\\\":true},{\\\"uuid\\\":\\\"loc-2\\\",\\\"name\\\":\\\"Bucket\\\",\\\"type\\\":\\\"1\\\",\\\"bucketName\\\":\\\"b\\\",\\\"accessKeyId\\\":\\\"tsenc:v1:QUtJQVRFU1Q=\\\",\\\"secretAccessKey\\\":\\\"tsenc:v1:c2VjcmV0L3dpdGgrY2hhcnM9Ilw=\\\",\\\"encryptionKey\\\":\\\"tsenc:v1:ZW5jLWtleQ==\\\"}]\",\"searches\":\"[{\\\"uuid\\\":\\\"s-1\\\",\\\"title\\\":\\\"Old search\\\",\\\"textQuery\\\":\\\"invoice\\\"}]\",\"_persist\":\"{\\\"version\\\":2,\\\"rehydrated\\\":true}\"}",
+  "password": "{\"settings\":\"{\\\"interfaceLanguage\\\":\\\"de_DE\\\",\\\"currentTheme\\\":\\\"dark\\\",\\\"maxSearchResult\\\":500,\\\"firstRun\\\":false,\\\"zoomFactor\\\":1.2,\\\"author\\\":\\\"\\\",\\\"mapTileServers\\\":[{\\\"uuid\\\":\\\"m1\\\",\\\"name\\\":\\\"Tiles\\\",\\\"serverURL\\\":\\\"tsenc:p1:5+s7SC5kM2Jt9YFUjZxoEg==.Od1mB3giKeqjCI16AhnsW5G6PRGAiyWJz9e6i4zbBHi0gJ73ahxPSFFO3JBdgXi5.442f4df1212213840773957c605817ef35b3e1976714511599968c53f9ca09af\\\",\\\"serverInfo\\\":\\\"tsenc:p1:/WV5V6pGwNFfrJWATtFxyw==.cEgj8S71CW9QssAB5f/mSA==.4e6e6dc9cdd8af625d0c42ebc61a8cfb084b6b91e21f7ff926ceb17c2cb61f00\\\"}],\\\"encryptCredentialsAtRest\\\":true,\\\"encryptCredentialsKeySource\\\":\\\"password\\\"}\",\"locations\":\"[{\\\"uuid\\\":\\\"loc-1\\\",\\\"name\\\":\\\"Local\\\",\\\"type\\\":\\\"0\\\",\\\"path\\\":\\\"/Users/test/Документи\\\",\\\"isDefault\\\":true},{\\\"uuid\\\":\\\"loc-2\\\",\\\"name\\\":\\\"Bucket\\\",\\\"type\\\":\\\"1\\\",\\\"bucketName\\\":\\\"b\\\",\\\"accessKeyId\\\":\\\"tsenc:p1:KPYp+F6vHi+h1BcI94d/aQ==.IaF8ZgT2JlXteB8nmlxyLQ==.81a9e50f6ab4ae632b493c28edb226ea0079d214798ac739598f98f1ba1c6ae2\\\",\\\"secretAccessKey\\\":\\\"tsenc:p1:ODmq5Ob/vwgzRf11DwxKYA==.1+ZhAfkbaRpWHoZmFHAbRbrTYqoAT2Ve4boJL/CyWg8=.63225b48d3ffa268e071ae7233585b5186150552a6204d84a5b0ab8061c763af\\\",\\\"encryptionKey\\\":\\\"tsenc:p1:zkOTyAj7206pfWwSvZs1dQ==.4+tnM+u3/Hix50l/0h8XsA==.0312e1b1e3475dcaf8855239294694c4fab36d4b981ae84ffa6808b604c9d0bb\\\"}]\",\"searches\":\"[{\\\"uuid\\\":\\\"s-1\\\",\\\"title\\\":\\\"Old search\\\",\\\"textQuery\\\":\\\"invoice\\\"}]\",\"_persist\":\"{\\\"version\\\":2,\\\"rehydrated\\\":true}\"}"
+}

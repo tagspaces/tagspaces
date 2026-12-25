@@ -19,14 +19,15 @@
 /**
  * Synchronous accessors for the "encrypt stored credentials" feature.
  *
- * The redux-persist transform runs synchronously and only receives a single
- * slice, so it cannot read the opt-in flag from the store. A store
- * subscription (wired in configureStore) keeps `enabled` in sync with
+ * The transform of the persisted state runs synchronously and only receives a
+ * single slice, so it cannot read the opt-in flag from the store. A store
+ * subscription (wired in createAppStore) keeps `enabled` in sync with
  * `settings.encryptCredentialsAtRest`; the Settings activation handler also
  * sets it explicitly before flushing to remove ordering ambiguity.
  *
  * The persistor reference is parked here so the Settings dialog (deep in the
- * tree, with no persistor context) can flush during enable/disable + scrub.
+ * tree, with no persistor context) can rewrite the stored data during
+ * enable/disable.
  *
  * `keySource` and `credentialKey` carry the at-rest mode and (when password
  * mode) the derived 64-byte key for the current tab. The key is in-memory
@@ -34,10 +35,12 @@
  * or a hard refresh forces the Unlock screen.
  */
 
+import type { Persistor } from '-/services/statePersistence';
+
 export type KeySource = 'off' | 'keychain' | 'password';
 
 let enabled = false;
-let persistorRef: any = null;
+let persistorRef: Persistor | null = null;
 let keySource: KeySource = 'off';
 let credentialKey: Uint8Array | null = null;
 
@@ -49,11 +52,11 @@ export function isEncryptAtRestEnabled(): boolean {
   return enabled;
 }
 
-export function setPersistorRef(persistor: any): void {
+export function setPersistorRef(persistor: Persistor): void {
   persistorRef = persistor;
 }
 
-export function getPersistorRef(): any {
+export function getPersistorRef(): Persistor | null {
   return persistorRef;
 }
 

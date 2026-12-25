@@ -20,6 +20,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Extensions**: loaded from `release/app/node_modules/@tagspaces/extensions/`
 - **Perspectives**: different views for folder content (Grid, List, Kanban, Gallery, Mapique, FolderViz, Calendar)
 - **State management**: Redux with slices in `src/renderer/reducers/`
+- **Persisted state**: [src/renderer/services/statePersistence.ts](src/renderer/services/statePersistence.ts) keeps the `settings`, `locations` and `searches` slices in localStorage (wired in `src/renderer/store/createAppStore.ts`)
+  - The format of `persist:root` is the one of redux-persist v5 (every slice is its own JSON string). Do not change it: `credentialsBootstrap.ts`, e2e tests and older app versions read it. `tests/unit/fixtures/persistRoot.json` was recorded from the real library.
+  - A window writes only the settings changed in it, and other windows apply them live. A setting which every window should have for itself (panel sizes, zoom, open tab) belongs in `WINDOW_SETTINGS`.
+  - Locations are synced between windows by the `BroadcastChannel` in `CurrentLocationContextProvider`, not by the persistence.
 
 ## tagspaces-common Monorepo (`../tagspaces-common`)
 

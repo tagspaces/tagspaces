@@ -103,7 +103,7 @@ test.describe('TST94 - Mobile apps teaser dialog', () => {
       state: 'hidden',
     });
 
-    // The preference is persisted to redux-persist (settings.hideMobileTeaser).
+    // The preference is persisted in the settings (settings.hideMobileTeaser).
     const hidden = await global.client.evaluate(() => {
       const root = JSON.parse(localStorage.getItem('persist:root') || '{}');
       if (!root.settings) return null;

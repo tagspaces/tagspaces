@@ -310,7 +310,7 @@ export async function decryptString(
 }
 
 /* ------------------------------------------------------------------ */
-/* Synchronous raw-key cipher — used by the redux-persist credentials  */
+/* Synchronous raw-key cipher — used by the persisted credentials      */
 /* transform on every write. The raw key is derived from the user      */
 /* password ONCE at unlock/enable (see `deriveRawKey` below); no       */
 /* PBKDF2 per write. Distinct prefix so a value carries its scheme.    */
