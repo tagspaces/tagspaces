@@ -16,14 +16,10 @@
  *
  */
 
-import React, { createContext, useEffect, useMemo, useRef } from 'react';
+import React, { createContext, useMemo, useRef } from 'react';
 import AppConfig from '-/AppConfig';
+import { getStartPanel, PanelType } from '-/services/defaultPanel';
 
-type PanelType =
-  | 'locationManagerPanel'
-  | 'tagLibraryPanel'
-  | 'searchPanel'
-  | 'helpFeedbackPanel';
 type PanelsContextData = {
   currentOpenedPanel: PanelType;
   showPanel: (panel: PanelType) => void;
@@ -41,32 +37,14 @@ export type PanelsContextProviderProps = {
 export const PanelsContextProvider = ({
   children,
 }: PanelsContextProviderProps) => {
-  const currentOpenedPanel = useRef<PanelType>('locationManagerPanel');
+  const currentOpenedPanel = useRef<PanelType>(
+    getStartPanel(AppConfig.ExtDefaultVerticalPanel).panel,
+  );
   const [ignored, forceUpdate] = React.useReducer(
     (x: number) => x + 1,
     0,
     undefined,
   );
-
-  useEffect(() => {
-    if (AppConfig.isElectron) {
-      window.electronIO.ipcRenderer.on('panels', (arg) => {
-        if (arg === 'open-location-manager-panel') {
-          showPanel('locationManagerPanel');
-        } else if (arg === 'open-tag-library-panel') {
-          showPanel('tagLibraryPanel');
-        } else if (arg === 'open-help-feedback-panel') {
-          showPanel('helpFeedbackPanel');
-        }
-      });
-
-      return () => {
-        if (window.electronIO.ipcRenderer) {
-          window.electronIO.ipcRenderer.removeAllListeners('panels');
-        }
-      };
-    }
-  }, []);
 
   function showPanel(panel: PanelType) {
     if (currentOpenedPanel.current !== panel) {

@@ -76,7 +76,7 @@ function configureApp(extConfigObj) {
   AppConfig.ExtDefaultMapBounds =
     extConfigObj.ExtDefaultMapBounds ?? AppConfig.ExtDefaultMapBounds;
   AppConfig.ExtDefaultVerticalPanel =
-    extConfigObj.ExtDefaultVerticalPanel ?? AppConfig.ExtDefaultVerticalPanel; // do not work should be refactored in app.ts
+    extConfigObj.ExtDefaultVerticalPanel ?? AppConfig.ExtDefaultVerticalPanel;
   AppConfig.ExtShowSmartTags = extConfigObj.ExtShowSmartTags ?? true;
   AppConfig.ExtUseLocationTags =
     extConfigObj.ExtUseLocationTags ?? AppConfig.ExtUseLocationTags;

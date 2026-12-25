@@ -22,19 +22,8 @@ const Links = {
   links: {
     checkNewVersionURL: 'https://updates.tagspaces.org/releases/',
     productsOverview: 'https://www.tagspaces.org/products/' + urlParams,
-    productProObjectStore:
-      'https://www.tagspaces.org/products/pro/#connectingObjectStorage' +
-      urlParams,
-    productProAdvancedSearch:
-      'https://www.tagspaces.org/products/pro/#advancedSearch' + urlParams,
-    productProFileFolderMeta:
-      'https://www.tagspaces.org/products/pro/#fileFolderMeta' + urlParams,
-    productProThumbnailsGeneration:
-      'https://www.tagspaces.org/products/pro/#thumbnailsGeneration' +
-      urlParams,
     productProFolderColor:
-      'https://docs.tagspaces.org/annotations/#custom-folder-colors' +
-      urlParams,
+      'https://docs.tagspaces.org/folders/' + urlParams + '#folder-background',
     productProGeoTagging: 'https://www.tagspaces.org/usecases/geotagging/',
     productPro: 'https://www.tagspaces.org/products/pro/' + urlParams,
     googlePlayListing:
@@ -84,7 +73,9 @@ const Links = {
       'https://docs.tagspaces.org/perspectives/calendar' + urlParams,
     locations: 'https://docs.tagspaces.org/ui/locations' + urlParams,
     revisions:
-      'https://docs.tagspaces.org/editing-files#file-revisions' + urlParams,
+      'https://docs.tagspaces.org/editing-files/' +
+      urlParams +
+      '#file-revisions',
     taglibrary: 'https://docs.tagspaces.org/ui/taglibrary' + urlParams,
     search: 'https://docs.tagspaces.org/search' + urlParams,
     settings: 'https://docs.tagspaces.org/ui/settings' + urlParams,

@@ -25,6 +25,7 @@ import useMobileBackHandler from '-/hooks/useMobileBackHandler';
 import { useOpenedEntryContext } from '-/hooks/useOpenedEntryContext';
 import { usePanelsContext } from '-/hooks/usePanelsContext';
 import { useUserContext } from '-/hooks/useUserContext';
+import { getStartPanel, PanelType } from '-/services/defaultPanel';
 import { CLOSE_ENTRY_REQUEST_EVENT } from '-/services/mobileBackAction';
 import { useKeyBindings } from '-/hooks/useKeyBindings';
 import useEventListener from '-/utils/useEventListener';
@@ -59,6 +60,13 @@ const DRAWER_MAX_WIDTH = 600;
 const DRAWER_DEFAULT_WIDTH = 320;
 const MOBILE_DRAWER_WIDTH = 320;
 const DRAWER_WIDTH_VAR = '--tagspaces-drawer-width';
+
+/** Commands of the Electron application menu, see main.ts */
+const MENU_PANELS = new Map<unknown, PanelType>([
+  ['open-location-manager-panel', 'locationManagerPanel'],
+  ['open-tag-library-panel', 'tagLibraryPanel'],
+  ['open-help-feedback-panel', 'helpFeedbackPanel'],
+]);
 
 const classes = {
   content: `MainPage-content`,
@@ -99,7 +107,9 @@ function MainPage() {
   const mainSplitContainerRef = useRef<HTMLDivElement>(null);
   const [sizePx, setSizePx] = useState<number>(0);
 
-  const [drawerOpened, setDrawerOpened] = useState<boolean>(true);
+  const [drawerOpened, setDrawerOpened] = useState<boolean>(
+    () => getStartPanel(AppConfig.ExtDefaultVerticalPanel).sidebarOpened,
+  );
   const isDesktopMode: boolean = useSelector(getDesktopMode);
   // Same condition as the drawer-variant branch in the JSX below: persistent
   // Drawer (desktop) vs temporary SwipeableDrawer (mobile/web).
@@ -256,18 +266,33 @@ function MainPage() {
     setDrawerOpened((prevOpen) => !prevOpen);
   }, []);
 
+  // Shows the panel also if the sidebar is closed
+  const openPanel = useCallback(
+    (panel: PanelType) => {
+      showPanel(panel);
+      setDrawerOpened(true);
+    },
+    [showPanel],
+  );
+
+  useEffect(() => {
+    if (!AppConfig.isElectron) {
+      return undefined;
+    }
+    return window.electronIO.ipcRenderer.on('panels', (command) => {
+      const panel = MENU_PANELS.get(command);
+      if (panel) {
+        openPanel(panel);
+      }
+    });
+  }, [openPanel]);
+
   const keyBindingHandlers = useMemo(
     () => ({
       openParentDirectory: loadParentDirectoryContent,
       toggleShowHiddenEntries: toggleShowUnixHiddenEntries,
-      showLocationManager: () => {
-        showPanel('locationManagerPanel');
-        setDrawerOpened(true);
-      },
-      showTagLibrary: () => {
-        showPanel('tagLibraryPanel');
-        setDrawerOpened(true);
-      },
+      showLocationManager: () => openPanel('locationManagerPanel'),
+      showTagLibrary: () => openPanel('tagLibraryPanel'),
       openSearch: () => {
         if (!isEntryInFullWidth) {
           enterSearchMode();
@@ -277,16 +302,12 @@ function MainPage() {
         exitSearchMode();
         openCurrentDirectory();
       },
-      showHelp: () => {
-        showPanel('helpFeedbackPanel');
-        setDrawerOpened(true);
-      },
+      showHelp: () => openPanel('helpFeedbackPanel'),
     }),
     [
       loadParentDirectoryContent,
       toggleShowUnixHiddenEntries,
-      showPanel,
-      setDrawerOpened,
+      openPanel,
       isEntryInFullWidth,
       enterSearchMode,
       exitSearchMode,
