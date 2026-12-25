@@ -1,9 +1,11 @@
 import {
-    getGeoBounds,
-    isGeoTag,
-    isMgrsString,
-    isPlusCode,
-    parseLatLon,
+  formatGeoLocation,
+  getGeoBounds,
+  isGeoTag,
+  isMgrsString,
+  isPlusCode,
+  parseGeoLocation,
+  parseLatLon,
 } from '-/utils/geo';
 import { describe, expect, test } from '@playwright/test';
 
@@ -86,6 +88,18 @@ describe('Geo Utilities', () => {
       // 'B' is not valid for zone letter
       expect(isMgrsString('18BUJ7082315291')).toBe(false);
     });
+
+    test('should return false for an odd number of digits', () => {
+      // easting and northing need the same number of digits
+      expect(isMgrsString('18SUJ70815')).toBe(false);
+    });
+
+    test('should return false for a zone outside of 1 to 60', () => {
+      expect(isMgrsString('0NAA6602100000')).toBe(false);
+      expect(isMgrsString('61SUJ708152')).toBe(false);
+      expect(isMgrsString('60SUJ708152')).toBe(true);
+      expect(isMgrsString('4QFJ12345678')).toBe(true);
+    });
   });
 
   describe('parseLatLon', () => {
@@ -162,6 +176,123 @@ describe('Geo Utilities', () => {
     test('should return false for empty string', () => {
       expect(isGeoTag('')).toBe(false);
     });
+  });
+
+  describe('parseGeoLocation', () => {
+    test('locates an MGRS code', () => {
+      const { lat, lng } = parseGeoLocation('18SUJ7082315291');
+      expect(lat).toBeCloseTo(38.977087, 5);
+      expect(lng).toBeCloseTo(-76.491271, 5);
+    });
+
+    test('locates MGRS codes in lower case and with spaces', () => {
+      const expected = parseGeoLocation('18SUJ7082315291');
+      expect(expected).toBeDefined();
+      expect(parseGeoLocation('18suj7082315291')).toEqual(expected);
+      expect(parseGeoLocation('18S UJ 70823 15291')).toEqual(expected);
+    });
+
+    test('locates a less precise MGRS code', () => {
+      const { lat, lng } = parseGeoLocation('18SUJ708152');
+      expect(lat).toBeCloseTo(38.977, 2);
+      expect(lng).toBeCloseTo(-76.491, 2);
+    });
+
+    test('locates a plus code', () => {
+      // example from the Open Location Code project: 8FWH4HVG+3V in Munich
+      expect(parseGeoLocation('8FWH4HVG+3V')).toEqual({
+        lat: 48.142625,
+        lng: 11.577125,
+      });
+    });
+
+    test('locates plus codes in lower case and with a longer suffix', () => {
+      expect(parseGeoLocation('8fwh4hvg+3v')).toEqual(
+        parseGeoLocation('8FWH4HVG+3V'),
+      );
+      const { lat, lng } = parseGeoLocation('8FWH4HVG+2XQ');
+      expect(lat).toBeCloseTo(48.142575, 6);
+      expect(lng).toBeCloseTo(11.577469, 6);
+    });
+
+    test('locates every plus code which counts as a geo tag', () => {
+      const expected = parseGeoLocation('8FWH4HVG+3V');
+      for (const code of [' 8FWH4HVG+3V ', 'office 8fwh4hvg+3v']) {
+        expect(isGeoTag(code)).toBe(true);
+        expect(parseGeoLocation(code)).toEqual(expected);
+      }
+    });
+
+    test('returns undefined for anything else', () => {
+      for (const code of ['', undefined, null, 'holiday', '18SUJ70815']) {
+        expect(parseGeoLocation(code)).toBeUndefined();
+      }
+    });
+  });
+
+  describe('formatGeoLocation', () => {
+    test('creates plus codes', () => {
+      expect(formatGeoLocation(52.52, 13.405, 'pluscodes')).toBe('9F4MGCC4+22');
+      expect(formatGeoLocation(-33.8688, 151.2093, 'pluscodes')).toBe(
+        '4RRH46J5+FP',
+      );
+    });
+
+    test('creates MGRS codes, with latitude and longitude in order', () => {
+      expect(formatGeoLocation(52.52, 13.405, 'mgrs')).toBe('33UUU9177920072');
+      expect(formatGeoLocation(-33.8688, 151.2093, 'mgrs')).toBe(
+        '56HLH3436850948',
+      );
+      expect(formatGeoLocation(40.7128, -74.006, 'MGRS')).toBe(
+        '18TWL8395907350',
+      );
+    });
+
+    test('uses plus codes without a known format', () => {
+      expect(formatGeoLocation(52.52, 13.405, undefined)).toBe('9F4MGCC4+22');
+      expect(formatGeoLocation(52.52, 13.405, 'other')).toBe('9F4MGCC4+22');
+    });
+
+    test('uses plus codes near the poles, where MGRS has no zones', () => {
+      expect(isPlusCode(formatGeoLocation(84.5, 10, 'mgrs'))).toBe(true);
+      expect(isPlusCode(formatGeoLocation(-80.5, 10, 'mgrs'))).toBe(true);
+    });
+
+    test('accepts longitudes of a map scrolled past the date line', () => {
+      for (const format of ['mgrs', 'pluscodes']) {
+        const expected = formatGeoLocation(35.5, -170, format);
+        expect(formatGeoLocation(35.5, 190, format)).toBe(expected);
+        expect(formatGeoLocation(35.5, -530, format)).toBe(expected);
+      }
+    });
+
+    // [format, largest accepted distance in degrees of latitude]
+    for (const [format, tolerance] of [
+      ['mgrs', 0.00002],
+      ['pluscodes', 0.000126],
+    ]) {
+      test(`${format} lead back to the same place all over the world`, () => {
+        for (let lat = -79.3; lat < 84; lat += 6.1) {
+          for (let lng = -179.7; lng < 180; lng += 7.3) {
+            const code = formatGeoLocation(lat, lng, format);
+            expect(isGeoTag(code), code).toBe(true);
+            const location = parseGeoLocation(code);
+            // Saving an unchanged tag again must not move it. The code itself
+            // may change on the border of two MGRS zones.
+            const savedAgain = parseGeoLocation(
+              formatGeoLocation(location.lat, location.lng, format),
+            );
+            const lngTolerance = tolerance / Math.cos((lat * Math.PI) / 180);
+            for (const point of [location, savedAgain]) {
+              expect(Math.abs(point.lat - lat), code).toBeLessThan(tolerance);
+              expect(Math.abs(point.lng - lng), code).toBeLessThan(
+                lngTolerance,
+              );
+            }
+          }
+        }
+      });
+    }
   });
 
   describe('getGeoBounds', () => {

@@ -21,6 +21,7 @@ import {
   createLocalFile,
   startTestingApp,
   stopApp,
+  testDataRefresh,
 } from './hook';
 import {
   createPwLocation,
@@ -399,6 +400,62 @@ test.describe('TST04 - Testing the tag library:', () => {
       '[data-tid=perspectiveGridFileTable]',
     );
   });
+
+  // the same place in both formats
+  for (const [testId, format, geoCode] of [
+    ['TST0433', 'pluscodes', '9F4MGCC4+22'],
+    ['TST0434', 'mgrs', '33UUU9177920072'],
+  ]) {
+    test(`${testId} - Add geo smarttag as ${format} [web,s3,electron,_pro]`, async ({
+      isS3,
+      testDataDir,
+    }) => {
+      // adding a tag renames the file, also in the tests before this one
+      await testDataRefresh(isS3, testDataDir);
+      await clickOn('[data-tid=settings]');
+      await clickOn('[data-tid=generalSettingsDialog]');
+      await clickOn('[data-tid=geoTaggingFormatTID]');
+      await clickOn(`li[data-value=${format}]`);
+      await clickOn('[data-tid=closeSettingsDialog]');
+
+      await clickOn('[data-tid=locationManager]');
+      if (isS3) {
+        await createS3Location('', defaultLocationName, true);
+      } else {
+        await createPwLocation(testDataDir, defaultLocationName, true);
+      }
+      await clickOn('[data-tid=location_' + defaultLocationName + ']');
+      await clickOn('[data-tid=tagLibrary]');
+      await dnd(
+        '[data-tid=tagContainer_geo-location]',
+        getGridFileSelector('sample.txt'),
+      );
+
+      // the coordinates only appear if the code of the new tag can be read
+      for (const [field, value] of [
+        ['lat', '52.52'],
+        ['lng', '13.405'],
+      ]) {
+        const input = global.client.locator(
+          `[data-tid=editTagEntryDialog_${field}] input`,
+        );
+        await input.fill(value);
+        await input.blur();
+        await expect(input).toHaveValue(value);
+      }
+      await expect(
+        global.client.locator('[data-tid=editTagEntryDialog_input] input'),
+      ).toHaveValue(geoCode);
+      await clickOn('[data-tid=confirmEditTagEntryDialog]');
+
+      await expectElementExist(
+        `[data-tid="tagContainer_${geoCode}"]`,
+        true,
+        8000,
+        '[data-tid=perspectiveGridFileTable]',
+      );
+    });
+  }
 
   test('TST0425 - Delete tag in location tag group and check tsl.json [web,s3,electron,_pro]', async ({
     isS3,

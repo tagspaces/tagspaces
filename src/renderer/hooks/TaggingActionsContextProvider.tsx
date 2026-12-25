@@ -42,7 +42,7 @@ import { setTagLibrary } from '-/services/taglibrary-utils';
 import { getAllTags } from '-/services/utils-io';
 import { TS } from '-/tagspaces.namespace';
 import { CommonLocation } from '-/utils/CommonLocation';
-import { getDefaultGeoCenter, isGeoTag } from '-/utils/geo';
+import { formatGeoLocation, getDefaultGeoCenter, isGeoTag } from '-/utils/geo';
 import { isDateTimeTag } from '-/utils/dates';
 import {
   addTagsToMeta,
@@ -65,8 +65,6 @@ import {
   getMetaFileLocationForFile,
 } from '@tagspaces/tagspaces-common/paths';
 import { getUuid } from '@tagspaces/tagspaces-common/utils-io';
-import mgrs from 'mgrs';
-import OpenLocationCode from 'open-location-code-typescript';
 import React, { createContext, useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
@@ -310,10 +308,7 @@ export const TaggingActionsContextProvider = ({
         if (tag.functionality === 'geoTagging') {
           if (Pro) {
             const { lat, lng } = getDefaultGeoCenter();
-            tag.title =
-              geoTaggingFormat.toLowerCase() === 'mgrs'
-                ? mgrs.forward([lng, lat])
-                : OpenLocationCode.encode(lat, lng, undefined);
+            tag.title = formatGeoLocation(lat, lng, geoTaggingFormat);
             openEditEntryTagDialog(entries, tag);
           } else {
             showNotification(

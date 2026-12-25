@@ -16,14 +16,18 @@
  *
  */
 import AppConfig from '-/AppConfig';
-import mgrs from 'mgrs';
+import { forward as encodeMgrs, toPoint as decodeMgrs } from 'mgrs';
 import OpenLocationCode from 'open-location-code-typescript';
 
 // Regex patterns for coordinate validation
 const PLUS_CODE_REGEX =
   /(^|\s)([23456789C][23456789CFGHJMPQRV][23456789CFGHJMPQRVWX]{6}\+[23456789CFGHJMPQRVWX]{2,3})(\s|$)/;
+// zone 1-60, then the same number of digits for easting and northing
 const MGRS_REGEX =
-  /^(\d{1,2})([C-HJ-NP-X])\s*([A-HJ-NP-Z])([A-HJ-NP-V])\s*(\d{1,5}\s*\d{1,5})$/i;
+  /^(0?[1-9]|[1-5]\d|60)([C-HJ-NP-X])([A-HJ-NP-Z])([A-HJ-NP-V])(\d\d){1,5}$/i;
+// MGRS does not cover the polar regions
+const MGRS_MIN_LAT = -80;
+const MGRS_MAX_LAT = 84;
 const LAT_LON_REGEX =
   /^[-+]?([1-8]?\d(\.\d+)?|90(\.0+)?),\s*[-+]?(180(\.0+)?|((1[0-7]\d)|([1-9]?\d))(\.\d+)?)$/;
 const WHITESPACE_REGEX = /\s+/g;
@@ -47,7 +51,9 @@ export function parseGeoLocation(code: string): Coordinates | undefined {
 
   if (isPlusCode(code)) {
     try {
-      const coord = OpenLocationCode.decode(code);
+      // the code may be surrounded by other text
+      const [, , plusCode] = code.toUpperCase().match(PLUS_CODE_REGEX);
+      const coord = OpenLocationCode.decode(plusCode);
       const lat = Number(coord.latitudeLo.toFixed(7));
       const lng = Number(coord.longitudeLo.toFixed(7));
       return { lat, lng };
@@ -59,7 +65,7 @@ export function parseGeoLocation(code: string): Coordinates | undefined {
 
   if (isMgrsString(code)) {
     try {
-      const [lng, lat] = mgrs.toPoint(code);
+      const [lng, lat] = decodeMgrs(code);
       return { lat, lng };
     } catch (error) {
       console.warn('Failed to parse MGRS code:', code, error);
@@ -68,6 +74,34 @@ export function parseGeoLocation(code: string): Coordinates | undefined {
   }
 
   return undefined;
+}
+
+/**
+ * Creates the title of a geo tag for a position, readable by parseGeoLocation
+ * @param lat - latitude in degrees
+ * @param lng - longitude in degrees, may be beyond 180 on a map scrolled past
+ * the date line
+ * @param format - the geoTaggingFormat setting, 'mgrs' or 'pluscodes'
+ * @returns an MGRS code, or a Plus Code for any other format and in the polar
+ * regions, where MGRS is not defined
+ */
+export function formatGeoLocation(
+  lat: number,
+  lng: number,
+  format?: string,
+): string {
+  if (
+    format?.toLowerCase() === 'mgrs' &&
+    lat >= MGRS_MIN_LAT &&
+    lat <= MGRS_MAX_LAT
+  ) {
+    const isOnMap = lng >= -180 && lng <= 180;
+    return encodeMgrs([
+      isOnMap ? lng : ((((lng + 180) % 360) + 360) % 360) - 180,
+      lat,
+    ]);
+  }
+  return OpenLocationCode.encode(lat, lng);
 }
 
 export interface GeoBounds {

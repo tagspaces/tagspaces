@@ -77,6 +77,32 @@ test.describe('TST54 - Perspective Mapique', () => {
         4000,
       );
     });
+
+    test('TST5402 - tags the current folder in the selected geo format [s3,electron,_pro]', async () => {
+      await clickOn('[data-tid=openFolderProperties]');
+      // the format is changed while Mapique stays open
+      for (const [format, codeRegex] of [
+        ['mgrs', /folder with: (\d{1,2}[C-X][A-Z]{2}\d{10}) /],
+        ['pluscodes', /folder with: ([2-9CFGHJMPQRVWX]{8}\+[2-9CFGHJMPQRVWX]{2}) /],
+      ]) {
+        await clickOn('[data-tid=settings]');
+        await clickOn('[data-tid=generalSettingsDialog]');
+        await clickOn('[data-tid=geoTaggingFormatTID]');
+        await clickOn(`li[data-value=${format}]`);
+        await clickOn('[data-tid=closeSettingsDialog]');
+
+        await clickOn('[data-tid=perspectiveMapiqueOnGeoTagCurrentFolder]');
+        const message = global.client.getByText(codeRegex).first();
+        await expect(message).toBeVisible({ timeout: 10000 });
+        const [, geoCode] = (await message.textContent()).match(codeRegex);
+
+        await expectElementExist(
+          `[data-tid="tagContainer_${geoCode}"]`,
+          true,
+          8000,
+        );
+      }
+    });
   });
 
   test.describe('read-only location', () => {
