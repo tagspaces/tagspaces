@@ -19,6 +19,7 @@ import {
 } from './general.helpers';
 import { startTestingApp, stopApp } from './hook';
 import {
+  closeLocation,
   createPwLocation,
   createS3Location,
   getPwLocationTid,
@@ -92,6 +93,21 @@ test.describe('TST03 - Testing locations:', () => {
       false,
     );
     await expectElementExist('[data-tid=WelcomePanelTID]', true);
+  });
+
+  test('TST0310 - Closing a location shows no perspective error [web,s3,electron]', async () => {
+    const crash = global.client.locator('[data-tid=perspectiveCrashTID]');
+    for (let round = 0; round < 2; round += 1) {
+      await closeLocation(testLocationName);
+      await expectElementExist('[data-tid=WelcomePanelTID]', true);
+      // the error came shortly after the location was closed
+      await global.client.waitForTimeout(1000);
+      await expect(crash).toHaveCount(0);
+
+      await clickOn('[data-tid=location_' + testLocationName + ']');
+      await expectElementExist(getGridFileSelector('sample.txt'), true, 15000);
+      await expect(crash).toHaveCount(0);
+    }
   });
 
   test('TST0303 - Rename location [web,s3,electron]', async () => {

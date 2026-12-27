@@ -1629,8 +1629,10 @@ export const DirectoryContentContextProvider = ({
   function takeMetaListing(directoryPath: string): Promise<any[] | undefined> {
     const loaded = loadedMetaListing.current;
     loadedMetaListing.current = undefined;
+    // directoryPath is undefined after the location was closed
     if (
-      loaded?.path === directoryPath &&
+      loaded &&
+      loaded.path === directoryPath &&
       loaded.locationID === currentLocation?.uuid
     ) {
       return loaded.listing;
