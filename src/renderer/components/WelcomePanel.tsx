@@ -16,388 +16,297 @@
  *
  */
 
+import AppConfig from '-/AppConfig';
 import {
   ChangeLogIcon,
+  CloseIcon,
   CreateFileIcon,
-  EmailIcon,
   HelpIcon,
-  IssueIcon,
   KeyShortcutsIcon,
   LocalLocationIcon,
-  MastodonIcon,
-  NewFeatureIcon,
   OpenLinkIcon,
-  TranslationIcon,
-  WebClipperIcon,
-  XIcon,
+  TourIcon,
 } from '-/components/CommonIcons';
-import HowToStart from '-/components/HowToStart';
+import FirstSteps from '-/components/FirstSteps';
 import RenderHistory from '-/components/RenderHistory';
+import TsButton from '-/components/TsButton';
+import TsIconButton from '-/components/TsIconButton';
 import { useCreateEditLocationDialogContext } from '-/components/dialogs/hooks/useCreateEditLocationDialogContext';
 import { useKeyboardDialogContext } from '-/components/dialogs/hooks/useKeyboardDialogContext';
 import { useLinkDialogContext } from '-/components/dialogs/hooks/useLinkDialogContext';
 import { useNewFileDialogContext } from '-/components/dialogs/hooks/useNewFileDialogContext';
 import { historyKeys } from '-/hooks/HistoryContextProvider';
+import { useCurrentLocationContext } from '-/hooks/useCurrentLocationContext';
 import { useHistoryContext } from '-/hooks/useHistoryContext';
-import { getDesktopMode, isHowToStartHidden } from '-/reducers/settings';
+import { usePanelsContext } from '-/hooks/usePanelsContext';
+import { AppDispatch } from '-/reducers/app';
+import {
+  actions as SettingsActions,
+  getCompletedFirstSteps,
+  isGuidedTourSeen,
+  isHowToStartHidden,
+} from '-/reducers/settings';
 import { openURLExternally } from '-/services/utils-io';
+import { getFirstSteps } from '-/utils/firstSteps';
+import { startGuidedTour } from '-/utils/guidedTour';
 import Box from '@mui/material/Box';
-import Divider from '@mui/material/Divider';
-import Grid from '@mui/material/Grid';
 import List from '@mui/material/List';
-import ListItem from '@mui/material/ListItem';
-import ListItemButton from '@mui/material/ListItemButton';
-import ListItemIcon from '@mui/material/ListItemIcon';
-import ListItemText from '@mui/material/ListItemText';
+import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
-import { styled, useTheme } from '@mui/material/styles';
 import Links from 'assets/links';
 import { useReducer } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 
-const PREFIX = 'WelcomePanel';
+const MAX_RECENT_ITEMS = 5;
 
-const classes = {
-  listItem: `${PREFIX}-listItem`,
-  recentTitle: `${PREFIX}-recentTitle`,
-  noRecentItems: `${PREFIX}-noRecentItems`,
-};
-
-const Root = styled('div')(({ theme }) => ({
-  [`& .${classes.listItem}`]: {
-    color: theme.palette.text.primary,
-    marginTop: 5,
-  },
-  [`& .${classes.listItem} .MuiListItemText-primary`]: {
-    fontSize: '1rem',
-  },
-  [`& .${classes.recentTitle}`]: {
-    color: theme.palette.text.primary,
-    textAlign: 'center',
-  },
-  [`& .${classes.noRecentItems}`]: {
-    color: theme.palette.text.primary,
-    padding: 30,
-    alignSelf: 'center',
-  },
-}));
+const rowSx = { display: 'flex', flexWrap: 'wrap', gap: 1 };
 
 function WelcomePanel() {
   const { t } = useTranslation();
-  const theme = useTheme();
+  const dispatch: AppDispatch = useDispatch();
+  const { locations, openLocation } = useCurrentLocationContext();
   const { openCreateEditLocationDialog } = useCreateEditLocationDialogContext();
   const { openNewFileDialog } = useNewFileDialogContext();
   const { openKeyboardDialog } = useKeyboardDialogContext();
   const { openLinkDialog } = useLinkDialogContext();
+  const { showPanel } = usePanelsContext();
   const { fileOpenHistory, fileEditHistory, folderOpenHistory } =
     useHistoryContext();
-  const desktopMode = useSelector(getDesktopMode);
-  const howToStartHidden = useSelector(isHowToStartHidden);
+  const firstStepsHidden = useSelector(isHowToStartHidden);
+  const completedSteps = useSelector(getCompletedFirstSteps);
+  const tourSeen = useSelector(isGuidedTourSeen);
+  const [, forceUpdate] = useReducer((x: number) => x + 1, 0, undefined);
 
-  const [ignored, forceUpdate] = useReducer((x: number) => x + 1, 0, undefined);
+  const firstLocation = locations?.[0];
+  const steps = getFirstSteps(!!firstLocation, completedSteps);
+  const allStepsDone = steps.every((step) => step.done);
+  const showFirstSteps = !firstStepsHidden && !allStepsDone;
+  // takes the place of the completed first steps
+  const showTourOffer = !firstStepsHidden && allStepsDone && !tourSeen;
 
-  const showMenu = false;
-  const maxRecentItems = 5;
+  const recentLists = [
+    {
+      key: historyKeys.fileOpenKey,
+      title: t('core:fileOpenHistory'),
+      items: fileOpenHistory,
+    },
+    {
+      key: historyKeys.fileEditKey,
+      title: t('core:fileEditHistory'),
+      items: fileEditHistory,
+    },
+    {
+      key: historyKeys.folderOpenKey,
+      title: t('core:folderOpenHistory'),
+      items: folderOpenHistory,
+    },
+  ].filter(({ items }) => items?.length > 0);
 
-  function renderRecentItems() {
+  function renderIntro() {
     return (
-      <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-        <Typography variant="inherit" className={classes.recentTitle} noWrap>
-          {t('core:fileOpenHistory')}
+      <Box component="section" data-tid="welcomeIntroTID">
+        <Typography variant="h5" component="h1" sx={{ marginBottom: 1 }}>
+          {t('peri:welcomeHeadline')}
         </Typography>
-        {fileOpenHistory ? (
-          <List>
-            <RenderHistory
-              historyKey={historyKeys.fileOpenKey}
-              items={fileOpenHistory}
-              update={forceUpdate}
-              maxItems={maxRecentItems}
-              showMenu={showMenu}
-            />
-          </List>
-        ) : (
-          <Typography className={classes.noRecentItems} variant="caption">
-            {t('noItems')}
-          </Typography>
-        )}
-        <Typography variant="inherit" className={classes.recentTitle} noWrap>
-          {t('core:fileEditHistory')}
+        <Typography variant="body1" sx={{ marginBottom: 2 }}>
+          {t('peri:obWelcomeBody')}
         </Typography>
-        {fileEditHistory ? (
-          <List>
-            <RenderHistory
-              historyKey={historyKeys.fileEditKey}
-              items={fileEditHistory}
-              update={forceUpdate}
-              maxItems={maxRecentItems}
-              showMenu={showMenu}
-            />
-          </List>
-        ) : (
-          <Typography className={classes.noRecentItems} variant="caption">
-            {t('noItems')}
-          </Typography>
-        )}
-        <Typography variant="inherit" className={classes.recentTitle} noWrap>
-          {t('core:folderOpenHistory')}
-        </Typography>
-        {folderOpenHistory ? (
-          <List>
-            <RenderHistory
-              historyKey={historyKeys.folderOpenKey}
-              items={folderOpenHistory}
-              update={forceUpdate}
-              maxItems={maxRecentItems}
-              showMenu={showMenu}
-            />
-          </List>
-        ) : (
-          <Typography className={classes.noRecentItems} variant="caption">
-            {t('noItems')}
-          </Typography>
-        )}
+        <Box sx={rowSx}>
+          {firstLocation && (
+            <TsButton
+              variant="contained"
+              data-tid="welcomeOpenLocationTID"
+              onClick={() => openLocation(firstLocation)}
+            >
+              {t('peri:obOpenDocuments', {
+                folderName: firstLocation.name,
+                interpolation: { escapeValue: false },
+              })}
+            </TsButton>
+          )}
+          <TsButton
+            variant={firstLocation ? 'outlined' : 'contained'}
+            data-tid="welcomeChooseFolderTID"
+            onClick={() => openCreateEditLocationDialog()}
+          >
+            {firstLocation
+              ? t('peri:obChooseDifferent')
+              : t('peri:obChooseFolderToStart')}
+          </TsButton>
+        </Box>
       </Box>
     );
   }
 
-  function renderQuickLinks() {
+  function renderRecentItems() {
     return (
-      <List
-        dense
-        aria-label="useful links in the welcome page"
+      <Box component="section" data-tid="welcomeRecentTID">
+        <Typography variant="h5" component="h1" sx={{ marginBottom: 2 }}>
+          {t('peri:welcomeBack')}
+        </Typography>
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns:
+              'repeat(auto-fit, minmax(min(100%, 230px), 1fr))',
+            gap: 2,
+            marginBottom: 2,
+          }}
+        >
+          {recentLists.map(({ key, title, items }) => (
+            <Box key={key} sx={{ minWidth: 0 }}>
+              <Typography
+                variant="subtitle2"
+                component="h2"
+                sx={{ color: 'text.secondary', paddingLeft: 1 }}
+              >
+                {title}
+              </Typography>
+              <List dense disablePadding>
+                <RenderHistory
+                  historyKey={key}
+                  items={items}
+                  update={forceUpdate}
+                  maxItems={MAX_RECENT_ITEMS}
+                  showMenu={false}
+                />
+              </List>
+            </Box>
+          ))}
+        </Box>
+        <Box sx={rowSx}>
+          <TsButton
+            startIcon={<CreateFileIcon />}
+            data-tid="welcomeNewFileTID"
+            onClick={() => openNewFileDialog()}
+          >
+            {t('core:newFileNote')}
+          </TsButton>
+          <TsButton
+            startIcon={<LocalLocationIcon />}
+            data-tid="welcomeConnectLocationTID"
+            onClick={() => openCreateEditLocationDialog()}
+          >
+            {t('core:createLocationTitle')}
+          </TsButton>
+          <TsButton
+            startIcon={<OpenLinkIcon />}
+            data-tid="welcomeOpenLinkTID"
+            onClick={() => openLinkDialog()}
+          >
+            {t('core:openLink')}
+          </TsButton>
+        </Box>
+      </Box>
+    );
+  }
+
+  function renderTourOffer() {
+    return (
+      <Paper
+        variant="outlined"
+        component="section"
+        data-tid="tourOfferTID"
         sx={{
-          height: 'calc(100% - 70px)',
-          marginTop: '45px',
-          marginBottom: '15px',
-          overflowY: 'auto',
-          overflowX: 'hidden',
-          backgroundColor: theme.palette.background.default,
+          borderRadius: AppConfig.defaultCSSRadius,
+          backgroundColor: 'transparent',
+          padding: 2,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1,
         }}
       >
-        <ListItem disablePadding>
-          <ListItemButton onClick={() => openNewFileDialog()}>
-            <ListItemIcon>
-              <CreateFileIcon />
-            </ListItemIcon>
-            <ListItemText
-              primary={t('core:create')}
-              className={classes.listItem}
-            />
-          </ListItemButton>
-        </ListItem>
-        <ListItem disablePadding>
-          <ListItemButton onClick={openCreateEditLocationDialog}>
-            <ListItemIcon>
-              <LocalLocationIcon />
-            </ListItemIcon>
-            <ListItemText
-              primary={t('createLocationTitle')}
-              className={classes.listItem}
-            />
-          </ListItemButton>
-        </ListItem>
-        <ListItem disablePadding>
-          <ListItemButton onClick={openLinkDialog}>
-            <ListItemIcon>
-              <OpenLinkIcon />
-            </ListItemIcon>
-            <ListItemText
-              primary={t('openLink')}
-              className={classes.listItem}
-            />
-          </ListItemButton>
-        </ListItem>
-        <Divider />
-        <ListItem disablePadding>
-          <ListItemButton
-            onClick={() =>
-              openURLExternally(Links.documentationLinks.general, true)
-            }
-          >
-            <ListItemIcon>
-              <HelpIcon />
-            </ListItemIcon>
-            <ListItemText
-              primary={t('documentation')}
-              className={classes.listItem}
-            />
-          </ListItemButton>
-        </ListItem>
-        <ListItem disablePadding>
-          <ListItemButton onClick={openKeyboardDialog}>
-            <ListItemIcon>
-              <KeyShortcutsIcon />
-            </ListItemIcon>
-            <ListItemText
-              primary={t('shortcutKeys')}
-              className={classes.listItem}
-            />
-          </ListItemButton>
-        </ListItem>
-        <ListItem disablePadding>
-          <ListItemButton
-            onClick={() => openURLExternally(Links.links.changelogURL, true)}
-          >
-            <ListItemIcon>
-              <ChangeLogIcon />
-            </ListItemIcon>
-            <ListItemText
-              primary={t('core:whatsNew')}
-              className={classes.listItem}
-            />
-          </ListItemButton>
-        </ListItem>
-        <ListItem disablePadding>
-          <ListItemButton
-            onClick={() => openURLExternally(Links.links.webClipper, true)}
-          >
-            <ListItemIcon>
-              <WebClipperIcon />
-            </ListItemIcon>
-            <ListItemText
-              primary={t('core:webClipper')}
-              className={classes.listItem}
-            />
-          </ListItemButton>
-        </ListItem>
-        <Divider />
-        <ListItem disablePadding>
-          <ListItemButton
-            onClick={() => openURLExternally(Links.links.suggestFeature, true)}
-          >
-            <ListItemIcon>
-              <NewFeatureIcon />
-            </ListItemIcon>
-            <ListItemText
-              primary={t('core:suggestNewFeatures')}
-              className={classes.listItem}
-            />
-          </ListItemButton>
-        </ListItem>
-        <ListItem disablePadding>
-          <ListItemButton
-            onClick={() => openURLExternally(Links.links.reportIssue, true)}
-          >
-            <ListItemIcon>
-              <IssueIcon />
-            </ListItemIcon>
-            <ListItemText
-              primary={t('core:reportIssues')}
-              className={classes.listItem}
-            />
-          </ListItemButton>
-        </ListItem>
-        <ListItem disablePadding>
-          <ListItemButton
-            onClick={() => openURLExternally(Links.links.helpTranslating, true)}
-          >
-            <ListItemIcon>
-              <TranslationIcon />
-            </ListItemIcon>
-            <ListItemText
-              primary={t('core:helpWithTranslation')}
-              className={classes.listItem}
-            />
-          </ListItemButton>
-        </ListItem>
-        <Divider />
-        <ListItem disablePadding>
-          <ListItemButton
-            onClick={() => openURLExternally(Links.links.emailContact, true)}
-          >
-            <ListItemIcon>
-              <EmailIcon />
-            </ListItemIcon>
-            <ListItemText
-              primary={t('core:emailContact')}
-              className={classes.listItem}
-            />
-          </ListItemButton>
-        </ListItem>
-        <ListItem disablePadding>
-          <ListItemButton
-            onClick={() => openURLExternally(Links.links.mastodon, true)}
-          >
-            <ListItemIcon>
-              <MastodonIcon color="action" />
-            </ListItemIcon>
-            <ListItemText
-              primary={t('core:followOnMastodon')}
-              className={classes.listItem}
-            />
-          </ListItemButton>
-        </ListItem>
-        <ListItem disablePadding>
-          <ListItemButton
-            onClick={() => openURLExternally(Links.links.twitter, true)}
-          >
-            <ListItemIcon>
-              <XIcon />
-            </ListItemIcon>
-            <ListItemText
-              primary={t('core:followOnX')}
-              className={classes.listItem}
-            />
-          </ListItemButton>
-        </ListItem>
-      </List>
+        <Typography variant="body1" sx={{ flex: 1 }}>
+          {t('peri:tourOffer')}
+        </Typography>
+        <TsButton
+          variant="contained"
+          startIcon={<TourIcon />}
+          data-tid="startOfferedTourTID"
+          onClick={() => startGuidedTour(true)}
+          sx={{ flexShrink: 0 }}
+        >
+          {t('peri:tourTitle')}
+        </TsButton>
+        <TsIconButton
+          size="small"
+          tooltip={t('core:closeButton')}
+          aria-label={t('core:closeButton')}
+          data-tid="closeTourOfferTID"
+          onClick={() => dispatch(SettingsActions.setGuidedTourSeen(true))}
+        >
+          <CloseIcon fontSize="small" />
+        </TsIconButton>
+      </Paper>
     );
   }
 
   return (
-    <Root
+    <Box
       data-tid="WelcomePanelTID"
-      sx={{
-        overflow: 'hidden',
-        position: 'relative',
-        paddingLeft: '20px',
-        height: '100%',
-      }}
+      sx={{ height: '100%', overflowY: 'auto', color: 'text.primary' }}
     >
-      <Grid
+      <Box
         sx={{
-          position: 'relative',
-          height: '100%',
+          maxWidth: 780,
+          margin: '0 auto',
+          // the perspective switcher floats over the bottom of the panel
+          padding: '32px 20px 48px 20px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 4,
         }}
-        container
-        spacing={2}
       >
-        <Grid sx={{ height: '100%', zIndex: 1, minWidth: '300px' }}>
-          {renderQuickLinks()}
-        </Grid>
-        {desktopMode && !howToStartHidden && (
-          <Grid sx={{ height: '100%' }}>
-            <Box
-              sx={{
-                margin: 'auto',
-                marginTop: '15px',
-                marginBottom: '15px',
-                overflowY: 'auto',
-                height: 'calc(100% - 50px)',
-                backgroundColor: theme.palette.background.default,
-              }}
-            >
-              <HowToStart />
-            </Box>
-          </Grid>
+        {recentLists.length > 0 ? renderRecentItems() : renderIntro()}
+        {showFirstSteps && (
+          <FirstSteps steps={steps} location={firstLocation} />
         )}
-        <Grid sx={{ height: '100%', minWidth: '300px' }}>
-          <Box
-            sx={{
-              margin: 'auto',
-              marginTop: '55px',
-              marginBottom: '15px',
-              overflowY: 'auto',
-              height: 'calc(100% - 50px)',
-              backgroundColor: theme.palette.background.default,
-            }}
+        {showTourOffer && renderTourOffer()}
+        <Box sx={rowSx}>
+          {!showTourOffer && (
+            <TsButton
+              variant="text"
+              startIcon={<TourIcon />}
+              data-tid="welcomeTourTID"
+              onClick={() => startGuidedTour(false)}
+            >
+              {t('peri:tourTitle')}
+            </TsButton>
+          )}
+          <TsButton
+            variant="text"
+            startIcon={<HelpIcon />}
+            onClick={() =>
+              openURLExternally(Links.documentationLinks.general, true)
+            }
           >
-            {renderRecentItems()}
-          </Box>
-        </Grid>
-      </Grid>
-    </Root>
+            {t('core:documentation')}
+          </TsButton>
+          <TsButton
+            variant="text"
+            startIcon={<KeyShortcutsIcon />}
+            onClick={() => openKeyboardDialog()}
+          >
+            {t('core:shortcutKeys')}
+          </TsButton>
+          <TsButton
+            variant="text"
+            startIcon={<ChangeLogIcon />}
+            onClick={() => openURLExternally(Links.links.changelogURL, true)}
+          >
+            {t('core:whatsNew')}
+          </TsButton>
+          <TsButton
+            variant="text"
+            data-tid="welcomeHelpTID"
+            onClick={() => showPanel('helpFeedbackPanel')}
+          >
+            {t('core:helpFeedback')}
+          </TsButton>
+        </Box>
+      </Box>
+    </Box>
   );
 }
 

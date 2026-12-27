@@ -32,6 +32,7 @@ import {
   OnboardingIcon,
   ProTeaserIcon,
   RestoreIcon,
+  TourIcon,
   TranslationIcon,
   WebClipperIcon,
   XIcon,
@@ -51,6 +52,7 @@ import {
   isHowToStartHidden,
 } from '-/reducers/settings';
 import { openURLExternally } from '-/services/utils-io';
+import { startGuidedTour } from '-/utils/guidedTour';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import { Box, ListItemText } from '@mui/material';
 import Divider from '@mui/material/Divider';
@@ -144,11 +146,25 @@ function HelpFeedbackPanel() {
           </ListItemButton>
         </ListItem>
         <ListItem disablePadding>
-          <ListItemButton onClick={openOnboardingDialog}>
+          <ListItemButton
+            data-tid="openOnboardingTID"
+            onClick={openOnboardingDialog}
+          >
             <ListItemIcon>
               <OnboardingIcon />
             </ListItemIcon>
             <ListItemText>{t('core:onboardingWizard')}</ListItemText>
+          </ListItemButton>
+        </ListItem>
+        <ListItem disablePadding>
+          <ListItemButton
+            data-tid="helpTourTID"
+            onClick={() => startGuidedTour(false)}
+          >
+            <ListItemIcon>
+              <TourIcon />
+            </ListItemIcon>
+            <ListItemText>{t('peri:tourTitle')}</ListItemText>
           </ListItemButton>
         </ListItem>
         {howToStartHidden && (

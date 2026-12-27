@@ -44,7 +44,9 @@ import React, {
 } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import EntryContainer from '../components/EntryContainer';
+import FirstStepsTracker from '../components/FirstStepsTracker';
 import FolderContainer from '../components/FolderContainer';
+import GuidedTour from '../components/GuidedTour';
 import MobileNavigation from '../components/MobileNavigation';
 import { Splitter, SplitterGutter } from '../components/Splitter';
 import {
@@ -437,6 +439,11 @@ function MainPage() {
   return (
     <Root>
       <PageNotification />
+      <FirstStepsTracker />
+      <GuidedTour
+        sidebarDocked={persistentDrawer}
+        setSidebarOpened={setDrawerOpened}
+      />
       <Box
         sx={{
           backgroundColor: pageBackground,

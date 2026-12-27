@@ -523,6 +523,7 @@ function FolderContainer({ toggleDrawer, drawerOpened, hidden }: Props) {
             size="medium"
             color="primary"
             aria-label="add"
+            data-tid="perspectiveMenuButtonTID"
             sx={{
               bottom: -30,
               right: 20,

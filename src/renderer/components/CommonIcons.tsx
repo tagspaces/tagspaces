@@ -332,6 +332,8 @@ export { default as CancelSubscriptionIcon } from '@mui/icons-material/EventBusy
 
 export { default as OnboardingIcon } from '@mui/icons-material/ExploreOutlined';
 
+export { default as TourIcon } from '@mui/icons-material/TourOutlined';
+
 export { default as ProTeaserIcon } from '@mui/icons-material/FlightTakeoff';
 
 export { default as ForumIcon } from '@mui/icons-material/ForumOutlined';

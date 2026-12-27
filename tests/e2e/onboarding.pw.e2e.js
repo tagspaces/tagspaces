@@ -29,6 +29,21 @@ test.afterEach(async ({ isWeb }) => {
   }
 });
 
+async function clickNext(times) {
+  for (let i = 0; i < times; i++) {
+    await global.client.click('[data-tid=onboardingNextTID]');
+    // Small settle time for Swiper transition (500ms speed).
+    await global.client.waitForTimeout(600);
+  }
+}
+
+function getStoredTaggingMethod() {
+  return global.client.evaluate(() => {
+    const root = JSON.parse(localStorage.getItem('persist:root') || '{}');
+    return JSON.parse(root.settings || '{}').persistTagsInSidecarFile;
+  });
+}
+
 test.describe('TST91 - Onboarding flow', () => {
   test('TST9101 - License dialog shown on first run [electron,web,s3]', async () => {
     // The license dialog auto-shows on first run in every build. Its primary
@@ -81,14 +96,10 @@ test.describe('TST91 - Onboarding flow', () => {
       state: 'visible',
     });
 
-    // 5 slides total → 4 Next clicks land us on slide 5.
-    // After the 4th click, Next should be replaced by the finish CTA
+    // 4 slides total → 3 Next clicks land us on slide 4.
+    // After the 3rd click, Next should be replaced by the finish CTA
     // (either onboardingOpenPrimaryTID or onboardingChooseFolderToStartTID).
-    for (let i = 0; i < 4; i++) {
-      await global.client.click('[data-tid=onboardingNextTID]');
-      // Small settle time for Swiper transition (500ms speed).
-      await global.client.waitForTimeout(600);
-    }
+    await clickNext(3);
 
     // The Next button should be gone on the last slide.
     const stillHasNext = await global.client.$(
@@ -104,6 +115,14 @@ test.describe('TST91 - Onboarding flow', () => {
       '[data-tid=onboardingChooseFolderToStartTID]',
     );
     expect(openPrimary || chooseFolder).toBeTruthy();
+
+    // The preferences are part of the last slide.
+    await expect(
+      global.client.locator('[data-tid^=onboardingTheme_]').first(),
+    ).toBeInViewport();
+    await expect(
+      global.client.locator('[data-tid=onboardingCheckForUpdatesTID]'),
+    ).toBeVisible();
   });
 
   test('TST9105 - License dialog only closes via its action buttons [electron,web,s3]', async () => {
@@ -204,5 +223,38 @@ test.describe('TST91 - Onboarding flow', () => {
       return settings.onboardingCompleted;
     });
     expect(onboardingCompleted).toBe(true);
+  });
+
+  test('TST9108 - Tagging method can be chosen in the wizard [electron,web,s3]', async () => {
+    const byName = global.client.locator(
+      '[data-tid=onboardingTagsInFileNameTID] input',
+    );
+    const bySidecar = global.client.locator(
+      '[data-tid=onboardingTagsInSidecarTID] input',
+    );
+    await global.client.click('[data-tid=agreeLicenseDialog]');
+    await clickNext(2);
+
+    // Renaming stays the default and is explained with an example.
+    await expect(byName).toBeChecked();
+    await expect(
+      global.client.locator('[data-tid=onboardingTagsInFileNameTID]'),
+    ).toContainText('report[invoice].pdf');
+    await expect(bySidecar).toBeInViewport();
+
+    await global.client.click('[data-tid=onboardingTagsInSidecarTID]');
+    await expect(bySidecar).toBeChecked();
+    await expect.poll(getStoredTaggingMethod).toBe(true);
+
+    // Reopening the wizard shows the current method and keeps it.
+    await global.client.click('[data-tid=closeOnboardingDialog]');
+    await global.client.click('[data-tid=helpFeedback]');
+    await global.client.click('[data-tid=openOnboardingTID]');
+    await clickNext(2);
+    await expect(bySidecar).toBeChecked();
+    expect(await getStoredTaggingMethod()).toBe(true);
+
+    await global.client.click('[data-tid=onboardingTagsInFileNameTID]');
+    await expect.poll(getStoredTaggingMethod).toBe(false);
   });
 });

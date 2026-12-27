@@ -18,7 +18,6 @@
 
 import AppConfig from '-/AppConfig';
 import TagsPoster from '-/assets/images/abacus.svg';
-import WizardFinished from '-/assets/images/computer-desk.svg';
 import NewLook from '-/assets/images/desktop.svg';
 import LocationConcept from '-/assets/images/organize.svg';
 import TagsDemoVideo from '-/assets/videos/tags-demo.mp4';
@@ -28,6 +27,7 @@ import TsIconButton from '-/components/TsIconButton';
 import TsSelect from '-/components/TsSelect';
 import TsSwitch from '-/components/TsSwitch';
 import TsTooltip from '-/components/TsTooltip';
+import TaggingMethodChoice from '-/components/dialogs/components/TaggingMethodChoice';
 import TsDialogTitle from '-/components/dialogs/components/TsDialogTitle';
 import { useCreateEditLocationDialogContext } from '-/components/dialogs/hooks/useCreateEditLocationDialogContext';
 import { useCurrentLocationContext } from '-/hooks/useCurrentLocationContext';
@@ -212,7 +212,7 @@ function OnboardingDialog(props: Props) {
   const { locations, openLocation, addLocation, deleteLocation } =
     useCurrentLocationContext();
   const { openCreateEditLocationDialog } = useCreateEditLocationDialogContext();
-  const TOTAL_SLIDES = 5;
+  const TOTAL_SLIDES = 4;
 
   // Fetch device paths once when the dialog first opens. Used to populate
   // slide 2 with system-folder suggestions a user can add to their sidebar
@@ -315,7 +315,7 @@ function OnboardingDialog(props: Props) {
   const theme = useTheme();
   const smallScreen = useMediaQuery(theme.breakpoints.down('md'));
 
-  // The slide-5 CTA opens the user's "primary" connected location — the
+  // The CTA on the last slide opens the user's "primary" connected location — the
   // first one matching slide 2's order (Desktop, Documents, Downloads, …),
   // falling back to any local location they may have added manually.
   // If they have nothing connected, the CTA flips to "choose a folder".
@@ -373,7 +373,7 @@ function OnboardingDialog(props: Props) {
     addLocation(location, false);
   }
 
-  // Closing the dialog (X button, Escape, or any of slide 4's buttons)
+  // Closing the dialog (X button, Escape, or any of the last slide's buttons)
   // counts as completion — there is no follow-up "we'll show you the rest
   // later" flow. One coherent dismiss semantic instead of two.
   function dismiss() {
@@ -659,7 +659,7 @@ function OnboardingDialog(props: Props) {
                     poster={TagsPoster}
                     aria-hidden="true"
                     style={{
-                      maxHeight: 250,
+                      maxHeight: 150,
                       maxWidth: '100%',
                       borderRadius: 8,
                       display: 'block',
@@ -669,26 +669,18 @@ function OnboardingDialog(props: Props) {
                 <Typography variant="body1">
                   {t('peri:obSlide3Body')}
                 </Typography>
-                <Typography
-                  variant="body2"
-                  sx={{ marginTop: '12px', color: 'text.secondary' }}
-                >
-                  {t('peri:obSlide3DefaultGroups')}
-                </Typography>
+                <TaggingMethodChoice />
               </SwiperSlide>
 
-              {/* Slide 4 — Preferences (theme + auto-update) */}
+              {/* Slide 4 — You're all set + preferences (theme, updates) */}
               <SwiperSlide>
-                <Typography variant="h5" sx={{ marginBottom: '8px' }}>
-                  {t('peri:obPreferencesTitle')}
-                </Typography>
+                <Typography variant="h5">{t('peri:obSlide4Title')}</Typography>
                 <Typography
-                  variant="body2"
-                  sx={{ color: 'text.secondary', marginBottom: '20px' }}
+                  variant="body1"
+                  sx={{ marginTop: '12px', marginBottom: '20px' }}
                 >
-                  {t('peri:obTryThemes')}
+                  {t('peri:obSlide4Body')}
                 </Typography>
-
                 <Typography
                   variant="subtitle2"
                   sx={{ textAlign: 'left', marginBottom: '6px' }}
@@ -787,25 +779,6 @@ function OnboardingDialog(props: Props) {
                     </span>
                   </TsTooltip>
                 </Box>
-              </SwiperSlide>
-
-              {/* Slide 5 — You're all set */}
-              <SwiperSlide>
-                <Typography variant="h5">{t('peri:obSlide4Title')}</Typography>
-                <img
-                  style={{
-                    maxHeight: 220,
-                    maxWidth: '90%',
-                    paddingTop: 30,
-                    margin: 'auto',
-                    display: 'block',
-                  }}
-                  src={WizardFinished}
-                  alt="Illustration of a desktop computer with TagSpaces open, representing the completion of the onboarding wizard"
-                />
-                <Typography variant="body1" sx={{ marginTop: '12px' }}>
-                  {t('peri:obSlide4Body')}
-                </Typography>
                 {primaryLocation && (
                   <Box sx={{ marginTop: '16px' }}>
                     <TsButton
@@ -865,6 +838,7 @@ function OnboardingDialog(props: Props) {
           >
             {t('peri:obOpenDocuments', {
               folderName: primaryLocation.name,
+              interpolation: { escapeValue: false },
             })}
           </TsButton>
         ) : (

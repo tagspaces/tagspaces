@@ -87,6 +87,8 @@ export default {
   firstRun: true,
   onboardingCompleted: false,
   hideHowToStart: false,
+  firstSteps: [],
+  guidedTourSeen: false,
   hideMobileTeaser: false,
   onboardingVersion: 0,
   lastOpenedDirectory: '',

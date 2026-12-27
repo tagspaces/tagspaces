@@ -227,7 +227,7 @@ export const CurrentLocationContextProvider = ({
     // assignment lived only in the `else` branch, so deleting the last
     // location left the context exposing a stale (deleted) entry —
     // which broke any consumer reading `locations` from the context
-    // (e.g. the onboarding dialog's slide-5 finish CTA).
+    // (e.g. the finish CTA of the onboarding dialog).
     allLocations.current = reconcileLocations(
       allLocations.current,
       locationsSource.current,

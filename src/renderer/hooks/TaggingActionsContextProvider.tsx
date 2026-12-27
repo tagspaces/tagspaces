@@ -27,7 +27,9 @@ import { useLocationIndexContext } from '-/hooks/useLocationIndexContext';
 import { useNotificationContext } from '-/hooks/useNotificationContext';
 import { useTagGroupsLocationContext } from '-/hooks/useTagGroupsLocationContext';
 import { Pro } from '-/pro';
+import { AppDispatch } from '-/reducers/app';
 import {
+  actions as SettingsActions,
   getAddTagsToLibrary,
   getFileNameTagPlace,
   getGeoTaggingFormat,
@@ -67,7 +69,7 @@ import {
 import { getUuid } from '@tagspaces/tagspaces-common/utils-io';
 import React, { createContext, useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 
 type TaggingActionsContextData = {
   addTagsToFsEntries: (
@@ -197,6 +199,7 @@ export const TaggingActionsContextProvider = ({
   children,
 }: TaggingActionsContextProviderProps) => {
   const { t } = useTranslation();
+  const dispatch: AppDispatch = useDispatch();
   const { findLocation, persistTagsInSidecarFile } =
     useCurrentLocationContext();
   const { tagGroups, setTagGroups, reflectTagLibraryChanged } =
@@ -516,6 +519,21 @@ export const TaggingActionsContextProvider = ({
    * return newFsEntry updated
    * @param collectTags
    */
+  /**
+   * For the first steps on the welcome screen. If the tags could not be saved
+   * the result is the unchanged entry or undefined.
+   */
+  async function recordFirstTagging(
+    entry: TS.FileSystemEntry,
+    tagging: Promise<TS.FileSystemEntry>,
+  ): Promise<TS.FileSystemEntry> {
+    const newEntry = await tagging;
+    if (newEntry && newEntry !== entry) {
+      dispatch(SettingsActions.completeFirstStep('tag'));
+    }
+    return newEntry;
+  }
+
   async function addTagsToFsEntry(
     entry: TS.FileSystemEntry,
     tags: Array<TS.Tag>,
@@ -558,7 +576,10 @@ export const TaggingActionsContextProvider = ({
             : [],
         );
         if (updatedMeta) {
-          return saveMataDataTags(entry, updatedMeta, reflect);
+          return recordFirstTagging(
+            entry,
+            saveMataDataTags(entry, updatedMeta, reflect),
+          );
         }
       } else if (entry.meta) {
         // Handling tags in filename by existing sidecar
@@ -578,7 +599,10 @@ export const TaggingActionsContextProvider = ({
             uniqueTags.map((tag) => tag.title),
           );
           if (entry.path !== newFilePath) {
-            return renameFileTags(entry, newFilePath, reflect);
+            return recordFirstTagging(
+              entry,
+              renameFileTags(entry, newFilePath, reflect),
+            );
           }
         }
       } else {
@@ -588,7 +612,10 @@ export const TaggingActionsContextProvider = ({
           tags.map((tag) => tag.title),
         );
         if (entry.path !== newFilePath) {
-          return renameFileTags(entry, newFilePath, reflect);
+          return recordFirstTagging(
+            entry,
+            renameFileTags(entry, newFilePath, reflect),
+          );
         }
       }
       return Promise.resolve(entry);

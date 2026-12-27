@@ -29,6 +29,7 @@ import {
 } from '-/services/utils-io';
 import { mergeImportedSettings } from '-/services/export-import-validators';
 import { TS } from '-/tagspaces.namespace';
+import { addCompletedStep, FirstStepId } from '-/utils/firstSteps';
 import versionMeta from '-/version.json';
 import { getUuid } from '@tagspaces/tagspaces-common/utils-io';
 import semver from 'semver';
@@ -107,6 +108,8 @@ export const types = {
   SET_FIRST_RUN: 'SETTINGS/SET_FIRST_RUN',
   SET_ONBOARDING_COMPLETED: 'SETTINGS/SET_ONBOARDING_COMPLETED',
   SET_HIDE_HOWTOSTART: 'SETTINGS/SET_HIDE_HOWTOSTART',
+  COMPLETE_FIRST_STEP: 'SETTINGS/COMPLETE_FIRST_STEP',
+  SET_GUIDED_TOUR_SEEN: 'SETTINGS/SET_GUIDED_TOUR_SEEN',
   SET_HIDE_MOBILE_TEASER: 'SETTINGS/SET_HIDE_MOBILE_TEASER',
   SET_ONBOARDING_VERSION: 'SETTINGS/SET_ONBOARDING_VERSION',
   TOGGLE_TAGGROUP: 'TOGGLE_TAGGROUP',
@@ -293,6 +296,13 @@ export default (state: any = defaultSettings, action: any) => {
     }
     case types.SET_HIDE_HOWTOSTART: {
       return { ...state, hideHowToStart: action.hideHowToStart };
+    }
+    case types.COMPLETE_FIRST_STEP: {
+      const firstSteps = addCompletedStep(state.firstSteps, action.step);
+      return firstSteps === state.firstSteps ? state : { ...state, firstSteps };
+    }
+    case types.SET_GUIDED_TOUR_SEEN: {
+      return { ...state, guidedTourSeen: action.guidedTourSeen };
     }
     case types.SET_HIDE_MOBILE_TEASER: {
       return { ...state, hideMobileTeaser: action.hideMobileTeaser };
@@ -1002,6 +1012,14 @@ export const actions = {
     type: types.SET_HIDE_HOWTOSTART,
     hideHowToStart,
   }),
+  completeFirstStep: (step: FirstStepId) => ({
+    type: types.COMPLETE_FIRST_STEP,
+    step,
+  }),
+  setGuidedTourSeen: (guidedTourSeen: boolean) => ({
+    type: types.SET_GUIDED_TOUR_SEEN,
+    guidedTourSeen,
+  }),
   setHideMobileTeaser: (hideMobileTeaser: boolean) => ({
     type: types.SET_HIDE_MOBILE_TEASER,
     hideMobileTeaser,
@@ -1301,6 +1319,10 @@ export const isOnboardingCompleted = (state: any) =>
   state.settings.onboardingCompleted === true;
 export const isHowToStartHidden = (state: any) =>
   state.settings.hideHowToStart === true;
+export const isGuidedTourSeen = (state: any) =>
+  state.settings.guidedTourSeen === true;
+export const getCompletedFirstSteps = (state: any): FirstStepId[] | undefined =>
+  state.settings.firstSteps;
 export const isMobileTeaserHidden = (state: any) =>
   state.settings.hideMobileTeaser === true;
 export const getOnboardingVersion = (state: any) =>
