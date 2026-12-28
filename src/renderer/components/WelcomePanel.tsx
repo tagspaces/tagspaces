@@ -22,6 +22,7 @@ import {
   CloseIcon,
   CreateFileIcon,
   HelpIcon,
+  InfoIcon,
   KeyShortcutsIcon,
   LocalLocationIcon,
   OpenLinkIcon,
@@ -142,7 +143,7 @@ function WelcomePanel() {
   function renderRecentItems() {
     return (
       <Box component="section" data-tid="welcomeRecentTID">
-        <Typography variant="h5" component="h1" sx={{ marginBottom: 2 }}>
+        <Typography variant="subtitle1" component="h1" sx={{ marginBottom: 2 }}>
           {t('peri:welcomeBack')}
         </Typography>
         <Box
@@ -276,7 +277,7 @@ function WelcomePanel() {
           )}
           <TsButton
             variant="text"
-            startIcon={<HelpIcon />}
+            startIcon={<InfoIcon />}
             onClick={() =>
               openURLExternally(Links.documentationLinks.general, true)
             }
@@ -300,6 +301,7 @@ function WelcomePanel() {
           <TsButton
             variant="text"
             data-tid="welcomeHelpTID"
+            startIcon={<HelpIcon />}
             onClick={() => showPanel('helpFeedbackPanel')}
           >
             {t('core:helpFeedback')}

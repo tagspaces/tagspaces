@@ -16,6 +16,7 @@
  *
  */
 
+import AppConfig from '-/AppConfig';
 import {
   AboutIcon,
   AndroidAppIcon,
@@ -23,7 +24,7 @@ import {
   ChangeLogIcon,
   EmailIcon,
   ForumIcon,
-  HelpIcon,
+  InfoIcon,
   IosAppIcon,
   IssueIcon,
   KeyShortcutsIcon,
@@ -37,22 +38,22 @@ import {
   WebClipperIcon,
   XIcon,
 } from '-/components/CommonIcons';
-import AppConfig from '-/AppConfig';
 import { useAboutDialogContext } from '-/components/dialogs/hooks/useAboutDialogContext';
 import { useKeyboardDialogContext } from '-/components/dialogs/hooks/useKeyboardDialogContext';
+import { useMobileTeaserDialogContext } from '-/components/dialogs/hooks/useMobileTeaserDialogContext';
 import { useOnboardingDialogContext } from '-/components/dialogs/hooks/useOnboardingDialogContext';
 import { useProTeaserDialogContext } from '-/components/dialogs/hooks/useProTeaserDialogContext';
-import { useMobileTeaserDialogContext } from '-/components/dialogs/hooks/useMobileTeaserDialogContext';
 import { Pro } from '-/pro';
-import { isIapAvailable, restoreProPurchase } from '-/services/iap';
 import { AppDispatch } from '-/reducers/app';
 import {
   actions as SettingsActions,
   isDesktopMode,
   isHowToStartHidden,
 } from '-/reducers/settings';
+import { isIapAvailable, restoreProPurchase } from '-/services/iap';
 import { openURLExternally } from '-/services/utils-io';
 import { startGuidedTour } from '-/utils/guidedTour';
+import useScrollFade from '-/utils/useScrollFade';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import { Box, ListItemText } from '@mui/material';
 import Divider from '@mui/material/Divider';
@@ -64,7 +65,6 @@ import { useTheme } from '@mui/material/styles';
 import Links from 'assets/links';
 import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
-import useScrollFade from '-/utils/useScrollFade';
 import SidePanelTitle from './SidePanelTitle';
 
 function HelpFeedbackPanel() {
@@ -122,7 +122,7 @@ function HelpFeedbackPanel() {
             }
           >
             <ListItemIcon>
-              <HelpIcon />
+              <InfoIcon />
             </ListItemIcon>
             <ListItemText>{t('core:documentation')}</ListItemText>
           </ListItemButton>
