@@ -52,6 +52,7 @@ export type Channels =
   | 'openFile'
   | 'openUrl'
   | 'selectDirectoryDialog'
+  | 'listFolderForUpload'
   | 'load-extensions'
   | 'removeExtension'
   | 'getUserDataDir'

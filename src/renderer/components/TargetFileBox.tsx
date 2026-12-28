@@ -57,7 +57,7 @@ function TargetFileBox(props: Props) {
   const dispatch: AppDispatch = useDispatch();
   const { openFileUploadDialog } = useFileUploadDialogContext();
   const { findLocalLocation, findLocation } = useCurrentLocationContext();
-  const { setMetaUpload } = useFileUploadContext();
+  const { setMetaUpload, openFolderUpload } = useFileUploadContext();
   const { uploadFilesAPI, uploadMeta } = useIOActionsContext();
   const { showNotification } = useNotificationContext();
   const { setReflectMetaActions } = useEditedEntryMetaContext();
@@ -131,6 +131,37 @@ function TargetFileBox(props: Props) {
     return Promise.reject(new Error('on files'));
   };
 
+  /** S3 only: dropped folders are uploaded separately from the files */
+  async function handleCloudDrop(
+    files: Array<File>,
+    targetLocation: CommonLocation,
+  ) {
+    const isDir: boolean[] =
+      AppConfig.isElectron && targetLocation?.haveObjectStoreSupport()
+        ? await Promise.all(
+            files.map((file) =>
+              window.electronIO.ipcRenderer
+                .invoke('isDirectory', file.path)
+                .catch(() => false),
+            ),
+          )
+        : [];
+    const folders = files.filter((_, i) => isDir[i]);
+    const onlyFiles = files.filter((_, i) => !isDir[i]);
+    if (folders.length > 0) {
+      openFolderUpload(
+        // the path of a location is empty if it shows the whole bucket
+        directoryPath || (locationId ? '' : currentDirectoryPath),
+        targetLocation.uuid,
+        folders.map((folder) => folder.path),
+        onlyFiles.length > 0,
+      );
+    }
+    return onlyFiles.length > 0
+      ? handleCopyFiles(onlyFiles, targetLocation)
+      : true;
+  }
+
   function openDropChoiceDialog(
     files: File[],
     targetDirPath: string,
@@ -189,7 +220,7 @@ function TargetFileBox(props: Props) {
           ) {
             return openDropChoiceDialog(files, dirPath, targetLocation.uuid);
           } else {
-            return handleCopyFiles(files, targetLocation);
+            return handleCloudDrop(files, targetLocation);
           }
         }
       },
@@ -199,7 +230,7 @@ function TargetFileBox(props: Props) {
         isActive: m.isOver({ shallow: true }) && m.canDrop(),
       }),
     }),
-    [dirPath],
+    [dirPath, directoryPath, locationId],
   );
 
   const { isActive, handlerId } = collectedProps;

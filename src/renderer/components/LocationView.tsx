@@ -75,7 +75,7 @@ function LocationView(props: Props) {
   const dispatch: AppDispatch = useDispatch();
 
   const { uploadFilesAPI, uploadMeta } = useIOActionsContext();
-  const { setMetaUpload } = useFileUploadContext();
+  const { setMetaUpload, openFolderUpload } = useFileUploadContext();
   const { openFileUploadDialog } = useFileUploadDialogContext();
   const { setReflectMetaActions } = useEditedEntryMetaContext();
   const {
@@ -195,6 +195,25 @@ function LocationView(props: Props) {
           // TODO handle monitor -> isOver and change folder icon
           console.log('Dropped files in: ' + targetPath);
           if (targetLocation.type !== currentLocation.type) {
+            // local folders are uploaded to S3 separately from the files
+            const folders =
+              AppConfig.isElectron &&
+              targetLocation.haveObjectStoreSupport() &&
+              currentLocation.type === locationType.TYPE_LOCAL
+                ? arrFiles.filter((e) => !e.isFile)
+                : [];
+            if (folders.length > 0) {
+              arrFiles = arrFiles.filter((e) => e.isFile);
+              openFolderUpload(
+                targetPath,
+                targetLocation.uuid,
+                folders.map((folder) => folder.path),
+                arrFiles.length > 0,
+              );
+              if (arrFiles.length === 0) {
+                return;
+              }
+            }
             dispatch(AppActions.resetProgress());
             openFileUploadDialog(targetPath, undefined);
             return uploadFilesAPI(
@@ -250,6 +269,7 @@ function LocationView(props: Props) {
       uploadFilesAPI,
       onUploadProgress,
       setMetaUpload,
+      openFolderUpload,
       uploadMeta,
       setReflectMetaActions,
       openMoveCopyFilesDialog,

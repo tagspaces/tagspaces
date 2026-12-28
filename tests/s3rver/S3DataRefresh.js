@@ -132,6 +132,14 @@ function getS3File(filePath) {
     });
 }
 
+/** Sorted keys of all objects starting with the prefix */
+async function listS3Keys(prefix) {
+  const data = await getS3Client().send(
+    new ListObjectsV2Command({ Bucket: bucketName, Prefix: prefix }),
+  );
+  return (data.Contents || []).map((o) => o.Key).sort();
+}
+
 /**
  * Reads a JSON file. S3Proxy is not atomic: a file read at the moment it is
  * replaced comes with the size of the old one, so it can be cut off. Such a
@@ -265,4 +273,5 @@ module.exports = {
   createDir,
   getS3File,
   getS3Json,
+  listS3Keys,
 };

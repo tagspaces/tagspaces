@@ -40,6 +40,7 @@ import {
   postRequest,
 } from './util';
 import { removeExternalExtension } from './extension-utils';
+import { type FolderUploadOptions, listFolderForUpload } from './folderListing';
 import { readMacOSTags } from './macUserTags';
 import { isExternalUrlAllowed, isHttpUrl } from './url-utils';
 import os from 'os';
@@ -665,6 +666,12 @@ export default function loadMainEvents() {
     }
     return false;
   });
+
+  ipcMain.handle(
+    'listFolderForUpload',
+    (_event, folderPath: string, options: FolderUploadOptions) =>
+      listFolderForUpload(folderPath, options),
+  );
 
   // Rejects on failure so the renderer doesn't report a removal that never
   // happened.

@@ -16,6 +16,7 @@
  *
  */
 
+import type { FolderUploadOptions } from '../../main/folderListing';
 import AppConfig from '-/AppConfig';
 import { useCurrentLocationContext } from '-/hooks/useCurrentLocationContext';
 import { useDirectoryContentContext } from '-/hooks/useDirectoryContentContext';
@@ -43,9 +44,11 @@ import {
 import {
   cleanMetaData,
   downloadFile,
+  listFolderForUpload,
   mergeFsEntryMeta,
   openDirectoryMessage,
   openFileMessage,
+  readLocalFile,
   runConcurrent,
 } from '-/services/utils-io';
 import {
@@ -62,6 +65,12 @@ import {
   toggleColumn,
   withDefaultColumns,
 } from '-/utils/folderColumns';
+import {
+  isExistingFile,
+  isInMetaFolder,
+  joinObjectKey,
+  uploadFolderFiles,
+} from '-/utils/folderUpload';
 import { loadEntryMeta } from '-/utils/storedMeta';
 import { formatDateTime4Tag } from '@tagspaces/tagspaces-common/misc';
 import {
@@ -169,6 +178,12 @@ type IOActionsContextData = {
     targetLocationId?: string,
     sourceLocationId?: string,
   ) => Promise<TS.FileSystemEntry[]>;
+  uploadFolder: (
+    localPath: string,
+    targetPath: string,
+    options: FolderUploadOptions,
+    targetLocationId?: string,
+  ) => Promise<boolean>;
   uploadFiles: (
     paths: Array<string>,
     targetPath: string,
@@ -291,6 +306,7 @@ export const IOActionsContext = createContext<IOActionsContextData>({
   uploadFilesAPI: undefined,
   uploadMeta: undefined,
   uploadFiles: undefined,
+  uploadFolder: undefined,
   renameDirectory: undefined,
   renameFile: undefined,
   openFileNatively: undefined,
@@ -1768,6 +1784,145 @@ export const IOActionsContextProvider = ({
     });
   }
 
+  /**
+   * Uploads a local folder with its subfolders to an S3 location (Electron
+   * only). Existing files are kept: a folder with the same name is merged.
+   * @param localPath
+   * @param targetPath - the folder in which the uploaded one will be placed
+   * @param options - what to upload from the .ts folders
+   * @param targetLocationId
+   * @returns true if everything is uploaded or was already there
+   */
+  async function uploadFolder(
+    localPath: string,
+    targetPath: string,
+    options: FolderUploadOptions,
+    targetLocationId: string = undefined,
+  ): Promise<boolean> {
+    const targetLocation = findLocation(targetLocationId);
+    if (!targetLocation?.haveObjectStoreSupport()) {
+      showNotification(t('core:uploadDirsNotSupported'), 'warning', true);
+      return false;
+    }
+    if (targetLocation.isReadOnly) {
+      showNotification(t('core:dndDisabledReadOnlyMode'), 'error', true);
+      return false;
+    }
+
+    let listing: Awaited<ReturnType<typeof listFolderForUpload>>;
+    try {
+      listing = await listFolderForUpload(localPath, options);
+    } catch (e) {
+      console.error('Listing ' + localPath + ' failed', e);
+      showNotification(
+        t('core:uploadFolderFailed', { folderName: localPath }),
+        'error',
+        false,
+      );
+      return false;
+    }
+
+    const folderKey = joinObjectKey(targetPath, listing.name);
+    const controller = new AbortController();
+    const showProgress = (percent: number) =>
+      dispatch(
+        AppActions.setProgress(folderKey, percent, () => controller.abort()),
+      );
+    showProgress(0);
+
+    const { uploaded, skipped, failed, cancelled } = await uploadFolderFiles({
+      files: listing.files,
+      targetDir: folderKey,
+      readFile: readLocalFile,
+      fileExists: (key) =>
+        targetLocation.getPropertiesPromise(key).then(isExistingFile),
+      saveFile: (key, content, onProgress) =>
+        saveBinaryFilePromise(
+          { path: key, locationID: targetLocation.uuid },
+          content,
+          false,
+          (progress, abort) => onProgress(progress.loaded, abort),
+          false,
+        ),
+      onProgress: showProgress,
+      controller,
+    });
+    const notUploaded = [...listing.unreadable, ...failed];
+
+    let foldersCreated = false;
+    for (const relPath of listing.emptyDirs) {
+      if (controller.signal.aborted) {
+        break;
+      }
+      const dirKey = joinObjectKey(folderKey, relPath);
+      try {
+        // creating a folder writes its metadata: never do it for existing ones
+        if (!(await targetLocation.getPropertiesPromise(dirKey + '/'))) {
+          if (!(await targetLocation.createDirectoryPromise(dirKey))) {
+            throw new Error('Creating ' + dirKey + ' failed');
+          }
+          foldersCreated = true;
+        }
+      } catch (e) {
+        console.error('Uploading empty folder failed', e);
+        notUploaded.push(relPath || listing.name);
+      }
+    }
+
+    // the user may have changed the location during the upload
+    if (
+      (uploaded.length > 0 || foldersCreated) &&
+      findLocation()?.uuid === targetLocation.uuid
+    ) {
+      const folderEntry = await getAllPropertiesPromise(
+        folderKey + '/',
+        targetLocation.uuid,
+      ).catch(() => undefined);
+      const entries = uploaded
+        .filter((entry) => !isInMetaFolder(entry.path))
+        .map((entry) =>
+          enhanceEntry(entry, tagDelimiter, targetLocation.getDirSeparator()),
+        );
+      setReflectActions(
+        ...[
+          folderEntry || targetLocation.toFsEntry(folderKey, false),
+          ...entries,
+        ].map(
+          (entry): TS.EditAction => ({
+            action: 'add',
+            entry,
+            open: false,
+            source: 'upload',
+          }),
+        ),
+      );
+    }
+
+    // the metadata files would only confuse in the numbers shown to the user
+    const summary = {
+      folderName: listing.name,
+      uploaded: uploaded.filter((entry) => !isInMetaFolder(entry.path)).length,
+      skipped: skipped.filter((path) => !isInMetaFolder(path)).length,
+      failed: notUploaded.length,
+    };
+    if (controller.signal.aborted && cancelled > 0) {
+      const message = t('core:uploadFolderCancelled', summary);
+      dispatch(AppActions.setProgress(folderKey, -1, message));
+      showNotification(message, 'warning', true);
+      return false;
+    }
+    if (notUploaded.length > 0) {
+      const message = t('core:uploadFolderIncomplete', summary);
+      const examples = notUploaded.slice(0, 5).join(', ');
+      dispatch(AppActions.setProgress(folderKey, -1, message + ' ' + examples));
+      showNotification(message, 'error', false);
+      return false;
+    }
+    dispatch(AppActions.setProgress(folderKey, 100, undefined));
+    showNotification(t('core:uploadFolderCompleted', summary), 'default', true);
+    return true;
+  }
+
   function processUploadJobs(
     uploadJobs: job[],
     onUploadProgress?: (progress, response) => void,
@@ -2913,6 +3068,7 @@ export const IOActionsContextProvider = ({
       downloadFsEntry,
       uploadFilesAPI,
       uploadFiles,
+      uploadFolder,
       uploadMeta,
       renameDirectory,
       renameFile,

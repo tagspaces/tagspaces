@@ -65,6 +65,7 @@ export function getDirectoryMenuItems(
   openInNewWindow?: () => void,
   changeFolderThumbnail?: () => void,
   changeFolderBackground?: () => void,
+  uploadFolder?: () => void,
 ) {
   const keyBindings = useSelector(getKeyBindingObject);
   const devMode: boolean = useSelector(isDevMode);
@@ -247,7 +248,8 @@ export function getDirectoryMenuItems(
       createNewAudio ||
       showCreateDirectoryDialog ||
       addExistingFile ||
-      cameraTakePicture)
+      cameraTakePicture ||
+      uploadFolder)
   ) {
     menuItems.push(
       <NewSubMenu
@@ -259,6 +261,7 @@ export function getDirectoryMenuItems(
         showCreateDirectoryDialog={showCreateDirectoryDialog}
         addExistingFile={addExistingFile}
         cameraTakePicture={cameraTakePicture}
+        uploadFolder={uploadFolder}
       />,
     );
   }

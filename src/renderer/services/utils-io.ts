@@ -15,6 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import type {
+  FolderListing,
+  FolderUploadOptions,
+} from '../../main/folderListing';
 import AppConfig from '-/AppConfig';
 import { Pro } from '-/pro';
 import defaultSettings from '-/reducers/settings-default';
@@ -1308,6 +1312,33 @@ export function selectDirectoryDialog(): Promise<any> {
     return ioAPI.selectDirectoryDialog();
   }
   return Promise.reject(new Error('selectDirectoryDialog: not implemented'));
+}
+
+/** Electron only: lists the files of a local folder, see `folderListing.ts` */
+export function listFolderForUpload(
+  folderPath: string,
+  options: FolderUploadOptions,
+): Promise<FolderListing> {
+  if (AppConfig.isElectron) {
+    return window.electronIO.ipcRenderer.invoke(
+      'listFolderForUpload',
+      folderPath,
+      options,
+    );
+  }
+  return Promise.reject(new Error('listFolderForUpload: not implemented'));
+}
+
+/** Electron only: reads a local file, it needs no location containing it */
+export function readLocalFile(filePath: string): Promise<Uint8Array> {
+  if (AppConfig.isElectron) {
+    return window.electronIO.ipcRenderer.invoke(
+      'getFileContentPromise',
+      filePath,
+      'arraybuffer',
+    );
+  }
+  return Promise.reject(new Error('readLocalFile: not implemented'));
 }
 
 /**

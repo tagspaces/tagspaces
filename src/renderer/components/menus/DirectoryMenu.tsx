@@ -89,7 +89,8 @@ function DirectoryMenu(props: Props) {
     useCurrentLocationContext();
   const { setThumbnailImageChange, getMetadataID } = useIOActionsContext();
   const { showNotification } = useNotificationContext();
-  const { openFileUpload, openCameraCapture } = useFileUploadContext();
+  const { openFileUpload, openCameraCapture, openFolderUpload } =
+    useFileUploadContext();
   const { openCreateDirectoryDialog } = useCreateDirectoryDialogContext();
   const {
     openDirectory,
@@ -272,6 +273,10 @@ function DirectoryMenu(props: Props) {
     openFileUpload(directoryPath);
   }
 
+  function uploadFolder() {
+    openFolderUpload(directoryPath, currentLocation?.uuid);
+  }
+
   // Android WebView's file chooser behind "Add files" can't open the camera,
   // so on Capacitor Android we offer a dedicated "Take picture" entry that
   // drives the native camera plugin and feeds the photo into the same upload
@@ -392,6 +397,9 @@ function DirectoryMenu(props: Props) {
         openInNewWindow,
         changeFolderThumbnail,
         changeFolderBackground,
+        AppConfig.isElectron && currentLocation?.haveObjectStoreSupport()
+          ? uploadFolder
+          : undefined,
       );
 
   return (

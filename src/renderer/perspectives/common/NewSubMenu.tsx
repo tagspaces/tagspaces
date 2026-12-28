@@ -28,6 +28,7 @@ import {
   SmallArrowRightIcon,
   TakePictureIcon,
   TemplateFileIcon,
+  UploadFolderIcon,
 } from '-/components/CommonIcons';
 import { useDownloadUrlDialogContext } from '-/components/dialogs/hooks/useDownloadUrlDialogContext';
 import { BetaLabel, ProLabel } from '-/components/HelperComponents';
@@ -52,6 +53,7 @@ interface Props {
   showCreateDirectoryDialog?: () => void;
   addExistingFile?: () => void;
   cameraTakePicture?: () => void;
+  uploadFolder?: () => void;
 }
 
 /**
@@ -70,6 +72,7 @@ function NewSubMenu(props: Props) {
     showCreateDirectoryDialog,
     addExistingFile,
     cameraTakePicture,
+    uploadFolder,
   } = props;
   const hideProFeatures: boolean = useSelector(isHideProFeatures);
   const { openDownloadUrl } = useDownloadUrlDialogContext();
@@ -226,6 +229,18 @@ function NewSubMenu(props: Props) {
                 <AddExistingFileIcon />
               </ListItemIcon>
               <ListItemText primary={t('core:addFiles')} />
+            </MenuItem>
+          )}
+          {uploadFolder && (
+            <MenuItem
+              key="uploadFolder"
+              data-tid="uploadFolderTID"
+              onClick={() => run(() => uploadFolder())}
+            >
+              <ListItemIcon>
+                <UploadFolderIcon />
+              </ListItemIcon>
+              <ListItemText primary={t('core:uploadFolder')} />
             </MenuItem>
           )}
           {/* Native mobile only: the WebView file chooser can't open the

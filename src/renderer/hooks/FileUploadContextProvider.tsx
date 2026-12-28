@@ -16,14 +16,42 @@
  *
  */
 
-import React, { createContext, useMemo, useRef, useState } from 'react';
+import type { FolderUploadOptions } from '../../main/folderListing';
 import FileUploadContainer, {
   FileUploadContainerRef,
 } from '-/components/FileUploadContainer';
+import UploadFolderDialog from '-/components/dialogs/UploadFolderDialog';
+import { useCurrentLocationContext } from '-/hooks/useCurrentLocationContext';
+import { useIOActionsContext } from '-/hooks/useIOActionsContext';
+import { useNotificationContext } from '-/hooks/useNotificationContext';
+import { actions as AppActions, getProgress } from '-/reducers/app';
+import { selectDirectoryDialog } from '-/services/utils-io';
+import React, { createContext, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useStore } from 'react-redux';
+
+type FolderUpload = {
+  folderPaths: string[];
+  targetPath: string;
+  locationId?: string;
+  keepProgress?: boolean;
+};
 
 type FileUploadContextData = {
   openFileUpload: (dPath: string) => void;
   openCameraCapture: (dPath: string) => void;
+  /**
+   * Asks how to upload local folders to an S3 location and uploads them
+   * (Electron only). Without `folderPaths` the user selects a folder first.
+   * `keepProgress`: files dropped together with the folders are uploaded too,
+   * do not clear their progress and the offer to transfer their sidecar files.
+   */
+  openFolderUpload: (
+    targetPath: string,
+    locationId?: string,
+    folderPaths?: string[],
+    keepProgress?: boolean,
+  ) => void;
   uploadMeta: () => void;
   setMetaUpload: (mUpload: () => void) => void;
   transferMeta: boolean;
@@ -32,6 +60,7 @@ type FileUploadContextData = {
 export const FileUploadContext = createContext<FileUploadContextData>({
   openFileUpload: undefined,
   openCameraCapture: undefined,
+  openFolderUpload: undefined,
   uploadMeta: undefined,
   setMetaUpload: undefined,
   transferMeta: false,
@@ -46,6 +75,12 @@ export const FileUploadContextProvider = ({
 }: FileUploadContextProviderProps) => {
   const fileUploadContainerRef = useRef<FileUploadContainerRef>(null);
   const [transferMeta, setTransferMeta] = useState<boolean>(false);
+  const [folderUpload, setFolderUpload] = useState<FolderUpload>(undefined);
+  const { t } = useTranslation();
+  const store = useStore();
+  const { findLocation } = useCurrentLocationContext();
+  const { showNotification } = useNotificationContext();
+  const { uploadFolder } = useIOActionsContext();
 
   function openFileUpload(dPath: string) {
     fileUploadContainerRef.current?.onFileUpload(dPath);
@@ -53,6 +88,43 @@ export const FileUploadContextProvider = ({
 
   function openCameraCapture(dPath: string) {
     fileUploadContainerRef.current?.onCameraCapture(dPath);
+  }
+
+  async function openFolderUpload(
+    targetPath: string,
+    locationId?: string,
+    folderPaths?: string[],
+    keepProgress = false,
+  ) {
+    if (findLocation(locationId)?.isReadOnly) {
+      showNotification(t('core:dndDisabledReadOnlyMode'), 'error', true);
+      return;
+    }
+    const paths = folderPaths || (await selectDirectoryDialog());
+    if (paths && paths.length > 0) {
+      setFolderUpload({
+        folderPaths: paths,
+        targetPath,
+        locationId,
+        keepProgress,
+      });
+    }
+  }
+
+  async function startFolderUpload(options: FolderUploadOptions) {
+    const { folderPaths, targetPath, locationId, keepProgress } = folderUpload;
+    // keep the rows of uploads that are still running
+    const isUploading = getProgress(store.getState())?.some(
+      (p) => p.progress > -1 && p.progress < 100,
+    );
+    if (!isUploading && !keepProgress) {
+      store.dispatch(AppActions.resetProgress());
+      // it belongs to the files of an earlier upload
+      setMetaUpload(undefined);
+    }
+    for (const folderPath of folderPaths) {
+      await uploadFolder(folderPath, targetPath, options, locationId);
+    }
   }
 
   function uploadMeta() {
@@ -69,16 +141,24 @@ export const FileUploadContextProvider = ({
     return {
       openFileUpload: openFileUpload,
       openCameraCapture: openCameraCapture,
+      openFolderUpload: openFolderUpload,
       uploadMeta: uploadMeta,
       setMetaUpload: setMetaUpload,
       transferMeta,
     };
-  }, [transferMeta]);
+  }, [transferMeta, t]);
 
   return (
     <FileUploadContext.Provider value={context}>
       {children}
       <FileUploadContainer ref={fileUploadContainerRef} />
+      {folderUpload && (
+        <UploadFolderDialog
+          folderPaths={folderUpload.folderPaths}
+          onClose={() => setFolderUpload(undefined)}
+          onConfirm={startFolderUpload}
+        />
+      )}
     </FileUploadContext.Provider>
   );
 };
