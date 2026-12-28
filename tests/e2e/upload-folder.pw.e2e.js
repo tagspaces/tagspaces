@@ -9,8 +9,11 @@ import { expect, test } from './fixtures';
 import {
   clickOn,
   dnd,
+  dropFromOutside,
+  dropUntilVisible,
   expectElementExist,
   getGridFileSelector,
+  openFolder,
   reloadDirectory,
 } from './general.helpers';
 import { startTestingApp, stopApp } from './hook';
@@ -23,8 +26,14 @@ import {
 import { clearDataStorage, closeWelcomePlaywright } from './welcome.helpers';
 
 let tmpDir;
+let web;
+let s3Dir;
+
+// the project for local Electron tests runs the ones tagged with s3 too
+test.skip(({ isS3 }) => !isS3, 'Needs an S3 location');
 
 test.beforeAll(async ({ isWeb, isS3, webServerPort }, testInfo) => {
+  web = isWeb;
   await startTestingApp({ isWeb, isS3, webServerPort, testInfo });
   await closeWelcomePlaywright();
 });
@@ -33,7 +42,8 @@ test.afterAll(async () => {
   await stopApp();
 });
 
-test.beforeEach(async () => {
+test.beforeEach(async ({ testDataDir }) => {
+  s3Dir = testDataDir;
   tmpDir = await fse.mkdtemp(pathLib.join(os.tmpdir(), 'ts-e2e-upload-'));
   await createS3Location('', defaultLocationName, true);
   await closeWelcomePlaywright();
@@ -66,13 +76,24 @@ async function createSourceFolder(name) {
 }
 
 async function uploadWithMenu(folderPath, includeMeta, includeAiChat) {
-  // the native dialog can not be controlled by Playwright
-  await global.app.evaluate(({ dialog }, path) => {
-    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] });
-  }, folderPath);
+  if (!web) {
+    // the native dialog can not be controlled by Playwright
+    await global.app.evaluate(({ dialog }, path) => {
+      dialog.showOpenDialog = async () => ({
+        canceled: false,
+        filePaths: [path],
+      });
+    }, folderPath);
+  }
   await clickOn('[data-tid=folderContainerOpenDirMenu]');
   await clickOn('[data-tid=createNewSubmenuTID]');
-  await clickOn('[data-tid=uploadFolderTID]');
+  if (web) {
+    const chooserOpened = global.client.waitForEvent('filechooser');
+    await clickOn('[data-tid=uploadFolderTID]');
+    await (await chooserOpened).setFiles(folderPath);
+  } else {
+    await clickOn('[data-tid=uploadFolderTID]');
+  }
   await confirmUpload(includeMeta, includeAiChat);
 }
 
@@ -91,28 +112,38 @@ async function confirmUpload(includeMeta = true, includeAiChat = false) {
 }
 
 /** Opens tmpDir as a local location, the S3 one stays in the sidebar */
-async function openLocalLocation(...entryNames) {
-  await createPwLocation(tmpDir, 'upl-local');
+async function openLocalLocation(entryNames, isReadOnly = false) {
+  await createPwLocation(tmpDir, 'upl-local', false, false, isReadOnly);
   await clickOn('[data-tid=location_upl-local]');
   for (const name of entryNames) {
     await expectElementExist(getGridFileSelector(name), true, 10000);
   }
 }
 
-/** The next test expects the S3 location to be the last one */
-async function removeLocalLocation() {
-  await openLocationMenu('upl-local');
+/** The next test expects the default S3 location to be the last one */
+async function removeLocation(name) {
+  await openLocationMenu(name);
   await clickOn('[data-tid=removeLocation]');
   await clickOn('[data-tid=confirmDeleteLocationDialog]');
   await expect(
-    global.client.locator('[data-tid=location_upl-local]'),
+    global.client.locator('[data-tid=location_' + name + ']'),
   ).toHaveCount(0);
+}
+
+/** Closes the message too, so the next one can not be mistaken for it */
+async function expectRefused(drop) {
+  const message = global.client.locator('[data-tid=notificationTID]', {
+    hasText: 'read-only mode',
+  });
+  await dropUntilVisible(drop, message);
+  await message.getByRole('button').click();
+  await expect(message).toHaveCount(0);
 }
 
 const finishUpload = () => clickOn('[data-tid=uploadCloseAndClearTID]');
 
 test.describe('TST11 - Upload folders to S3', () => {
-  test('TST1101 - Upload a folder with its metadata [s3,electron]', async () => {
+  test('TST1101 - Upload a folder with its metadata [web,s3,electron]', async () => {
     const root = await createSourceFolder('upl-meta');
     await uploadWithMenu(root);
     await finishUpload();
@@ -130,7 +161,8 @@ test.describe('TST11 - Upload folders to S3', () => {
     expect(keys).not.toContain('upl-meta/.ts/deleted.txt.json');
     // private, has to be switched on
     expect(keys).not.toContain('upl-meta/.ts/ai/tsc.json');
-    expect(keys.some((key) => key.startsWith('upl-meta/empty/'))).toBe(true);
+    // browsers do not tell about empty folders selected with the menu
+    expect(keys.some((key) => key.startsWith('upl-meta/empty/'))).toBe(!web);
     expect(await getS3File('upl-meta/sub/deep/b.txt')).toBe('local b');
 
     // shown without a reload, and still there after it
@@ -140,7 +172,7 @@ test.describe('TST11 - Upload folders to S3', () => {
     await expectElementExist(folder, true, 10000);
   });
 
-  test('TST1102 - Upload a folder without the .ts folders [s3,electron]', async () => {
+  test('TST1102 - Upload a folder without the .ts folders [web,s3,electron]', async () => {
     const root = await createSourceFolder('upl-nometa');
     await uploadWithMenu(root, false);
     await finishUpload();
@@ -158,7 +190,7 @@ test.describe('TST11 - Upload folders to S3', () => {
     ).toEqual([]);
   });
 
-  test('TST1103 - Uploading again keeps existing files and adds new ones [s3,electron]', async () => {
+  test('TST1103 - Uploading again keeps existing files and adds new ones [web,s3,electron]', async () => {
     const root = await createSourceFolder('upl-again');
     await uploadWithMenu(root);
     await finishUpload();
@@ -177,23 +209,15 @@ test.describe('TST11 - Upload folders to S3', () => {
     ).toHaveCount(1);
   });
 
-  test('TST1104 - Drop a folder together with a file [s3,electron]', async () => {
+  test('TST1104 - Drop a folder together with a file [web,s3,electron]', async () => {
     const root = await createSourceFolder('upl-drop');
     const droppedFile = pathLib.join(tmpDir, 'upl-dropped.txt');
     await fse.outputFile(droppedFile, 'dropped');
 
-    const box = await global.client
-      .locator(getGridFileSelector('empty_folder'))
-      .boundingBox();
-    const session = await global.client.context().newCDPSession(global.client);
-    for (const type of ['dragEnter', 'dragOver', 'drop']) {
-      await session.send('Input.dispatchDragEvent', {
-        type,
-        x: box.x + box.width / 2,
-        y: box.y + box.height / 2,
-        data: { items: [], files: [root, droppedFile], dragOperationsMask: 1 },
-      });
-    }
+    await dropFromOutside(getGridFileSelector('empty_folder'), [
+      root,
+      droppedFile,
+    ]);
     await confirmUpload();
 
     await expect
@@ -206,8 +230,14 @@ test.describe('TST11 - Upload folders to S3', () => {
           'empty_folder/upl-dropped.txt',
         ]),
       );
-    // still possible for the file dropped together with the folder
-    await expectElementExist('[data-tid=uploadMetaTID]', true, 10000);
+    // a dropped empty folder is known on the web too
+    await expect
+      .poll(() => listS3Keys('empty_folder/upl-drop/empty/'))
+      .not.toEqual([]);
+    if (!web) {
+      // still possible for the file dropped together with the folder
+      await expectElementExist('[data-tid=uploadMetaTID]', true, 10000);
+    }
     await finishUpload();
 
     // but not offered for a folder uploaded after it
@@ -237,7 +267,7 @@ test.describe('TST11 - Upload folders to S3', () => {
 
   test('TST1106 - Drag a folder from a local location to an S3 location [s3,electron]', async () => {
     const root = await createSourceFolder('upl-drag');
-    await openLocalLocation('upl-drag');
+    await openLocalLocation(['upl-drag']);
     await dnd(
       getGridFileSelector('upl-drag'),
       '[data-tid=location_' +
@@ -261,7 +291,7 @@ test.describe('TST11 - Upload folders to S3', () => {
     await expect(
       global.client.locator(getGridFileSelector('upl-drag')),
     ).toHaveCount(1);
-    await removeLocalLocation();
+    await removeLocation('upl-local');
   });
 
   test('TST1107 - Drag a selected folder and file to a folder on S3 [s3,electron]', async () => {
@@ -270,7 +300,7 @@ test.describe('TST11 - Upload folders to S3', () => {
     // the opened location shows its folders in the sidebar
     const target = '.rc-table-row:has-text("empty_folder")';
     await expectElementExist(target, true, 10000);
-    await openLocalLocation('upl-sel', 'upl-sel-file.txt');
+    await openLocalLocation(['upl-sel', 'upl-sel-file.txt']);
 
     await clickOn(getGridFileSelector('upl-sel'));
     await global.client
@@ -290,10 +320,10 @@ test.describe('TST11 - Upload folders to S3', () => {
       );
     expect(await listS3Keys('empty_folder/upl-sel/.ts/')).toEqual([]);
     await finishUpload();
-    await removeLocalLocation();
+    await removeLocation('upl-local');
   });
 
-  test('TST1108 - Upload a folder with its AI chat, but without the other metadata [s3,electron]', async () => {
+  test('TST1108 - Upload a folder with its AI chat, but without the other metadata [web,s3,electron]', async () => {
     const root = await createSourceFolder('upl-chat');
     await uploadWithMenu(root, false, true);
     await finishUpload();
@@ -308,5 +338,154 @@ test.describe('TST11 - Upload folders to S3', () => {
     );
     expect(keys).not.toContain('upl-chat/.ts/a.txt.json');
     expect(keys).not.toContain('upl-chat/sub/.ts/tsm.json');
+  });
+
+  test('TST1109 - Drop on a location which is not the opened one [web,s3,electron]', async ({
+    testDataDir,
+  }) => {
+    const root = await createSourceFolder('upl-other');
+    const droppedFile = pathLib.join(tmpDir, 'upl-other-file.txt');
+    await fse.outputFile(droppedFile, 'dropped');
+    // in another bucket, so a file uploaded to the wrong location is noticed
+    const bucket = 'upl-bucket';
+    // a bucket of S3Proxy is a folder
+    await fse.mkdirp(pathLib.join(testDataDir, '..', bucket));
+    // a new location is opened at once, go back to the default one
+    await createS3Location('', 'upl-target', false, false, false, bucket);
+    await expect(
+      global.client.locator(getGridFileSelector('empty_folder')),
+    ).toHaveCount(0);
+    await clickOn('[data-tid=location_' + defaultLocationName + ']');
+    // its folders in the sidebar move the other location down
+    await expectElementExist('.rc-table', true, 10000);
+    const target =
+      '[data-tid=location_upl-target] [data-tid=locationTitleElement]';
+    await expectElementExist(target, true, 10000);
+    await expectElementExist(getGridFileSelector('empty_folder'), true, 10000);
+
+    // only a file, it is uploaded without the dialog
+    await dropFromOutside(target, [droppedFile]);
+    await expect
+      .poll(() => listS3Keys('upl-other', bucket), { timeout: 15000 })
+      .toContain('upl-other-file.txt');
+    await finishUpload();
+    await expect(
+      global.client.locator(getGridFileSelector('upl-other-file.txt')),
+    ).toHaveCount(0);
+
+    // the opened folder has no influence on the target
+    await openFolder('empty_folder');
+    const droppedWithFolder = pathLib.join(tmpDir, 'upl-other-2.txt');
+    await fse.outputFile(droppedWithFolder, 'dropped');
+    await dropFromOutside(target, [root, droppedWithFolder]);
+    await confirmUpload();
+    await expect
+      .poll(() => listS3Keys('upl-other', bucket), { timeout: 15000 })
+      .toEqual(
+        expect.arrayContaining([
+          'upl-other-2.txt',
+          'upl-other/.ts/a.txt.json',
+          'upl-other/a.txt',
+          'upl-other/sub/deep/b.txt',
+        ]),
+      );
+    await finishUpload();
+
+    // nothing is uploaded to the opened location
+    expect(await listS3Keys('upl-other')).toEqual([]);
+    expect(await listS3Keys('.ts/upl-other')).toEqual([]);
+    expect(await listS3Keys('empty_folder/upl-other')).toEqual([]);
+    await removeLocation('upl-target');
+  });
+
+  test('TST1110 - Nothing can be dropped on a read-only location [s3,electron,_pro]', async () => {
+    await createSourceFolder('upl-ro');
+    const file = pathLib.join(tmpDir, 'upl-ro-file.txt');
+    await fse.outputFile(file, 'read only');
+    const bucket = 'upl-ro-bucket';
+    await fse.mkdirp(pathLib.join(s3Dir, '..', bucket));
+    await createS3Location('', 'upl-ro-target', false, false, true, bucket);
+    await openLocalLocation(['upl-ro', 'upl-ro-file.txt']);
+
+    const target =
+      '[data-tid=location_upl-ro-target] [data-tid=locationTitleElement]';
+    const drops = [
+      () => dnd(getGridFileSelector('upl-ro-file.txt'), target),
+      () => dnd(getGridFileSelector('upl-ro'), target),
+      () => dropFromOutside(target, [file, pathLib.join(tmpDir, 'upl-ro')]),
+    ];
+    for (const drop of drops) {
+      await expectRefused(drop);
+      await expect(
+        global.client.locator('[data-tid=uploadCloseAndClearTID]'),
+      ).toHaveCount(0);
+      await expect(
+        global.client.locator('[data-tid=confirmUploadFolderTID]'),
+      ).toHaveCount(0);
+    }
+    expect(await listS3Keys('', bucket)).toEqual([]);
+    await removeLocation('upl-local');
+    await removeLocation('upl-ro-target');
+  });
+
+  test('TST1111 - Drag from a read-only local location to S3 [s3,electron,_pro]', async () => {
+    const root = await createSourceFolder('upl-from-ro');
+    await fse.outputFile(pathLib.join(tmpDir, 'upl-from-ro.txt'), 'file');
+    await openLocalLocation(['upl-from-ro', 'upl-from-ro.txt'], true);
+    const target =
+      '[data-tid=location_' +
+      defaultLocationName +
+      '] [data-tid=locationTitleElement]';
+
+    await dropUntilVisible(
+      () => dnd(getGridFileSelector('upl-from-ro'), target),
+      global.client.locator('[data-tid=confirmUploadFolderTID]'),
+    );
+    await confirmUpload();
+    await finishUpload();
+    const uploadDialog = global.client.locator(
+      '[data-tid=uploadCloseAndClearTID]',
+    );
+    await expect(uploadDialog).toBeHidden();
+    await dropUntilVisible(
+      () => dnd(getGridFileSelector('upl-from-ro.txt'), target),
+      uploadDialog,
+    );
+    await expect
+      .poll(() => listS3Keys('upl-from-ro'), { timeout: 15000 })
+      .toEqual(
+        expect.arrayContaining([
+          'upl-from-ro.txt',
+          'upl-from-ro/.ts/a.txt.json',
+          'upl-from-ro/a.txt',
+          'upl-from-ro/sub/deep/b.txt',
+        ]),
+      );
+    await finishUpload();
+    expect(await fse.pathExists(pathLib.join(root, 'a.txt'))).toBe(true);
+    await removeLocation('upl-local');
+  });
+
+  test('TST1112 - Drop a file on a local location while S3 is opened [s3,electron]', async () => {
+    const file = pathLib.join(tmpDir, 'outside', 'upl-import.txt');
+    await fse.outputFile(file, 'import');
+    const localDir = pathLib.join(tmpDir, 'local');
+    await fse.mkdirp(localDir);
+    await createPwLocation(localDir, 'upl-local');
+    await clickOn('[data-tid=location_' + defaultLocationName + ']');
+    await expectElementExist(getGridFileSelector('empty_folder'), true, 10000);
+
+    await dropFromOutside(
+      '[data-tid=location_upl-local] [data-tid=locationTitleElement]',
+      [file],
+    );
+    await clickOn('[data-tid=mcfModeCopy]');
+    await clickOn('[data-tid=confirmCopyFiles]');
+    await expect
+      .poll(() => fse.pathExists(pathLib.join(localDir, 'upl-import.txt')))
+      .toBe(true);
+    expect(await fse.pathExists(file)).toBe(true);
+    expect(await listS3Keys('upl-import')).toEqual([]);
+    await removeLocation('upl-local');
   });
 });

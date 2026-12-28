@@ -15,13 +15,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type {
-  FolderListing,
-  FolderUploadOptions,
-} from '../../main/folderListing';
 import AppConfig from '-/AppConfig';
 import { Pro } from '-/pro';
 import defaultSettings from '-/reducers/settings-default';
+import { getSelectedFolder } from '-/utils/browserFolder';
+import type { UploadFolder } from '-/utils/folderUpload';
 import i18n from '-/services/i18n';
 import { TS } from '-/tagspaces.namespace';
 import { CommonLocation } from '-/utils/CommonLocation';
@@ -1314,31 +1312,48 @@ export function selectDirectoryDialog(): Promise<any> {
   return Promise.reject(new Error('selectDirectoryDialog: not implemented'));
 }
 
-/** Electron only: lists the files of a local folder, see `folderListing.ts` */
-export function listFolderForUpload(
-  folderPath: string,
-  options: FolderUploadOptions,
-): Promise<FolderListing> {
-  if (AppConfig.isElectron) {
-    return window.electronIO.ipcRenderer.invoke(
-      'listFolderForUpload',
-      folderPath,
-      options,
-    );
-  }
-  return Promise.reject(new Error('listFolderForUpload: not implemented'));
+/** Electron only: a folder on the disk, it needs no location containing it */
+export function getLocalFolder(folderPath: string): UploadFolder {
+  return {
+    path: folderPath,
+    list: (options) =>
+      window.electronIO.ipcRenderer.invoke(
+        'listFolderForUpload',
+        folderPath,
+        options,
+      ),
+    readFile: (path) =>
+      window.electronIO.ipcRenderer.invoke(
+        'getFileContentPromise',
+        path,
+        'arraybuffer',
+      ),
+  };
 }
 
-/** Electron only: reads a local file, it needs no location containing it */
-export function readLocalFile(filePath: string): Promise<Uint8Array> {
+/**
+ * Lets the user select a folder to upload (Electron and web). Resolves with
+ * undefined if nothing is selected.
+ */
+export async function selectUploadFolder(): Promise<UploadFolder | undefined> {
   if (AppConfig.isElectron) {
-    return window.electronIO.ipcRenderer.invoke(
-      'getFileContentPromise',
-      filePath,
-      'arraybuffer',
-    );
+    const paths = await selectDirectoryDialog();
+    return paths?.length > 0 ? getLocalFolder(paths[0]) : undefined;
   }
-  return Promise.reject(new Error('readLocalFile: not implemented'));
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.webkitdirectory = true;
+    input.style.display = 'none';
+    const finish = () => {
+      input.remove();
+      resolve(getSelectedFolder(Array.from(input.files ?? [])));
+    };
+    input.addEventListener('change', finish);
+    input.addEventListener('cancel', finish);
+    document.body.appendChild(input);
+    input.click();
+  });
 }
 
 /**

@@ -94,7 +94,8 @@ function MoveCopyFilesDialog(props: Props) {
 
   const [ignored, forceUpdate] = useReducer((x: number) => x + 1, 0, undefined);
 
-  const sourceLocation = findLocation();
+  // files dropped from outside are not in the opened location
+  const sourceLocation = skipTargetPicker ? undefined : findLocation();
   const [activeTargetLocationId, setActiveTargetLocationId] = useState<
     string | undefined
   >(targetLocationId || sourceLocation?.uuid);
@@ -192,10 +193,14 @@ function MoveCopyFilesDialog(props: Props) {
     selectedFileBytes > PROGRESS_DIALOG_BYTE_THRESHOLD;
 
   // Android can't move directories; if the selection includes dirs, force copy mode.
-  const moveDisallowed = AppConfig.isAndroid && selectedDirs.length > 0;
-  const [mode, setModeState] = useState<'move' | 'copy'>(
-    moveDisallowed ? 'copy' : lastMoveCopyMode,
+  // Moving deletes the source, so a read-only location allows only copying.
+  const moveDisallowed =
+    (AppConfig.isAndroid && selectedDirs.length > 0) ||
+    !!sourceLocation?.isReadOnly;
+  const [selectedMode, setModeState] = useState<'move' | 'copy'>(
+    lastMoveCopyMode,
   );
+  const mode = moveDisallowed ? 'copy' : selectedMode;
   const setMode = (next: 'move' | 'copy') => {
     setModeState(next);
     dispatch(SettingsActions.setLastMoveCopyMode(next));
@@ -534,49 +539,53 @@ function MoveCopyFilesDialog(props: Props) {
           rowGap: 1,
         }}
       >
-        <ToggleButtonGroup
-          value={mode}
-          exclusive
-          onChange={(_, next) => {
-            if (next) {
-              setMode(next);
-            }
-          }}
-          aria-label={t('core:copyMoveEntriesTitle')}
-          sx={{
-            borderRadius: AppConfig.defaultCSSRadius,
-            '& .MuiToggleButton-root': {
-              // Align toggle button height with the adjacent TsButton small size.
-              padding: '3px 11px',
-              '&:first-of-type': {
-                borderTopLeftRadius: AppConfig.defaultCSSRadius,
-                borderBottomLeftRadius: AppConfig.defaultCSSRadius,
-              },
-              '&:last-of-type': {
-                borderTopRightRadius: AppConfig.defaultCSSRadius,
-                borderBottomRightRadius: AppConfig.defaultCSSRadius,
-              },
-            },
-          }}
+        <TsTooltip
+          title={sourceLocation?.isReadOnly ? t('core:locationIsReadOnly') : ''}
         >
-          <TsToggleButton
-            value="move"
-            data-tid="mcfModeMove"
-            disabled={moveDisallowed}
-            sx={{ gap: mode === 'move' ? 0.5 : 0 }}
+          <ToggleButtonGroup
+            value={mode}
+            exclusive
+            onChange={(_, next) => {
+              if (next) {
+                setMode(next);
+              }
+            }}
+            aria-label={t('core:copyMoveEntriesTitle')}
+            sx={{
+              borderRadius: AppConfig.defaultCSSRadius,
+              '& .MuiToggleButton-root': {
+                // Align toggle button height with the adjacent TsButton small size.
+                padding: '3px 11px',
+                '&:first-of-type': {
+                  borderTopLeftRadius: AppConfig.defaultCSSRadius,
+                  borderBottomLeftRadius: AppConfig.defaultCSSRadius,
+                },
+                '&:last-of-type': {
+                  borderTopRightRadius: AppConfig.defaultCSSRadius,
+                  borderBottomRightRadius: AppConfig.defaultCSSRadius,
+                },
+              },
+            }}
           >
-            {mode === 'move' && <CheckIcon sx={{ fontSize: '1rem' }} />}
-            {t('core:moveEntriesButton')}
-          </TsToggleButton>
-          <TsToggleButton
-            value="copy"
-            data-tid="mcfModeCopy"
-            sx={{ gap: mode === 'copy' ? 0.5 : 0 }}
-          >
-            {mode === 'copy' && <CheckIcon sx={{ fontSize: '1rem' }} />}
-            {t('core:copyEntriesButton')}
-          </TsToggleButton>
-        </ToggleButtonGroup>
+            <TsToggleButton
+              value="move"
+              data-tid="mcfModeMove"
+              disabled={moveDisallowed}
+              sx={{ gap: mode === 'move' ? 0.5 : 0 }}
+            >
+              {mode === 'move' && <CheckIcon sx={{ fontSize: '1rem' }} />}
+              {t('core:moveEntriesButton')}
+            </TsToggleButton>
+            <TsToggleButton
+              value="copy"
+              data-tid="mcfModeCopy"
+              sx={{ gap: mode === 'copy' ? 0.5 : 0 }}
+            >
+              {mode === 'copy' && <CheckIcon sx={{ fontSize: '1rem' }} />}
+              {t('core:copyEntriesButton')}
+            </TsToggleButton>
+          </ToggleButtonGroup>
+        </TsTooltip>
         <Stack direction="row" spacing={1}>
           <TsButton data-tid="closeMoveCopyDialog" onClick={() => onClose()}>
             {t('core:cancel')}

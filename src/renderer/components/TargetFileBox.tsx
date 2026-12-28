@@ -26,7 +26,10 @@ import { useFileUploadContext } from '-/hooks/useFileUploadContext';
 import { useIOActionsContext } from '-/hooks/useIOActionsContext';
 import { useNotificationContext } from '-/hooks/useNotificationContext';
 import { actions as AppActions, AppDispatch } from '-/reducers/app';
+import { getLocalFolder } from '-/services/utils-io';
 import { TS } from '-/tagspaces.namespace';
+import { getDroppedEntries, getDroppedFolder } from '-/utils/browserFolder';
+import type { UploadFolder } from '-/utils/folderUpload';
 import { alpha, useTheme } from '@mui/material/styles';
 import { extractFileExtension } from '@tagspaces/tagspaces-common/paths';
 import { getUuid } from '@tagspaces/tagspaces-common/utils-io';
@@ -65,7 +68,8 @@ function TargetFileBox(props: Props) {
   const { openMoveCopyFilesDialog } = useMenuContext();
   //const ref = useRef<HTMLDivElement>(null);
   const { children, accepts, directoryPath, style, locationId } = props;
-  const dirPath = directoryPath ? directoryPath : currentDirectoryPath;
+  // the path of a location is empty if it shows the whole bucket
+  const dirPath = directoryPath || (locationId ? '' : currentDirectoryPath);
 
   const onUploadProgress = (progress, abort, fileName) => {
     dispatch(AppActions.onUploadProgress(progress, abort, fileName));
@@ -75,10 +79,6 @@ function TargetFileBox(props: Props) {
     files: Array<File>,
     targetLocation: CommonLocation,
   ) => {
-    if (targetLocation?.isReadOnly) {
-      showNotification(t('core:dndDisabledReadOnlyMode'), 'error', true);
-      return Promise.reject(t('core:dndDisabledReadOnlyMode'));
-    }
     if (files) {
       console.log('Dropped files: ' + JSON.stringify(files));
       if (dirPath === undefined) {
@@ -131,29 +131,44 @@ function TargetFileBox(props: Props) {
     return Promise.reject(new Error('on files'));
   };
 
+  /** Finds the folders in the dropped files, undefined stands for a file */
+  async function findFolders(
+    files: Array<File>,
+    items: DataTransferItemList,
+  ): Promise<(UploadFolder | undefined)[]> {
+    if (AppConfig.isElectron) {
+      return Promise.all(
+        files.map((file) =>
+          window.electronIO.ipcRenderer
+            .invoke('isDirectory', file.path)
+            .then((isDir) => (isDir ? getLocalFolder(file.path) : undefined))
+            .catch(() => undefined),
+        ),
+      );
+    }
+    return getDroppedEntries(items).map((entry) =>
+      entry?.isDirectory
+        ? getDroppedFolder(entry as FileSystemDirectoryEntry)
+        : undefined,
+    );
+  }
+
   /** S3 only: dropped folders are uploaded separately from the files */
   async function handleCloudDrop(
     files: Array<File>,
+    items: DataTransferItemList,
     targetLocation: CommonLocation,
   ) {
-    const isDir: boolean[] =
-      AppConfig.isElectron && targetLocation?.haveObjectStoreSupport()
-        ? await Promise.all(
-            files.map((file) =>
-              window.electronIO.ipcRenderer
-                .invoke('isDirectory', file.path)
-                .catch(() => false),
-            ),
-          )
-        : [];
-    const folders = files.filter((_, i) => isDir[i]);
-    const onlyFiles = files.filter((_, i) => !isDir[i]);
+    const found = targetLocation?.haveObjectStoreSupport()
+      ? await findFolders(files, items)
+      : [];
+    const folders = found.filter(Boolean);
+    const onlyFiles = files.filter((_, i) => !found[i]);
     if (folders.length > 0) {
       openFolderUpload(
-        // the path of a location is empty if it shows the whole bucket
-        directoryPath || (locationId ? '' : currentDirectoryPath),
+        dirPath,
         targetLocation.uuid,
-        folders.map((folder) => folder.path),
+        folders,
         onlyFiles.length > 0,
       );
     }
@@ -197,7 +212,7 @@ function TargetFileBox(props: Props) {
   const [collectedProps, drop] = useDrop<DragItem, unknown, DragProps>(
     () => ({
       accept: accepts,
-      drop: ({ files }, m) => {
+      drop: ({ files, items }, m) => {
         const didDrop = m.didDrop();
         if (didDrop) {
           return;
@@ -213,6 +228,10 @@ function TargetFileBox(props: Props) {
             });
           }
           const targetLocation = findLocation(locationId);
+          if (targetLocation?.isReadOnly) {
+            showNotification(t('core:dndDisabledReadOnlyMode'), 'error', true);
+            return;
+          }
           if (
             AppConfig.isElectron &&
             !targetLocation.haveObjectStoreSupport() &&
@@ -220,7 +239,7 @@ function TargetFileBox(props: Props) {
           ) {
             return openDropChoiceDialog(files, dirPath, targetLocation.uuid);
           } else {
-            return handleCloudDrop(files, targetLocation);
+            return handleCloudDrop(files, items, targetLocation);
           }
         }
       },

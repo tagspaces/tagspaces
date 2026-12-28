@@ -9,6 +9,7 @@
 
 import AppConfig from '-/AppConfig';
 import { TS } from '-/tagspaces.namespace';
+import { FolderListing, FolderUploadOptions } from '-/utils/folderListing';
 import { runConcurrent } from '-/utils/runConcurrent';
 import { loadJSONString } from '@tagspaces/tagspaces-common/utils-io';
 import { getMetaFileLocationForFile } from '@tagspaces/tagspaces-common/paths';
@@ -16,7 +17,16 @@ import { getMetaFileLocationForFile } from '@tagspaces/tagspaces-common/paths';
 /** Every running upload holds the whole file in memory */
 const UPLOAD_CONCURRENCY = 4;
 
-export type FolderUploadFile = { path: string; relPath: string; size: number };
+/** A folder on the device of the user, however the platform gives access to it */
+export type UploadFolder = {
+  /** shown to the user, in a browser it is only the name */
+  path: string;
+  list: (options: FolderUploadOptions) => Promise<FolderListing>;
+  /** @param path - from the listing */
+  readFile: (path: string) => Promise<Uint8Array>;
+};
+
+export type FolderUploadFile = FolderListing['files'][number];
 
 export type FolderUploadResult = {
   uploaded: TS.FileSystemEntry[];
@@ -32,7 +42,7 @@ type FolderUploadParams = {
   files: FolderUploadFile[];
   /** object key of the folder that gets the files */
   targetDir: string;
-  readFile: (localPath: string) => Promise<Uint8Array>;
+  readFile: UploadFolder['readFile'];
   fileExists: (key: string) => Promise<boolean>;
   saveFile: (
     key: string,

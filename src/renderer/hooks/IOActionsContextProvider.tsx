@@ -16,7 +16,6 @@
  *
  */
 
-import type { FolderUploadOptions } from '../../main/folderListing';
 import AppConfig from '-/AppConfig';
 import { useCurrentLocationContext } from '-/hooks/useCurrentLocationContext';
 import { useDirectoryContentContext } from '-/hooks/useDirectoryContentContext';
@@ -44,11 +43,9 @@ import {
 import {
   cleanMetaData,
   downloadFile,
-  listFolderForUpload,
   mergeFsEntryMeta,
   openDirectoryMessage,
   openFileMessage,
-  readLocalFile,
   runConcurrent,
 } from '-/services/utils-io';
 import {
@@ -65,11 +62,13 @@ import {
   toggleColumn,
   withDefaultColumns,
 } from '-/utils/folderColumns';
+import type { FolderListing, FolderUploadOptions } from '-/utils/folderListing';
 import {
   isExistingFile,
   isInMetaFolder,
   joinObjectKey,
   uploadFolderFiles,
+  type UploadFolder,
 } from '-/utils/folderUpload';
 import { loadEntryMeta } from '-/utils/storedMeta';
 import { formatDateTime4Tag } from '@tagspaces/tagspaces-common/misc';
@@ -179,7 +178,7 @@ type IOActionsContextData = {
     sourceLocationId?: string,
   ) => Promise<TS.FileSystemEntry[]>;
   uploadFolder: (
-    localPath: string,
+    folder: UploadFolder,
     targetPath: string,
     options: FolderUploadOptions,
     targetLocationId?: string,
@@ -1329,6 +1328,11 @@ export const IOActionsContextProvider = ({
       }
     });
   }
+  /** Changes in other locations must not be shown in the opened one */
+  function isLocationOpened(locationId?: string): boolean {
+    return findLocation(locationId)?.uuid === findLocation()?.uuid;
+  }
+
   /**
    * with HTML5 Files API
    * @param files
@@ -1376,6 +1380,10 @@ export const IOActionsContextProvider = ({
       );
     }
 
+    // the files can be dropped on another location than the opened one
+    const targetLocation = findLocation(targetLocationId);
+    const isTargetOpened = isLocationOpened(targetLocationId);
+
     // FileReader path (web / Capacitor): resolve each file's final target
     // path up front — the same key the upload later reports progress under —
     // and pre-register the dialog rows with it. Keying the pre-registration
@@ -1390,9 +1398,9 @@ export const IOActionsContextProvider = ({
         fileName = decodeURIComponent(file.name);
       } catch (ex) {}
       const buildPath = (name: string) => {
-        let p = joinPaths(currentLocation?.getDirSeparator(), targetPath, name);
+        let p = joinPaths(targetLocation?.getDirSeparator(), targetPath, name);
         if (
-          currentLocation?.haveObjectStoreSupport() &&
+          targetLocation?.haveObjectStoreSupport() &&
           (p.startsWith('\\') || p.startsWith('/'))
         ) {
           p = p.substr(1);
@@ -1419,7 +1427,7 @@ export const IOActionsContextProvider = ({
               fileName,
               [formatDateTime4Tag(stamp, true)],
               tagDelimiter,
-              currentLocation?.getDirSeparator(),
+              targetLocation?.getDirSeparator(),
               ' ', // space before the [tag] container → "name [tag].ext"
               true, // place the tag at the end of the filename
             ),
@@ -1449,12 +1457,20 @@ export const IOActionsContextProvider = ({
         reader.onload = async (event: any) => {
           await readerLoaded(event, inx, targetFilePaths[inx]);
         };
+        // e.g. the file is deleted or it is a folder: go on with the next one
+        reader.onerror = async () => {
+          console.error('Reading ' + file.name + ' failed', reader.error);
+          const message = 'Importing file ' + file.name + ' failed.';
+          showNotification(message, 'error', true);
+          dispatch(AppActions.setProgress(targetFilePaths[inx], -1, message));
+          await loadNext(inx);
+        };
         reader.readAsArrayBuffer(file);
       }
 
       async function readerLoaded(event, index, fileTargetPath) {
         const entryProps =
-          await currentLocation.getPropertiesPromise(fileTargetPath);
+          await targetLocation.getPropertiesPromise(fileTargetPath);
         if (entryProps) {
           showNotification(
             'File with the same name already exist, importing skipped!',
@@ -1471,37 +1487,37 @@ export const IOActionsContextProvider = ({
             : event.target.result;
           try {
             const fsEntry: TS.FileSystemEntry = await saveBinaryFilePromise(
-              { path: fileTargetPath },
+              { path: fileTargetPath, locationID: targetLocation?.uuid },
               new Uint8Array(result),
               true,
               onUploadProgress,
+              isTargetOpened,
             );
             if (fsEntry) {
               // Generate Thumbnail
-              const url =
-                await currentLocation.getURLforPathInt(fileTargetPath);
+              const url = await targetLocation.getURLforPathInt(fileTargetPath);
               const thumbPath = await generateThumbnailPromise(
                 url,
                 fsEntry.size,
-                currentLocation.loadTextFilePromise,
-                currentLocation.getFileContentPromise,
-                currentLocation.getThumbPath,
-                currentLocation?.getDirSeparator(),
+                targetLocation.loadTextFilePromise,
+                targetLocation.getFileContentPromise,
+                targetLocation.getThumbPath,
+                targetLocation?.getDirSeparator(),
               )
                 .then((dataURL) => {
                   if (dataURL && dataURL.length > 6) {
                     const fileContent = base64ToUint8Array(dataURL);
                     const thumbPath = getThumbFileLocationForFile(
                       fileTargetPath,
-                      currentLocation?.getDirSeparator(),
+                      targetLocation?.getDirSeparator(),
                       false,
                     );
                     return saveBinaryFilePromise(
-                      { path: thumbPath },
+                      { path: thumbPath, locationID: targetLocation?.uuid },
                       fileContent,
                       true,
                       undefined,
-                      'upload',
+                      isTargetOpened ? 'upload' : false,
                     ).then(() => thumbPath);
                   }
                   return undefined;
@@ -1511,7 +1527,7 @@ export const IOActionsContextProvider = ({
                 });
               if (thumbPath) {
                 const tmbPath =
-                  await currentLocation.getURLforPathInt(thumbPath);
+                  await targetLocation.getURLforPathInt(thumbPath);
                 fsEntry.meta = {
                   ...fsEntry.meta,
                   thumbPath: tmbPath,
@@ -1525,17 +1541,19 @@ export const IOActionsContextProvider = ({
               // imported files were written to disk but never appeared until a
               // manual reload — making import look broken (notably on the iOS
               // App Documents location at "/").
-              setReflectActions({
-                action: 'add',
-                entry: fsEntry,
-                open: false,
-                source: 'upload',
-              });
+              if (isTargetOpened) {
+                setReflectActions({
+                  action: 'add',
+                  entry: fsEntry,
+                  open: false,
+                  source: 'upload',
+                });
+              }
               showNotification(
                 t('core:fileImportedSuccess', {
                   path: extractFileName(
                     fileTargetPath,
-                    currentLocation?.getDirSeparator(),
+                    targetLocation?.getDirSeparator(),
                   ),
                 }),
                 'default',
@@ -1554,6 +1572,10 @@ export const IOActionsContextProvider = ({
           }
         }
 
+        await loadNext(index);
+      }
+
+      async function loadNext(index) {
         // If there's a file left to load
         if (index < files.length - 1) {
           // Load the next file
@@ -1683,7 +1705,7 @@ export const IOActionsContextProvider = ({
       sourceLocationId,
       true,
     ).then((entries) => {
-      if (entries && entries.length > 0) {
+      if (entries?.length > 0 && isLocationOpened(targetLocationId)) {
         const filePaths = entries.map((entry) => {
           return getFileLocationFromMetaFile(entry.path);
         });
@@ -1729,10 +1751,11 @@ export const IOActionsContextProvider = ({
     targetLocationId: string = undefined,
     sourceLocationId: string = undefined,
   ): Promise<TS.FileSystemEntry[]> {
+    const targetLocation = findLocation(targetLocationId);
     const uploadJobs: job[] = [];
     paths.map((path) => {
       let target = joinPaths(
-        currentLocation?.getDirSeparator(),
+        targetLocation?.getDirSeparator(),
         targetPath,
         extractFileName(path, AppConfig.dirSeparator),
       );
@@ -1747,7 +1770,7 @@ export const IOActionsContextProvider = ({
           src: getMetaFileLocationForFile(path, AppConfig.dirSeparator),
           dst: getMetaFileLocationForFile(
             target,
-            currentLocation?.getDirSeparator(),
+            targetLocation?.getDirSeparator(),
           ),
           type: 'meta',
         });
@@ -1757,7 +1780,7 @@ export const IOActionsContextProvider = ({
           src: getThumbFileLocationForFile(path, AppConfig.dirSeparator, false),
           dst: getThumbFileLocationForFile(
             target,
-            currentLocation?.getDirSeparator(),
+            targetLocation?.getDirSeparator(),
             false,
           ),
           type: 'thumb',
@@ -1773,6 +1796,9 @@ export const IOActionsContextProvider = ({
       targetLocationId,
       sourceLocationId,
     ).then((entries) => {
+      if (!isLocationOpened(targetLocationId)) {
+        return entries;
+      }
       const reflectActions: TS.EditAction[] = entries.map((entry) => ({
         action: 'add',
         entry: entry,
@@ -1785,16 +1811,16 @@ export const IOActionsContextProvider = ({
   }
 
   /**
-   * Uploads a local folder with its subfolders to an S3 location (Electron
-   * only). Existing files are kept: a folder with the same name is merged.
-   * @param localPath
+   * Uploads a folder with its subfolders to an S3 location (Electron and
+   * web). Existing files are kept: a folder with the same name is merged.
+   * @param folder
    * @param targetPath - the folder in which the uploaded one will be placed
    * @param options - what to upload from the .ts folders
    * @param targetLocationId
    * @returns true if everything is uploaded or was already there
    */
   async function uploadFolder(
-    localPath: string,
+    folder: UploadFolder,
     targetPath: string,
     options: FolderUploadOptions,
     targetLocationId: string = undefined,
@@ -1809,13 +1835,13 @@ export const IOActionsContextProvider = ({
       return false;
     }
 
-    let listing: Awaited<ReturnType<typeof listFolderForUpload>>;
+    let listing: FolderListing;
     try {
-      listing = await listFolderForUpload(localPath, options);
+      listing = await folder.list(options);
     } catch (e) {
-      console.error('Listing ' + localPath + ' failed', e);
+      console.error('Listing ' + folder.path + ' failed', e);
       showNotification(
-        t('core:uploadFolderFailed', { folderName: localPath }),
+        t('core:uploadFolderFailed', { folderName: folder.path }),
         'error',
         false,
       );
@@ -1833,7 +1859,7 @@ export const IOActionsContextProvider = ({
     const { uploaded, skipped, failed, cancelled } = await uploadFolderFiles({
       files: listing.files,
       targetDir: folderKey,
-      readFile: readLocalFile,
+      readFile: folder.readFile,
       fileExists: (key) =>
         targetLocation.getPropertiesPromise(key).then(isExistingFile),
       saveFile: (key, content, onProgress) =>
@@ -1872,7 +1898,7 @@ export const IOActionsContextProvider = ({
     // the user may have changed the location during the upload
     if (
       (uploaded.length > 0 || foldersCreated) &&
-      findLocation()?.uuid === targetLocation.uuid
+      isLocationOpened(targetLocation.uuid)
     ) {
       const folderEntry = await getAllPropertiesPromise(
         folderKey + '/',

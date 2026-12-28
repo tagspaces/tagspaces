@@ -133,9 +133,9 @@ function getS3File(filePath) {
 }
 
 /** Sorted keys of all objects starting with the prefix */
-async function listS3Keys(prefix) {
+async function listS3Keys(prefix, bucket = bucketName) {
   const data = await getS3Client().send(
-    new ListObjectsV2Command({ Bucket: bucketName, Prefix: prefix }),
+    new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix }),
   );
   return (data.Contents || []).map((o) => o.Key).sort();
 }

@@ -64,8 +64,12 @@ export function computeMoveCopyValidity({
     return { disabled: true, reason: 'no-target' };
   }
 
-  // Read-only destination — always disabled.
-  if (targetLocation.isReadOnly) {
+  // Read-only destination, or a move which deletes from a read-only source
+  // (the target location carries it out, so nothing else would stop it).
+  if (
+    targetLocation.isReadOnly ||
+    (mode === 'move' && sourceLocation?.isReadOnly)
+  ) {
     return { disabled: true, reason: 'readonly' };
   }
 

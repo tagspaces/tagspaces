@@ -16,12 +16,12 @@
  *
  */
 
-import type { FolderUploadOptions } from '../../../main/folderListing';
 import DraggablePaper from '-/components/DraggablePaper';
 import TsButton from '-/components/TsButton';
 import TsSwitch from '-/components/TsSwitch';
 import TsDialogActions from '-/components/dialogs/components/TsDialogActions';
 import TsDialogTitle from '-/components/dialogs/components/TsDialogTitle';
+import type { FolderUploadOptions } from '-/utils/folderListing';
 import Dialog from '@mui/material/Dialog';
 import DialogContent from '@mui/material/DialogContent';
 import FormControlLabel from '@mui/material/FormControlLabel';
@@ -31,7 +31,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface Props {
-  /** local paths of the folders to upload */
+  /** the folders to upload, in a browser only their names are known */
   folderPaths: string[];
   onClose: () => void;
   onConfirm: (options: FolderUploadOptions) => void;

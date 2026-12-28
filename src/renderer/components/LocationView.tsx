@@ -41,6 +41,7 @@ import { useIOActionsContext } from '-/hooks/useIOActionsContext';
 import { useNotificationContext } from '-/hooks/useNotificationContext';
 import { usePerspectiveActionsContext } from '-/hooks/usePerspectiveActionsContext';
 import { useSelectedEntriesContext } from '-/hooks/useSelectedEntriesContext';
+import { getLocalFolder } from '-/services/utils-io';
 import { TS } from '-/tagspaces.namespace';
 import { CommonLocation } from '-/utils/CommonLocation';
 import { Badge, Box, ListItemText } from '@mui/material';
@@ -180,12 +181,14 @@ function LocationView(props: Props) {
           arrFiles.push(entry);
         }
 
-        if (currentLocation?.isReadOnly) {
+        const itemLocation = item.targetLocation;
+        const targetLocation = findLocation(itemLocation?.locationID);
+        // copying from a read-only location is possible, moving is disabled in
+        // the dialog
+        if (targetLocation?.isReadOnly) {
           showNotification(t('core:dndDisabledReadOnlyMode'), 'error', true);
           return;
         }
-        const itemLocation = item.targetLocation;
-        const targetLocation = findLocation(itemLocation?.locationID);
         let targetPath = itemLocation ? itemLocation.path || '' : undefined;
         if (targetPath === undefined) {
           targetPath = item.targetPath;
@@ -207,7 +210,7 @@ function LocationView(props: Props) {
               openFolderUpload(
                 targetPath,
                 targetLocation.uuid,
-                folders.map((folder) => folder.path),
+                folders.map((folder) => getLocalFolder(folder.path)),
                 arrFiles.length > 0,
               );
               if (arrFiles.length === 0) {
@@ -338,7 +341,7 @@ function LocationView(props: Props) {
       <TargetFileBox
         accepts={[FILE]}
         directoryPath={location.path}
-        locationId={location.uuid}
+        locationId={location.locationID}
       >
         <CustomDragLayer />
         <ListItem

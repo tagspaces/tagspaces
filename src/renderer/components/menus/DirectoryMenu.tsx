@@ -397,7 +397,7 @@ function DirectoryMenu(props: Props) {
         openInNewWindow,
         changeFolderThumbnail,
         changeFolderBackground,
-        AppConfig.isElectron && currentLocation?.haveObjectStoreSupport()
+        !AppConfig.isNativeMobile && currentLocation?.haveObjectStoreSupport()
           ? uploadFolder
           : undefined,
       );

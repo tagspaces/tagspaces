@@ -1116,12 +1116,39 @@ export async function checkSettings(
   await clickOn('[data-tid=closeSettingsDialog]');
 }
 
+/** Drops files and folders from outside of the app, as the file manager does */
+export async function dropFromOutside(selector, files) {
+  const target = global.client.locator(selector);
+  await target.scrollIntoViewIfNeeded();
+  const box = await target.boundingBox();
+  const session = await global.client.context().newCDPSession(global.client);
+  for (const type of ['dragEnter', 'dragOver', 'drop']) {
+    await session.send('Input.dispatchDragEvent', {
+      type,
+      x: box.x + box.width / 2,
+      y: box.y + box.height / 2,
+      data: { items: [], files, dragOperationsMask: 1 },
+    });
+  }
+}
+
 export async function dnd(originSelector, destinationSelector) {
   const source = global.client.locator(originSelector);
   const target = global.client.locator(destinationSelector);
   // with a single move the release can come before the browser has accepted
   // the drop, which a hand cannot do
   await source.dragTo(target, { steps: 10 });
+}
+
+/**
+ * Repeats a drag until the app reacts to it: a drag can get lost, e.g. if the
+ * dragged element is redrawn at that moment
+ */
+export async function dropUntilVisible(drop, locator) {
+  await expect(async () => {
+    await drop();
+    await expect(locator).toBeVisible({ timeout: 3000 });
+  }).toPass({ timeout: 30000 });
 }
 
 /*export async function dragDrop(originSelector, destinationSelector) {

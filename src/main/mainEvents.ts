@@ -40,7 +40,8 @@ import {
   postRequest,
 } from './util';
 import { removeExternalExtension } from './extension-utils';
-import { type FolderUploadOptions, listFolderForUpload } from './folderListing';
+import type { FolderUploadOptions } from '../renderer/utils/folderListing';
+import { listFolderForUpload } from './folderListing';
 import { readMacOSTags } from './macUserTags';
 import { isExternalUrlAllowed, isHttpUrl } from './url-utils';
 import os from 'os';

@@ -16,7 +16,6 @@
  *
  */
 
-import type { FolderUploadOptions } from '../../main/folderListing';
 import FileUploadContainer, {
   FileUploadContainerRef,
 } from '-/components/FileUploadContainer';
@@ -25,13 +24,15 @@ import { useCurrentLocationContext } from '-/hooks/useCurrentLocationContext';
 import { useIOActionsContext } from '-/hooks/useIOActionsContext';
 import { useNotificationContext } from '-/hooks/useNotificationContext';
 import { actions as AppActions, getProgress } from '-/reducers/app';
-import { selectDirectoryDialog } from '-/services/utils-io';
+import { selectUploadFolder } from '-/services/utils-io';
+import type { FolderUploadOptions } from '-/utils/folderListing';
+import type { UploadFolder } from '-/utils/folderUpload';
 import React, { createContext, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStore } from 'react-redux';
 
 type FolderUpload = {
-  folderPaths: string[];
+  folders: UploadFolder[];
   targetPath: string;
   locationId?: string;
   keepProgress?: boolean;
@@ -42,14 +43,14 @@ type FileUploadContextData = {
   openCameraCapture: (dPath: string) => void;
   /**
    * Asks how to upload local folders to an S3 location and uploads them
-   * (Electron only). Without `folderPaths` the user selects a folder first.
+   * (Electron and web). Without `folders` the user selects a folder first.
    * `keepProgress`: files dropped together with the folders are uploaded too,
    * do not clear their progress and the offer to transfer their sidecar files.
    */
   openFolderUpload: (
     targetPath: string,
     locationId?: string,
-    folderPaths?: string[],
+    folders?: UploadFolder[],
     keepProgress?: boolean,
   ) => void;
   uploadMeta: () => void;
@@ -93,17 +94,21 @@ export const FileUploadContextProvider = ({
   async function openFolderUpload(
     targetPath: string,
     locationId?: string,
-    folderPaths?: string[],
+    folders?: UploadFolder[],
     keepProgress = false,
   ) {
     if (findLocation(locationId)?.isReadOnly) {
       showNotification(t('core:dndDisabledReadOnlyMode'), 'error', true);
       return;
     }
-    const paths = folderPaths || (await selectDirectoryDialog());
-    if (paths && paths.length > 0) {
+    let selected = folders;
+    if (!selected) {
+      const folder = await selectUploadFolder();
+      selected = folder ? [folder] : [];
+    }
+    if (selected.length > 0) {
       setFolderUpload({
-        folderPaths: paths,
+        folders: selected,
         targetPath,
         locationId,
         keepProgress,
@@ -112,7 +117,7 @@ export const FileUploadContextProvider = ({
   }
 
   async function startFolderUpload(options: FolderUploadOptions) {
-    const { folderPaths, targetPath, locationId, keepProgress } = folderUpload;
+    const { folders, targetPath, locationId, keepProgress } = folderUpload;
     // keep the rows of uploads that are still running
     const isUploading = getProgress(store.getState())?.some(
       (p) => p.progress > -1 && p.progress < 100,
@@ -122,8 +127,8 @@ export const FileUploadContextProvider = ({
       // it belongs to the files of an earlier upload
       setMetaUpload(undefined);
     }
-    for (const folderPath of folderPaths) {
-      await uploadFolder(folderPath, targetPath, options, locationId);
+    for (const folder of folders) {
+      await uploadFolder(folder, targetPath, options, locationId);
     }
   }
 
@@ -154,7 +159,7 @@ export const FileUploadContextProvider = ({
       <FileUploadContainer ref={fileUploadContainerRef} />
       {folderUpload && (
         <UploadFolderDialog
-          folderPaths={folderUpload.folderPaths}
+          folderPaths={folderUpload.folders.map((folder) => folder.path)}
           onClose={() => setFolderUpload(undefined)}
           onConfirm={startFolderUpload}
         />

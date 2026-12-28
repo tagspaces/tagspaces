@@ -20,6 +20,7 @@ export async function createS3Location(
   isDefault = false,
   fullTextIndexing = false,
   isReadOnly = false,
+  bucketName = 'supported-filestypes',
 ) {
   const lastLocationTID = await getPwLocationTid(-1);
   // Check if location not exist (from extconfig.js)
@@ -33,7 +34,7 @@ export async function createS3Location(
     await setInputValue('[data-tid=locationPath] input', locationPath);
     await setInputValue('[data-tid=accessKeyId] input', 'test');
     await setInputValue('[data-tid=secretAccessKey] input', 'test');
-    await setInputValue('[data-tid=bucketName] input', 'supported-filestypes');
+    await setInputValue('[data-tid=bucketName] input', bucketName);
     await setInputValue('[data-tid=endpointURL] input', 'http://localhost:4569');
 
     // Expand the Advanced accordion if either isDefault or isReadOnly
@@ -67,6 +68,7 @@ export async function createPwLocation(
   locationName,
   isDefault = false,
   fullTextIndexing = false,
+  isReadOnly = false,
 ) {
   const lastLocationTID = await getPwLocationTid(-1);
   // Check if location not exist (from extconfig.js)
@@ -84,6 +86,14 @@ export async function createPwLocation(
     }
     if (fullTextIndexing) {
       await global.client.check('[data-tid=changeFullTextIndex] input');
+    }
+    if (isReadOnly) {
+      await clickOn('[data-tid=switchAdvancedModeTID]');
+      await global.client.waitForSelector(
+        '[data-tid=changeReadOnlyMode] input',
+        { state: 'visible', timeout: 5000 },
+      );
+      await global.client.check('[data-tid=changeReadOnlyMode] input');
     }
     await global.client.click('[data-tid=confirmLocationCreation]');
   }
