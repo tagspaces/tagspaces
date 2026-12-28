@@ -54,6 +54,7 @@ import { useNewFileDialogContext } from '-/components/dialogs/hooks/useNewFileDi
 import { useNewAudioDialogContext } from '-/components/dialogs/hooks/useNewAudioDialogContext';
 import { useProTeaserDialogContext } from '-/components/dialogs/hooks/useProTeaserDialogContext';
 import { useDeleteMultipleEntriesDialogContext } from '-/components/dialogs/hooks/useDeleteMultipleEntriesDialogContext';
+import { useDownloadContext } from '-/hooks/useDownloadContext';
 import { useFileUploadContext } from '-/hooks/useFileUploadContext';
 import { TabNames } from '-/hooks/EntryPropsTabsContextProvider';
 import { useMenuContext } from '-/components/dialogs/hooks/useMenuContext';
@@ -91,6 +92,7 @@ function DirectoryMenu(props: Props) {
   const { showNotification } = useNotificationContext();
   const { openFileUpload, openCameraCapture, openFolderUpload } =
     useFileUploadContext();
+  const { openDownload } = useDownloadContext();
   const { openCreateDirectoryDialog } = useCreateDirectoryDialogContext();
   const {
     openDirectory,
@@ -277,6 +279,15 @@ function DirectoryMenu(props: Props) {
     openFolderUpload(directoryPath, currentLocation?.uuid);
   }
 
+  function downloadFolder() {
+    // the menu of the opened folder is not about the selected entries
+    openDownload(
+      selectedEntries.some((entry) => entry.path === directoryPath)
+        ? selectedEntries
+        : [currentLocation.toFsEntry(directoryPath, false)],
+    );
+  }
+
   // Android WebView's file chooser behind "Add files" can't open the camera,
   // so on Capacitor Android we offer a dedicated "Take picture" entry that
   // drives the native camera plugin and feeds the photo into the same upload
@@ -399,6 +410,9 @@ function DirectoryMenu(props: Props) {
         changeFolderBackground,
         !AppConfig.isNativeMobile && currentLocation?.haveObjectStoreSupport()
           ? uploadFolder
+          : undefined,
+        !AppConfig.isNativeMobile && currentLocation?.haveObjectStoreSupport()
+          ? downloadFolder
           : undefined,
       );
 

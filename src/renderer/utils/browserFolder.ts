@@ -7,7 +7,11 @@
  * published by the Free Software Foundation.
  */
 
-/** Folders the user dropped or selected in a browser, see `UploadFolder` */
+/**
+ * Folders the user dropped or selected in a browser, see `UploadFolder` and
+ * `DownloadFolder`
+ */
+import type { DownloadFolder } from '-/utils/cloudDownload';
 import { FolderEntry, FolderReader, listFolder } from '-/utils/folderListing';
 import { UploadFolder } from '-/utils/folderUpload';
 
@@ -111,4 +115,80 @@ export function getSelectedFolder(files: File[]): UploadFolder | undefined {
     list: async (relPath) => [...dirs.get(relPath).values()],
     getFile: async (relPath) => filesByPath.get(relPath),
   });
+}
+
+/** For a folder selected with `showDirectoryPicker` */
+export function getDownloadFolder(
+  root: FileSystemDirectoryHandle,
+): DownloadFolder {
+  async function getParent(relPath: string, create: boolean) {
+    const parts = relPath.split('/');
+    const name = parts.pop();
+    let dir = root;
+    for (const part of parts) {
+      dir = await dir.getDirectoryHandle(part, { create });
+    }
+    return { dir, name };
+  }
+
+  async function fileExists(relPath: string): Promise<boolean> {
+    try {
+      const { dir, name } = await getParent(relPath, false);
+      await dir.getFileHandle(name);
+      return true;
+    } catch (e) {
+      if (e.name === 'NotFoundError') {
+        return false;
+      }
+      throw e;
+    }
+  }
+
+  // a browser can not create a file only if it does not exist: without waiting
+  // two files with the same name (in another case) would overwrite each other
+  let lastCreation: Promise<unknown> = Promise.resolve();
+  function createFile(relPath: string) {
+    const creation = lastCreation.then(async () => {
+      if (await fileExists(relPath)) {
+        return undefined;
+      }
+      const { dir, name } = await getParent(relPath, true);
+      return {
+        dir,
+        name,
+        handle: await dir.getFileHandle(name, { create: true }),
+      };
+    });
+    lastCreation = creation.catch(() => undefined);
+    return creation;
+  }
+
+  return {
+    path: root.name,
+    fileExists,
+    saveFile: async (relPath, content) => {
+      const file = await createFile(relPath);
+      if (!file) {
+        return false;
+      }
+      try {
+        const stream = await file.handle.createWritable();
+        try {
+          await stream.write(content as Uint8Array<ArrayBuffer>);
+          await stream.close();
+        } catch (e) {
+          await stream.abort().catch(() => undefined);
+          throw e;
+        }
+      } catch (e) {
+        await file.dir.removeEntry(file.name).catch(() => undefined);
+        throw e;
+      }
+      return true;
+    },
+    createFolder: async (relPath) => {
+      const { dir, name } = await getParent(relPath, true);
+      return dir.getDirectoryHandle(name, { create: true });
+    },
+  };
 }

@@ -44,6 +44,7 @@ import MenuKeyBinding from '-/components/menus/MenuKeyBinding';
 import { TabNames } from '-/hooks/EntryPropsTabsContextProvider';
 import { useCurrentLocationContext } from '-/hooks/useCurrentLocationContext';
 import { useDirectoryContentContext } from '-/hooks/useDirectoryContentContext';
+import { useDownloadContext } from '-/hooks/useDownloadContext';
 import { useIOActionsContext } from '-/hooks/useIOActionsContext';
 import { useNotificationContext } from '-/hooks/useNotificationContext';
 import { useOpenedEntryContext } from '-/hooks/useOpenedEntryContext';
@@ -115,9 +116,9 @@ function FileMenu(props: Props) {
     openFileNatively,
     duplicateFile,
     setFolderBackgroundPromise,
-    downloadFsEntry,
     getMetadataID,
   } = useIOActionsContext();
+  const { openDownload } = useDownloadContext();
   const { openEntry, openedEntry, fileChanged } = useOpenedEntryContext();
   const { openDirectory, currentLocationPath, getAllPropertiesPromise } =
     useDirectoryContentContext();
@@ -710,38 +711,31 @@ function FileMenu(props: Props) {
         <ListItemText primary={t('core:copySharingLink')} />
       </MenuItem>,
     );
+  }
 
+  if (
+    selectedEntries.length === 1 ||
+    currentLocation?.haveObjectStoreSupport()
+  ) {
     menuItems.push(
       <MenuItem
         key="downloadFileUrl"
         data-tid="downloadFileUrlTID"
         onClick={() => {
-          if (selectedEntries && selectedEntries.length > 0) {
-            const fsEntry = selectedEntries[selectedEntries.length - 1];
-            currentLocation
-              .checkFileEncryptedPromise(fsEntry.path)
-              .then((encrypted) => {
-                downloadFsEntry({ ...fsEntry, isEncrypted: encrypted });
-              });
-          }
-          /*currentLocation
-            .getPropertiesPromise(selectedFilePath)
-            .then((fsEntry: TS.FileSystemEntry) => downloadFsEntry(fsEntry));*/
-          /*const downloadResult = downloadFile(
-            selectedFilePath,
-            downloadFileUrl.current,
-            currentLocation?.getDirSeparator(),
-          );
-          if (downloadResult === -1) {
-            showNotification(t('core:cantDownloadLocalFile'));
-          }*/
+          openDownload(selectedEntries);
           onClose();
         }}
       >
         <ListItemIcon>
           <DownloadIcon />
         </ListItemIcon>
-        <ListItemText primary={t('core:downloadFile')} />
+        <ListItemText
+          primary={t(
+            selectedEntries.length > 1
+              ? 'core:downloadFiles'
+              : 'core:downloadFile',
+          )}
+        />
       </MenuItem>,
     );
   }

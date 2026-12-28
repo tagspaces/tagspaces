@@ -30,15 +30,41 @@ import Typography from '@mui/material/Typography';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+const MODES = {
+  upload: {
+    tid: 'UploadFolder',
+    optionTid: 'uploadFolder',
+    title: 'core:uploadFolderTitle',
+    confirm: 'core:uploadFolderConfirm',
+    metaHelp: 'core:uploadFolderIncludeMetaHelp',
+  },
+  download: {
+    tid: 'Download',
+    optionTid: 'download',
+    title: 'core:downloadTitle',
+    confirm: 'core:downloadTitle',
+    metaHelp: 'core:downloadIncludeMetaHelp',
+  },
+};
+
+/** More of them would only push the options out of the dialog */
+const MAX_PATHS = 10;
+
 interface Props {
-  /** the folders to upload, in a browser only their names are known */
-  folderPaths: string[];
+  /** upload to S3 or download from it */
+  mode: keyof typeof MODES;
+  /** what is transferred, in a browser only the names are known */
+  paths: string[];
+  /** only folders have AI chats */
+  hasFolders: boolean;
   onClose: () => void;
   onConfirm: (options: FolderUploadOptions) => void;
 }
 
-function UploadFolderDialog(props: Props) {
-  const { folderPaths, onClose, onConfirm } = props;
+/** Asks what to transfer together with the files */
+function TransferDialog(props: Props) {
+  const { mode, paths, hasFolders, onClose, onConfirm } = props;
+  const { tid, optionTid, title, confirm, metaHelp } = MODES[mode];
   const { t } = useTranslation();
   const [includeMeta, setIncludeMeta] = useState<boolean>(true);
   // chats can be private, so nobody should share them by accident
@@ -55,20 +81,25 @@ function UploadFolderDialog(props: Props) {
       PaperComponent={DraggablePaper}
     >
       <TsDialogTitle
-        dialogTitle={t('core:uploadFolderTitle')}
-        closeButtonTestId="closeUploadFolderTID"
+        dialogTitle={t(title)}
+        closeButtonTestId={'close' + tid + 'TID'}
         onClose={onClose}
       />
       <DialogContent>
-        {folderPaths.map((folderPath) => (
+        {paths.slice(0, MAX_PATHS).map((path) => (
           <Typography
-            key={folderPath}
+            key={path}
             variant="body2"
             sx={{ wordBreak: 'break-word' }}
           >
-            {folderPath}
+            {path}
           </Typography>
         ))}
+        {paths.length > MAX_PATHS && (
+          <Typography variant="body2">
+            {'… +' + (paths.length - MAX_PATHS)}
+          </Typography>
+        )}
         <FormControlLabel
           labelPlacement="start"
           sx={{
@@ -79,7 +110,7 @@ function UploadFolderDialog(props: Props) {
           }}
           control={
             <TsSwitch
-              data-tid="uploadFolderIncludeMetaTID"
+              data-tid={optionTid + 'IncludeMetaTID'}
               name="includeMeta"
               checked={includeMeta}
               onChange={(event) => setIncludeMeta(event.target.checked)}
@@ -87,49 +118,53 @@ function UploadFolderDialog(props: Props) {
           }
           label={t('core:uploadFolderIncludeMeta')}
         />
-        <FormHelperText>{t('core:uploadFolderIncludeMetaHelp')}</FormHelperText>
-        <FormControlLabel
-          labelPlacement="start"
-          sx={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            marginLeft: 0,
-            marginTop: 1,
-          }}
-          control={
-            <TsSwitch
-              data-tid="uploadFolderIncludeAiChatTID"
-              name="includeAiChat"
-              checked={includeAiChat}
-              onChange={(event) => setIncludeAiChat(event.target.checked)}
+        <FormHelperText>{t(metaHelp)}</FormHelperText>
+        {hasFolders && (
+          <>
+            <FormControlLabel
+              labelPlacement="start"
+              sx={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                marginLeft: 0,
+                marginTop: 1,
+              }}
+              control={
+                <TsSwitch
+                  data-tid={optionTid + 'IncludeAiChatTID'}
+                  name="includeAiChat"
+                  checked={includeAiChat}
+                  onChange={(event) => setIncludeAiChat(event.target.checked)}
+                />
+              }
+              label={t('core:uploadFolderIncludeAiChat')}
             />
-          }
-          label={t('core:uploadFolderIncludeAiChat')}
-        />
-        <FormHelperText>
-          {t('core:uploadFolderIncludeAiChatHelp')}
-        </FormHelperText>
+            <FormHelperText>
+              {t('core:uploadFolderIncludeAiChatHelp')}
+            </FormHelperText>
+          </>
+        )}
         <FormHelperText sx={{ marginTop: 2 }}>
           {t('core:uploadFolderExistingFiles')}
         </FormHelperText>
       </DialogContent>
       <TsDialogActions>
-        <TsButton data-tid="cancelUploadFolderTID" onClick={onClose}>
+        <TsButton data-tid={'cancel' + tid + 'TID'} onClick={onClose}>
           {t('core:cancel')}
         </TsButton>
         <TsButton
-          data-tid="confirmUploadFolderTID"
+          data-tid={'confirm' + tid + 'TID'}
           variant="contained"
           onClick={() => {
             onClose();
             onConfirm({ includeMeta, includeAiChat });
           }}
         >
-          {t('core:uploadFolderConfirm')}
+          {t(confirm)}
         </TsButton>
       </TsDialogActions>
     </Dialog>
   );
 }
 
-export default UploadFolderDialog;
+export default TransferDialog;

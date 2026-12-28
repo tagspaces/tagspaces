@@ -1127,7 +1127,11 @@ export class CommonLocation implements TS.Location {
     return Promise.reject(new Error('loadTextFilePromise: not implemented'));
   };
 
-  getFileContentPromise = (param: any, type?: string): Promise<any> => {
+  getFileContentPromise = (
+    param: any,
+    type?: string,
+    useEncryption: boolean = true,
+  ): Promise<any> => {
     const offlineReject = offlineRejectionIfRemote(this, 'load file content');
     if (offlineReject) return offlineReject;
     const filePath = this.getPath(param);
@@ -1138,7 +1142,8 @@ export class CommonLocation implements TS.Location {
             path: filePath,
             bucketName: this.bucketName,
             location: this,
-            ...(this.encryptionKey && { encryptionKey: this.encryptionKey }),
+            ...(this.encryptionKey &&
+              useEncryption && { encryptionKey: this.encryptionKey }),
           },
           type,
         );

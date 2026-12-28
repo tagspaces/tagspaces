@@ -3,6 +3,7 @@ import { describe, expect, test } from '@playwright/test';
 import {
   getDroppedEntries,
   getDroppedFolder,
+  getDownloadFolder,
   getSelectedFolder,
 } from '-/utils/browserFolder';
 
@@ -138,5 +139,93 @@ describe('folders in a browser', () => {
     ];
     expect(getDroppedEntries(items)).toEqual([entry, null, null]);
     expect(getDroppedEntries(undefined)).toEqual([]);
+  });
+});
+
+/** A folder as the File System Access API gives it, kept in `content` */
+function directoryHandle(name, content, hooks = {}) {
+  const notFound = () => new DOMException('missing', 'NotFoundError');
+  return {
+    name,
+    getDirectoryHandle: async (child, { create = false } = {}) => {
+      if (!(child in content)) {
+        if (!create) throw notFound();
+        content[child] = {};
+      }
+      if (typeof content[child] === 'string') {
+        throw new DOMException('a file', 'TypeMismatchError');
+      }
+      return directoryHandle(child, content[child], hooks);
+    },
+    getFileHandle: async (child, { create = false } = {}) => {
+      if (!(child in content)) {
+        if (!create) throw notFound();
+        content[child] = '';
+      }
+      if (typeof content[child] !== 'string') {
+        throw new DOMException('a folder', 'TypeMismatchError');
+      }
+      return {
+        createWritable: async () => {
+          let text = '';
+          return {
+            write: async (data) => {
+              if (hooks.failWrite) throw new Error('disk full');
+              text += new TextDecoder().decode(data);
+            },
+            close: async () => {
+              content[child] = text;
+            },
+            abort: async () => {},
+          };
+        },
+      };
+    },
+    removeEntry: async (child) => {
+      delete content[child];
+    },
+  };
+}
+
+describe('downloading to a folder in a browser', () => {
+  const bytes = (text) => new TextEncoder().encode(text);
+
+  test('saves files with their folders', async () => {
+    const content = {};
+    const folder = getDownloadFolder(directoryHandle('target', content));
+    expect(folder.path).toBe('target');
+    expect(await folder.fileExists('x/y/a.txt')).toBe(false);
+    expect(content).toEqual({});
+    expect(await folder.saveFile('x/y/a.txt', bytes('hello'))).toBe(true);
+    await folder.createFolder('x/empty');
+    expect(content).toEqual({ x: { y: { 'a.txt': 'hello' }, empty: {} } });
+    expect(await folder.fileExists('x/y/a.txt')).toBe(true);
+  });
+
+  test('never overwrites a file', async () => {
+    const content = { 'a.txt': 'mine' };
+    const folder = getDownloadFolder(directoryHandle('target', content));
+    expect(await folder.saveFile('a.txt', bytes('new'))).toBe(false);
+    const results = await Promise.all(
+      ['1', '2', '3'].map((text) => folder.saveFile('b.txt', bytes(text))),
+    );
+    expect(results).toEqual([true, false, false]);
+    expect(content).toEqual({ 'a.txt': 'mine', 'b.txt': '1' });
+  });
+
+  test('rejects if a folder has the name of the file', async () => {
+    const content = { a: {} };
+    const folder = getDownloadFolder(directoryHandle('target', content));
+    await expect(folder.fileExists('a')).rejects.toThrow();
+    await expect(folder.saveFile('a', bytes('x'))).rejects.toThrow();
+  });
+
+  test('does not leave an empty file behind', async () => {
+    const content = {};
+    const folder = getDownloadFolder(
+      directoryHandle('target', content, { failWrite: true }),
+    );
+    await expect(folder.saveFile('a.txt', bytes('x'))).rejects.toThrow('full');
+    expect(content).toEqual({});
   });
 });

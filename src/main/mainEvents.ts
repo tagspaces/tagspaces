@@ -42,6 +42,7 @@ import {
 import { removeExternalExtension } from './extension-utils';
 import type { FolderUploadOptions } from '../renderer/utils/folderListing';
 import { listFolderForUpload } from './folderListing';
+import { isExistingFile, saveNewFile } from './newFile';
 import { readMacOSTags } from './macUserTags';
 import { isExternalUrlAllowed, isHttpUrl } from './url-utils';
 import os from 'os';
@@ -672,6 +673,23 @@ export default function loadMainEvents() {
     'listFolderForUpload',
     (_event, folderPath: string, options: FolderUploadOptions) =>
       listFolderForUpload(folderPath, options),
+  );
+
+  ipcMain.handle(
+    'isExistingFile',
+    (_event, folderPath: string, relPath: string) =>
+      isExistingFile(folderPath, relPath),
+  );
+
+  ipcMain.handle(
+    'saveNewFile',
+    (_event, folderPath: string, relPath: string, content: Uint8Array) =>
+      saveNewFile(
+        folderPath,
+        relPath,
+        content,
+        process.platform === 'win32' ? hideFolderOnWindows : undefined,
+      ),
   );
 
   // Rejects on failure so the renderer doesn't report a removal that never

@@ -25,6 +25,8 @@ export type MoveCopyInvalidReason =
   | 'cyclic'
   | 'noop'
   | 'readonly'
+  | 'cloud-to-cloud'
+  | 'cloud-move'
   | 'cloud-cross-location';
 
 export interface MoveCopyValidity {
@@ -73,17 +75,20 @@ export function computeMoveCopyValidity({
     return { disabled: true, reason: 'readonly' };
   }
 
-  // Cloud cross-location — v1 limitation.
-  // TODO(cloud-cross-location): drop this branch when copyFiles/moveFiles gain
-  // a download-then-upload pipeline that handles S3↔local, WebDAV↔local, and
-  // S3↔S3-across-buckets with unified progress reporting + sidecar transfer.
-  // See MOVE_COPY_DIALOG_REDESIGN_PLAN.md "Out of scope" for the followup spec.
-  if (
-    sourceLocation &&
-    targetLocation.uuid !== sourceLocation.uuid &&
-    (isCloud(targetLocation) || isCloud(sourceLocation))
-  ) {
-    return { disabled: true, reason: 'cloud-cross-location' };
+  if (sourceLocation && targetLocation.uuid !== sourceLocation.uuid) {
+    // From S3 to a local location it is a download, which only copies.
+    if (isCloud(sourceLocation)) {
+      if (isCloud(targetLocation)) {
+        return { disabled: true, reason: 'cloud-to-cloud' };
+      }
+      return mode === 'move'
+        ? { disabled: true, reason: 'cloud-move' }
+        : { disabled: false };
+    }
+    // TODO: use the upload of files and folders here, as the drag to S3 does
+    if (isCloud(targetLocation)) {
+      return { disabled: true, reason: 'cloud-cross-location' };
+    }
   }
 
   const target = normalize(targetPath);
@@ -123,6 +128,10 @@ export function getValidityMessageKey(
       return 'core:filesAlreadyInThisFolder';
     case 'readonly':
       return 'core:locationIsReadOnly';
+    case 'cloud-to-cloud':
+      return 'core:cloudToCloudNotSupported';
+    case 'cloud-move':
+      return 'core:cloudMoveNotSupported';
     case 'cloud-cross-location':
       return 'core:cloudCrossLocationNotSupported';
     case 'no-target':

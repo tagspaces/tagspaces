@@ -42,7 +42,7 @@ import { useMenuContext } from '-/components/dialogs/hooks/useMenuContext';
 import { TabNames } from '-/hooks/EntryPropsTabsContextProvider';
 import { useCurrentLocationContext } from '-/hooks/useCurrentLocationContext';
 import { useDirectoryContentContext } from '-/hooks/useDirectoryContentContext';
-import { useIOActionsContext } from '-/hooks/useIOActionsContext';
+import { useDownloadContext } from '-/hooks/useDownloadContext';
 import { useNotificationContext } from '-/hooks/useNotificationContext';
 import { useOpenedEntryContext } from '-/hooks/useOpenedEntryContext';
 import { usePerspectiveSettingsContext } from '-/hooks/usePerspectiveSettingsContext';
@@ -90,7 +90,7 @@ function MainToolbar(props: Props) {
   const { loadParentDirectoryContent, currentDirectoryPath } =
     useDirectoryContentContext();
   const { selectedEntries } = useSelectedEntriesContext();
-  const { downloadFsEntry } = useIOActionsContext();
+  const { openDownload } = useDownloadContext();
   const keyBindings = useSelector(getKeyBindingObject);
   const hideProFeatures: boolean = useSelector(isHideProFeatures);
   const { currentLocation } = useCurrentLocationContext();
@@ -105,22 +105,11 @@ function MainToolbar(props: Props) {
     }
   }
 
-  function multipleDownload() {
-    // downloadFsEntry handles every backend (object-store signed URLs,
-    // encrypted blobs, plain URLs) and every platform: web/electron via an
-    // <a download> anchor, native mobile via @capacitor/filesystem (Android →
-    // public Download/ folder, iOS → Cache + share sheet). It also surfaces
-    // start/completion notifications on mobile.
-    selectedEntries?.forEach((entry) => {
-      if (entry.isFile) {
-        downloadFsEntry(entry);
-      }
-    });
-  }
-
   const showDownloadButton =
     selectedEntries?.length > 0 &&
-    (AppConfig.isWeb || AppConfig.isNativeMobile);
+    (AppConfig.isWeb ||
+      AppConfig.isNativeMobile ||
+      currentLocation?.haveObjectStoreSupport());
 
   const folderSettingsAvailable = haveLocalSetting();
 
@@ -278,7 +267,7 @@ function MainToolbar(props: Props) {
           tooltip={t('core:downloadFiles')}
           title={t('core:downloadsFolder')}
           data-tid={prefixDataTID + 'PerspectiveDownloadMultipleMenuTID'}
-          onClick={multipleDownload}
+          onClick={() => openDownload(selectedEntries)}
         >
           <DownloadIcon />
         </TsToolbarButton>

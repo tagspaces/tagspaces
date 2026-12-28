@@ -53,6 +53,8 @@ export type Channels =
   | 'openUrl'
   | 'selectDirectoryDialog'
   | 'listFolderForUpload'
+  | 'isExistingFile'
+  | 'saveNewFile'
   | 'load-extensions'
   | 'removeExtension'
   | 'getUserDataDir'

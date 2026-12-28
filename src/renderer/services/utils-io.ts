@@ -18,7 +18,8 @@
 import AppConfig from '-/AppConfig';
 import { Pro } from '-/pro';
 import defaultSettings from '-/reducers/settings-default';
-import { getSelectedFolder } from '-/utils/browserFolder';
+import { getDownloadFolder, getSelectedFolder } from '-/utils/browserFolder';
+import type { DownloadFolder } from '-/utils/cloudDownload';
 import type { UploadFolder } from '-/utils/folderUpload';
 import i18n from '-/services/i18n';
 import { TS } from '-/tagspaces.namespace';
@@ -33,6 +34,7 @@ import {
   extractFileName,
   extractTagsAsObjects,
   generateSharingLink,
+  joinPaths,
 } from '@tagspaces/tagspaces-common/paths';
 import { getUuid, loadJSONString } from '@tagspaces/tagspaces-common/utils-io';
 import Links from 'assets/links';
@@ -1354,6 +1356,50 @@ export async function selectUploadFolder(): Promise<UploadFolder | undefined> {
     document.body.appendChild(input);
     input.click();
   });
+}
+
+/** Electron only */
+export function getLocalDownloadFolder(folderPath: string): DownloadFolder {
+  const { ipcRenderer } = window.electronIO;
+  return {
+    path: folderPath,
+    fileExists: (relPath) =>
+      ipcRenderer.invoke('isExistingFile', folderPath, relPath),
+    saveFile: (relPath, content) =>
+      ipcRenderer.invoke('saveNewFile', folderPath, relPath, content),
+    createFolder: (relPath) =>
+      ipcRenderer.invoke(
+        'createDirectoryPromise',
+        joinPaths(AppConfig.dirSeparator, folderPath, relPath),
+      ),
+  };
+}
+
+/** Firefox and Safari can not save to a folder, and it needs HTTPS */
+export function canSelectDownloadFolder(): boolean {
+  return (
+    AppConfig.isElectron || (AppConfig.isWeb && 'showDirectoryPicker' in window)
+  );
+}
+
+/** Resolves with undefined if nothing is selected */
+export async function selectDownloadFolder(): Promise<
+  DownloadFolder | undefined
+> {
+  if (AppConfig.isElectron) {
+    const paths = await selectDirectoryDialog();
+    return paths?.length > 0 ? getLocalDownloadFolder(paths[0]) : undefined;
+  }
+  try {
+    return getDownloadFolder(
+      await (window as any).showDirectoryPicker({ mode: 'readwrite' }),
+    );
+  } catch (e) {
+    if (e.name === 'AbortError') {
+      return undefined;
+    }
+    throw e;
+  }
 }
 
 /**

@@ -56,18 +56,23 @@ import {
 } from '-/services/web-content';
 import { TS } from '-/tagspaces.namespace';
 import { CommonLocation } from '-/utils/CommonLocation';
+import {
+  listCloudEntries,
+  readCloudFile,
+  type DownloadFolder,
+} from '-/utils/cloudDownload';
 import { base64ToUint8Array } from '-/utils/dom';
 import {
   renameColumn,
   toggleColumn,
   withDefaultColumns,
 } from '-/utils/folderColumns';
+import { transferFiles } from '-/utils/fileTransfer';
 import type { FolderListing, FolderUploadOptions } from '-/utils/folderListing';
 import {
-  isExistingFile,
+  createExistingCheck,
   isInMetaFolder,
   joinObjectKey,
-  uploadFolderFiles,
   type UploadFolder,
 } from '-/utils/folderUpload';
 import { loadEntryMeta } from '-/utils/storedMeta';
@@ -160,6 +165,12 @@ type IOActionsContextData = {
   inspectUrl: (url: string) => Promise<{ readerable: boolean; isPdf: boolean }>;
   probeContentType: (url: string) => Promise<string>;
   downloadFsEntry: (fsEntry: TS.FileSystemEntry) => void;
+  downloadEntries: (
+    entries: TS.FileSystemEntry[],
+    folder: DownloadFolder,
+    options: FolderUploadOptions,
+    targetLocationId?: string,
+  ) => Promise<boolean>;
   uploadFilesAPI: (
     files: Array<any>,
     targetPath: string,
@@ -302,6 +313,7 @@ export const IOActionsContext = createContext<IOActionsContextData>({
   inspectUrl: undefined,
   probeContentType: undefined,
   downloadFsEntry: undefined,
+  downloadEntries: undefined,
   uploadFilesAPI: undefined,
   uploadMeta: undefined,
   uploadFiles: undefined,
@@ -1383,6 +1395,7 @@ export const IOActionsContextProvider = ({
     // the files can be dropped on another location than the opened one
     const targetLocation = findLocation(targetLocationId);
     const isTargetOpened = isLocationOpened(targetLocationId);
+    const existsInTarget = getExistingCheck(targetLocation);
 
     // FileReader path (web / Capacitor): resolve each file's final target
     // path up front — the same key the upload later reports progress under —
@@ -1469,9 +1482,15 @@ export const IOActionsContextProvider = ({
       }
 
       async function readerLoaded(event, index, fileTargetPath) {
-        const entryProps =
-          await targetLocation.getPropertiesPromise(fileTargetPath);
-        if (entryProps) {
+        let exists: boolean;
+        try {
+          exists = await existsInTarget(fileTargetPath);
+        } catch (e) {
+          reportUploadFailed(fileTargetPath, e);
+          await loadNext(index);
+          return;
+        }
+        if (exists) {
           showNotification(
             'File with the same name already exist, importing skipped!',
             'warning',
@@ -1587,7 +1606,26 @@ export const IOActionsContextProvider = ({
     });
   }
 
+  /**
+   * Rejects if it is not known whether there is already a file
+   */
+  function getExistingCheck(
+    location: CommonLocation,
+  ): (path: string) => Promise<boolean> {
+    return location?.haveObjectStoreSupport()
+      ? createExistingCheck(location)
+      : async (path) => !!(await location.getPropertiesPromise(path));
+  }
+
+  function reportUploadFailed(filePath: string, error: any) {
+    console.error('Importing file ' + filePath + ' failed', error);
+    const message = 'Importing file ' + filePath + ' failed.';
+    showNotification(message, 'error', true);
+    dispatch(AppActions.setProgress(filePath, -1, message));
+  }
+
   function uploadFile(
+    existsInTarget: (path: string) => Promise<boolean>,
     filePath: string,
     fileType: string,
     fileContent: any,
@@ -1596,10 +1634,9 @@ export const IOActionsContextProvider = ({
     locationID: string = undefined,
     override = false,
   ): Promise<TS.FileSystemEntry> {
-    return findLocation(locationID)
-      .getPropertiesPromise(filePath)
-      .then((entryProps) => {
-        if (entryProps && !override) {
+    return (override ? Promise.resolve(false) : existsInTarget(filePath))
+      .then((exists) => {
+        if (exists) {
           showNotification(
             'File with the same name already exist, importing skipped!',
             'warning',
@@ -1649,7 +1686,7 @@ export const IOActionsContextProvider = ({
         return undefined;
       })
       .catch((err) => {
-        console.log('Error getting properties', err);
+        reportUploadFailed(filePath, err);
         return undefined;
       });
   }
@@ -1849,6 +1886,7 @@ export const IOActionsContextProvider = ({
     }
 
     const folderKey = joinObjectKey(targetPath, listing.name);
+    const existsInTarget = createExistingCheck(targetLocation);
     const controller = new AbortController();
     const showProgress = (percent: number) =>
       dispatch(
@@ -1856,12 +1894,16 @@ export const IOActionsContextProvider = ({
       );
     showProgress(0);
 
-    const { uploaded, skipped, failed, cancelled } = await uploadFolderFiles({
+    const {
+      transferred: uploaded,
+      skipped,
+      failed,
+      cancelled,
+    } = await transferFiles({
       files: listing.files,
-      targetDir: folderKey,
+      toTargetPath: (relPath) => joinObjectKey(folderKey, relPath),
       readFile: folder.readFile,
-      fileExists: (key) =>
-        targetLocation.getPropertiesPromise(key).then(isExistingFile),
+      fileExists: existsInTarget,
       saveFile: (key, content, onProgress) =>
         saveBinaryFilePromise(
           { path: key, locationID: targetLocation.uuid },
@@ -1883,7 +1925,7 @@ export const IOActionsContextProvider = ({
       const dirKey = joinObjectKey(folderKey, relPath);
       try {
         // creating a folder writes its metadata: never do it for existing ones
-        if (!(await targetLocation.getPropertiesPromise(dirKey + '/'))) {
+        if (!(await existsInTarget(dirKey + '/'))) {
           if (!(await targetLocation.createDirectoryPromise(dirKey))) {
             throw new Error('Creating ' + dirKey + ' failed');
           }
@@ -1924,29 +1966,152 @@ export const IOActionsContextProvider = ({
       );
     }
 
+    return reportTransfer(folderKey, 'uploadFolder', controller, {
+      name: listing.name,
+      transferred: uploaded.map((entry) => entry.path),
+      skipped,
+      failed: notUploaded,
+      cancelled,
+    });
+  }
+
+  /**
+   * Shows the result of a transfer to the user
+   * @returns true if nothing is missing in the target
+   */
+  function reportTransfer(
+    progressKey: string,
+    /** the texts for uploads and downloads start with it */
+    textKey: 'uploadFolder' | 'download',
+    controller: AbortController,
+    result: {
+      name: string;
+      transferred: string[];
+      skipped: string[];
+      failed: string[];
+      cancelled: number;
+    },
+  ): boolean {
+    const { name, transferred, skipped, failed, cancelled } = result;
     // the metadata files would only confuse in the numbers shown to the user
+    const countFiles = (paths: string[]) =>
+      paths.filter((path) => !isInMetaFolder(path)).length;
     const summary = {
-      folderName: listing.name,
-      uploaded: uploaded.filter((entry) => !isInMetaFolder(entry.path)).length,
-      skipped: skipped.filter((path) => !isInMetaFolder(path)).length,
-      failed: notUploaded.length,
+      folderName: name,
+      uploaded: countFiles(transferred),
+      downloaded: countFiles(transferred),
+      skipped: countFiles(skipped),
+      failed: failed.length,
     };
     if (controller.signal.aborted && cancelled > 0) {
-      const message = t('core:uploadFolderCancelled', summary);
-      dispatch(AppActions.setProgress(folderKey, -1, message));
+      const message = t(`core:${textKey}Cancelled`, summary);
+      dispatch(AppActions.setProgress(progressKey, -1, message));
       showNotification(message, 'warning', true);
       return false;
     }
-    if (notUploaded.length > 0) {
-      const message = t('core:uploadFolderIncomplete', summary);
-      const examples = notUploaded.slice(0, 5).join(', ');
-      dispatch(AppActions.setProgress(folderKey, -1, message + ' ' + examples));
+    if (failed.length > 0) {
+      const message = t(`core:${textKey}Incomplete`, summary);
+      const examples = failed.slice(0, 5).join(', ');
+      dispatch(
+        AppActions.setProgress(progressKey, -1, message + ' ' + examples),
+      );
       showNotification(message, 'error', false);
       return false;
     }
-    dispatch(AppActions.setProgress(folderKey, 100, undefined));
-    showNotification(t('core:uploadFolderCompleted', summary), 'default', true);
+    dispatch(AppActions.setProgress(progressKey, 100, undefined));
+    showNotification(t(`core:${textKey}Completed`, summary), 'default', true);
     return true;
+  }
+
+  /**
+   * Downloads files and folders from an S3 location to a folder on the device.
+   * It only copies, and existing files are kept: a folder with the same name is
+   * merged.
+   * @param entries - all from the same location
+   * @param folder - gets the entries
+   * @param options - what to download from the .ts folders
+   * @param targetLocationId - the location containing the folder, if known
+   * @returns true if everything is downloaded or was already there
+   */
+  async function downloadEntries(
+    entries: TS.FileSystemEntry[],
+    folder: DownloadFolder,
+    options: FolderUploadOptions,
+    targetLocationId: string = undefined,
+  ): Promise<boolean> {
+    const sourceLocation = findLocation(entries[0]?.locationID);
+    if (!sourceLocation?.haveObjectStoreSupport()) {
+      return false;
+    }
+    // the part after the question mark is not shown, it only separates several
+    // downloads to the same folder
+    const progressKey = folder.path + '?' + getUuid();
+    const controller = new AbortController();
+    const showProgress = (percent: number) =>
+      dispatch(
+        AppActions.setProgress(progressKey, percent, () => controller.abort()),
+      );
+    showProgress(0);
+
+    const listing = await listCloudEntries(sourceLocation, entries, options);
+    const { transferred, skipped, failed, cancelled } = await transferFiles({
+      files: listing.files,
+      toTargetPath: (relPath) => relPath,
+      readFile: (key) => readCloudFile(sourceLocation, key),
+      fileExists: folder.fileExists,
+      saveFile: async (relPath, content) =>
+        (await folder.saveFile(relPath, content)) &&
+        sourceLocation.toFsEntry(relPath, true),
+      onProgress: showProgress,
+      controller,
+    });
+    const notDownloaded = [...listing.unreadable, ...failed];
+    for (const relPath of listing.emptyDirs) {
+      if (controller.signal.aborted) {
+        break;
+      }
+      try {
+        await folder.createFolder(relPath);
+      } catch (e) {
+        console.error('Creating folder ' + relPath + ' failed', e);
+        notDownloaded.push(relPath);
+      }
+    }
+
+    // the user may have opened the target during the download
+    if (targetLocationId && isLocationOpened(targetLocationId)) {
+      const names = new Set(
+        [...transferred.map((entry) => entry.path), ...listing.emptyDirs]
+          .filter((relPath) => !isInMetaFolder(relPath))
+          .map((relPath) => relPath.split('/')[0]),
+      );
+      const added = await Promise.all(
+        [...names].map((name) =>
+          getAllPropertiesPromise(
+            joinPaths(AppConfig.dirSeparator, folder.path, name),
+            targetLocationId,
+          ).catch(() => undefined),
+        ),
+      );
+      setReflectActions(
+        ...added.filter(Boolean).map(
+          (entry): TS.EditAction => ({
+            action: 'add',
+            entry,
+            open: false,
+            source: 'upload',
+          }),
+        ),
+      );
+    }
+
+    return reportTransfer(progressKey, 'download', controller, {
+      name: folder.path,
+      transferred: transferred.map((entry) => entry.path),
+      skipped,
+      failed: notDownloaded,
+      cancelled,
+    });
   }
 
   function processUploadJobs(
@@ -1957,6 +2122,7 @@ export const IOActionsContextProvider = ({
     sourceLocationId: string = undefined,
     override = false,
   ): Promise<TS.FileSystemEntry[]> {
+    const existsInTarget = getExistingCheck(findLocation(targetLocationId));
     return new Promise((resolve, reject) => {
       const jobsPromises: Promise<TS.FileSystemEntry>[] = uploadJobs.map(
         (job) => {
@@ -1972,6 +2138,7 @@ export const IOActionsContextProvider = ({
               .getFileContentPromise(job.src, 'arraybuffer')
               .then((fileContent) =>
                 uploadFile(
+                  existsInTarget,
                   filePath,
                   fileType,
                   fileContent,
@@ -2005,6 +2172,7 @@ export const IOActionsContextProvider = ({
                     if (dataURL && dataURL.length > 6) {
                       const fileContent = base64ToUint8Array(dataURL);
                       return uploadFile(
+                        existsInTarget,
                         filePath,
                         fileType,
                         fileContent,
@@ -3092,6 +3260,7 @@ export const IOActionsContextProvider = ({
       inspectUrl,
       probeContentType,
       downloadFsEntry,
+      downloadEntries,
       uploadFilesAPI,
       uploadFiles,
       uploadFolder,

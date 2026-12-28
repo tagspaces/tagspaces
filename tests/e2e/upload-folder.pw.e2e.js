@@ -142,6 +142,19 @@ async function expectRefused(drop) {
 
 const finishUpload = () => clickOn('[data-tid=uploadCloseAndClearTID]');
 
+/** Something dropped while the dialog is still closing is lost */
+async function finishUploadBeforeDrop() {
+  await finishUpload();
+  // closed dialogs can stay in the page, but hidden
+  await expect(global.client.locator('.MuiDialog-root:visible')).toHaveCount(0);
+}
+
+/** The message of an earlier upload can still be there */
+const expectMessage = (text) =>
+  expect(
+    global.client.locator('[data-tid=notificationTID]', { hasText: text }),
+  ).toBeVisible({ timeout: 15000 });
+
 test.describe('TST11 - Upload folders to S3', () => {
   test('TST1101 - Upload a folder with its metadata [web,s3,electron]', async () => {
     const root = await createSourceFolder('upl-meta');
@@ -255,14 +268,18 @@ test.describe('TST11 - Upload folders to S3', () => {
     test.skip(isWin, 'links need extra rights');
     const root = await createSourceFolder('upl-partial');
     await fse.symlink(pathLib.join(root, 'gone'), pathLib.join(root, 'broken'));
+    // the user selected only the folder
+    await fse.outputFile(pathLib.join(tmpDir, 'secret'), 'secret');
+    await fse.symlink('../secret', pathLib.join(root, 'outside.txt'));
     await uploadWithMenu(root);
 
     // stays open until the user closes it
     await expect(
       global.client.locator('[data-tid=notificationTID]'),
-    ).toContainText('1 failed', { timeout: 15000 });
+    ).toContainText('2 failed', { timeout: 15000 });
     await finishUpload();
     expect(await getS3File('upl-partial/a.txt')).toBe('local a');
+    expect(await listS3Keys('upl-partial/outside')).toEqual([]);
   });
 
   test('TST1106 - Drag a folder from a local location to an S3 location [s3,electron]', async () => {
@@ -487,5 +504,94 @@ test.describe('TST11 - Upload folders to S3', () => {
     expect(await fse.pathExists(file)).toBe(true);
     expect(await listS3Keys('upl-import')).toEqual([]);
     await removeLocation('upl-local');
+  });
+
+  test('TST1113 - Existing files are kept if S3 does not let the app check them [web,s3,electron]', async () => {
+    const root = await createSourceFolder('upl-denied');
+    await uploadWithMenu(root);
+    await finishUpload();
+    await expectElementExist(getGridFileSelector('upl-denied'), true, 10000);
+    await fse.outputFile(pathLib.join(root, 'a.txt'), 'changed');
+    await fse.outputFile(pathLib.join(root, 'new.txt'), 'new file');
+
+    // e.g. it is stored with another encryption key
+    let denyListing = false;
+    const isUploadedFolder = (url) =>
+      decodeURIComponent(url.href).includes('upl-denied');
+    await global.client.route(isUploadedFolder, (route) => {
+      const method = route.request().method();
+      return method === 'HEAD' || (denyListing && method === 'GET')
+        ? route.fulfill({
+            status: 403,
+            headers: { 'access-control-allow-origin': '*' },
+          })
+        : route.fallback();
+    });
+    try {
+      await uploadWithMenu(root);
+      await expectMessage('1 file(s) uploaded, 2 already existed');
+      await finishUpload();
+      expect(await getS3File('upl-denied/a.txt')).toBe('local a');
+      expect(await getS3File('upl-denied/new.txt')).toBe('new file');
+
+      // nothing is known about the files
+      denyListing = true;
+      await fse.outputFile(pathLib.join(root, 'new.txt'), 'changed');
+      await uploadWithMenu(root);
+      await expectMessage('not completely uploaded');
+      await finishUploadBeforeDrop();
+      expect(await getS3File('upl-denied/a.txt')).toBe('local a');
+      expect(await getS3File('upl-denied/new.txt')).toBe('new file');
+
+      // the same for a single file
+      const file = pathLib.join(tmpDir, 'upl-denied.txt');
+      await fse.outputFile(file, 'local');
+      denyListing = false;
+      const target = getGridFileSelector('empty_folder');
+      await dropFromOutside(target, [file]);
+      await expect
+        .poll(() => listS3Keys('empty_folder/upl-denied'), { timeout: 15000 })
+        .toEqual(['empty_folder/upl-denied.txt']);
+      await finishUploadBeforeDrop();
+      await fse.outputFile(file, 'changed');
+      await dropFromOutside(target, [file]);
+      await expectMessage('File with the same name already exist');
+      expect(await getS3File('empty_folder/upl-denied.txt')).toBe('local');
+      await finishUpload();
+    } finally {
+      await global.client.unroute(isUploadedFolder);
+    }
+  });
+
+  test('TST1114 - A single file is not uploaded if S3 does not tell whether it exists [web,s3,electron]', async () => {
+    const file = pathLib.join(tmpDir, 'upl-single.txt');
+    await fse.outputFile(file, 'local');
+    const target = getGridFileSelector('empty_folder');
+    const key = 'empty_folder/upl-single.txt';
+    await dropFromOutside(target, [file]);
+    await expect
+      .poll(() => listS3Keys(key), { timeout: 15000 })
+      .toEqual([key]);
+    await finishUploadBeforeDrop();
+
+    await fse.outputFile(file, 'changed');
+    const isCheck = (url) =>
+      decodeURIComponent(url.href).includes('empty_folder');
+    await global.client.route(isCheck, (route) =>
+      ['HEAD', 'GET'].includes(route.request().method())
+        ? route.fulfill({
+            status: 403,
+            headers: { 'access-control-allow-origin': '*' },
+          })
+        : route.fallback(),
+    );
+    try {
+      await dropFromOutside(target, [file]);
+      await expectMessage('upl-single.txt failed');
+      expect(await getS3File(key)).toBe('local');
+      await finishUpload();
+    } finally {
+      await global.client.unroute(isCheck);
+    }
   });
 });

@@ -8,7 +8,7 @@
  */
 
 /**
- * Decides which files of a folder are uploaded. Used by the main process of the
+ * Decides which files of a folder are uploaded or downloaded. Used by the main process of the
  * desktop app and by the web version, so it can not import anything depending
  * on Node.js or on the renderer. How a folder is read is up to `FolderReader`.
  */
@@ -22,7 +22,7 @@ export type FolderListing = {
    * `path` is what the source of the folder needs for reading the file
    */
   files: { path: string; relPath: string; size: number }[];
-  /** relative paths of folders with nothing to upload in them */
+  /** relative paths of folders with nothing to transfer in them */
   emptyDirs: string[];
   /** paths that could not be read, never leave them out silently */
   unreadable: string[];
@@ -87,6 +87,20 @@ function getExtension(name: string): string {
   return index > 0 ? name.slice(index) : '';
 }
 
+/** @param name - of a file in the .ts folder next to the file */
+export function isSidecarOf(name: string, fileName: string): boolean {
+  return SIDECAR_EXTENSIONS.some(
+    (ext) =>
+      normalizeName(name) === normalizeName(fileName + ext) ||
+      normalizeName(decodeName(name)) === normalizeName(fileName + ext),
+  );
+}
+
+/** The earlier versions of a file, in the .ts folder next to it */
+export function isRevisionsFolder(entry: FolderEntry): boolean {
+  return entry.isDirectory && ID_PATTERN.test(entry.name);
+}
+
 /** @returns the name of the file described by a file in .ts, if it has one */
 function getSidecarOwner(name: string): string | undefined {
   const ext = getExtension(name);
@@ -122,9 +136,7 @@ async function findLeftovers(
     }
   }
 
-  const revisions = entries.filter(
-    (entry) => entry.isDirectory && ID_PATTERN.test(entry.name),
-  );
+  const revisions = entries.filter(isRevisionsFolder);
   if (revisions.length > 0) {
     const usedIds = new Set<string>();
     for (const { name } of entries) {
@@ -151,7 +163,7 @@ async function findLeftovers(
   return leftovers;
 }
 
-/** Lists all files to upload in a folder and its subfolders */
+/** Lists all files to transfer in a folder and its subfolders */
 export async function listFolder(
   name: string,
   reader: FolderReader,
@@ -165,7 +177,7 @@ export async function listFolder(
   };
 
   /**
-   * Resolves with false if there is nothing to upload in the folder
+   * Resolves with false if there is nothing to transfer in the folder
    * @param parentNames - names in the folder containing this one
    */
   async function walk(
@@ -177,7 +189,7 @@ export async function listFolder(
     try {
       entries = await reader.list(dir);
     } catch (e) {
-      console.error('Listing ' + reader.toPath(dir) + ' for upload failed', e);
+      console.error('Listing ' + reader.toPath(dir) + ' failed', e);
       listing.unreadable.push(reader.toPath(dir));
       return true;
     }
@@ -215,7 +227,7 @@ export async function listFolder(
         const size = await reader.getSize(relPath);
         listing.files.push({ path, relPath, size });
       } catch (e) {
-        console.error('Reading ' + path + ' for upload failed', e);
+        console.error('Reading ' + path + ' failed', e);
         listing.unreadable.push(path);
       }
     }

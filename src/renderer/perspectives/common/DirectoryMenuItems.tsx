@@ -4,6 +4,7 @@ import {
   CopyMoveIcon,
   CopyPictureIcon,
   DeleteIcon,
+  DownloadIcon,
   EntryPropertiesIcon,
   ImportTagsIcon,
   LinkIcon,
@@ -66,6 +67,7 @@ export function getDirectoryMenuItems(
   changeFolderThumbnail?: () => void,
   changeFolderBackground?: () => void,
   uploadFolder?: () => void,
+  downloadFolder?: () => void,
 ) {
   const keyBindings = useSelector(getKeyBindingObject);
   const devMode: boolean = useSelector(isDevMode);
@@ -166,6 +168,24 @@ export function getDirectoryMenuItems(
         </ListItemIcon>
         <ListItemText primary={t('core:moveCopyDirectory')} />
         <MenuKeyBinding keyBinding={keyBindings['copyMoveSelectedEntries']} />
+      </MenuItem>,
+    );
+  }
+
+  if (downloadFolder) {
+    menuItems.push(
+      <MenuItem
+        key="downloadFolder"
+        data-tid="downloadFolderTID"
+        onClick={() => {
+          onClose();
+          downloadFolder();
+        }}
+      >
+        <ListItemIcon>
+          <DownloadIcon />
+        </ListItemIcon>
+        <ListItemText primary={t('core:downloadFolder')} />
       </MenuItem>,
     );
   }

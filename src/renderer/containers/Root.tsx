@@ -30,6 +30,7 @@ import TsAuth from '-/containers/TsAuth';
 import { BrowserHistoryContextProvider } from '-/hooks/BrowserHistoryContextProvider';
 import { ChatContextProvider } from '-/hooks/ChatProvider';
 import { CurrentLocationContextProvider } from '-/hooks/CurrentLocationContextProvider';
+import { DownloadContextProvider } from '-/hooks/DownloadContextProvider';
 import { DirectoryContentContextProvider } from '-/hooks/DirectoryContentContextProvider';
 import { EditedEntryContextProvider } from '-/hooks/EditedEntryContextProvider';
 import { EditedEntryMetaContextProvider } from '-/hooks/EditedEntryMetaContextProvider';
@@ -242,6 +243,7 @@ const SHARED_PROVIDERS = [
   BrowserHistoryContextProvider,
   FileUploadContextProvider,
   FileUploadDialogContextProvider,
+  DownloadContextProvider,
   HistoryContextProvider,
   RecentDestinationsContextProvider,
 ] as React.ComponentType<any>[];

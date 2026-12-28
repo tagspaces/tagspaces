@@ -19,7 +19,7 @@
 import FileUploadContainer, {
   FileUploadContainerRef,
 } from '-/components/FileUploadContainer';
-import UploadFolderDialog from '-/components/dialogs/UploadFolderDialog';
+import TransferDialog from '-/components/dialogs/TransferDialog';
 import { useCurrentLocationContext } from '-/hooks/useCurrentLocationContext';
 import { useIOActionsContext } from '-/hooks/useIOActionsContext';
 import { useNotificationContext } from '-/hooks/useNotificationContext';
@@ -158,8 +158,10 @@ export const FileUploadContextProvider = ({
       {children}
       <FileUploadContainer ref={fileUploadContainerRef} />
       {folderUpload && (
-        <UploadFolderDialog
-          folderPaths={folderUpload.folders.map((folder) => folder.path)}
+        <TransferDialog
+          mode="upload"
+          paths={folderUpload.folders.map((folder) => folder.path)}
+          hasFolders
           onClose={() => setFolderUpload(undefined)}
           onConfirm={startFolderUpload}
         />

@@ -18,14 +18,17 @@ import {
   FolderUploadOptions,
   listFolder,
 } from '../renderer/utils/folderListing';
+import { isInFolder } from './newFile';
 
 /**
  * `listDirectoryPromise` is not usable for this: it resolves with an empty list
  * for a folder that can not be read, and the user would believe that everything
  * was uploaded.
  *
- * Links to files are followed, those to folders are reported as unreadable:
- * they can lead out of the folder or build a loop.
+ * Links to files in the folder are followed. Those leading out of it are
+ * reported as unreadable: the folder can come from somebody else, and the user
+ * agreed only to upload what is in it. So are links to folders, they can build
+ * a loop.
  */
 export function listFolderForUpload(
   folderPath: string,
@@ -33,6 +36,18 @@ export function listFolderForUpload(
 ): Promise<FolderListing> {
   const root = path.resolve(folderPath);
   const toPath = (relPath: string) => path.join(root, relPath);
+
+  async function checkLink(linkPath: string): Promise<void> {
+    // the selected folder can be behind a link too
+    const [realRoot, target] = await Promise.all([
+      fs.promises.realpath(root),
+      fs.promises.realpath(linkPath),
+    ]);
+    if (!isInFolder(realRoot, target)) {
+      throw new Error('a link leading out of the folder');
+    }
+  }
+
   return listFolder(
     path.basename(root),
     {
@@ -45,7 +60,11 @@ export function listFolderForUpload(
           isDirectory: entry.isDirectory(),
         })),
       getSize: async (relPath) => {
-        const stats = await fs.promises.stat(toPath(relPath));
+        const filePath = toPath(relPath);
+        if ((await fs.promises.lstat(filePath)).isSymbolicLink()) {
+          await checkLink(filePath);
+        }
+        const stats = await fs.promises.stat(filePath);
         if (!stats.isFile()) {
           throw new Error('not a regular file');
         }

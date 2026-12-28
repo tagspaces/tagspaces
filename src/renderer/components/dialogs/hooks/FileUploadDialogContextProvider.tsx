@@ -94,6 +94,10 @@ export const FileUploadDialogContextProvider = ({
       if (open.current) {
         open.current = false;
         forceUpdate();
+      } else {
+        // closed by the user: the next transfer must not get the old title
+        targetPath.current = undefined;
+        dialogTitle.current = 'importDialogTitle';
       }
     }
     // Else: ongoing batch (N→M) or no-op 0→0. Don't re-open if the user

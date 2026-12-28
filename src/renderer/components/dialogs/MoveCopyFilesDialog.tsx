@@ -19,6 +19,7 @@ import { useFileUploadDialogContext } from '-/components/dialogs/hooks/useFileUp
 import { useRecentDestinationsContext } from '-/hooks/RecentDestinationsContextProvider';
 import { useCurrentLocationContext } from '-/hooks/useCurrentLocationContext';
 import { useDirectoryContentContext } from '-/hooks/useDirectoryContentContext';
+import { useDownloadContext } from '-/hooks/useDownloadContext';
 import { useEditedEntryMetaContext } from '-/hooks/useEditedEntryMetaContext';
 import { useIOActionsContext } from '-/hooks/useIOActionsContext';
 import { useNotificationContext } from '-/hooks/useNotificationContext';
@@ -44,6 +45,7 @@ import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
+import { locationType } from '@tagspaces/tagspaces-common/misc';
 import { extractFileName, joinPaths } from '@tagspaces/tagspaces-common/paths';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -78,6 +80,7 @@ function MoveCopyFilesDialog(props: Props) {
     useEntryExistDialogContext();
   const { copyFiles, copyDirs, moveFiles, moveDirs } = useIOActionsContext();
   const { openFileUploadDialog } = useFileUploadDialogContext();
+  const { openDownload } = useDownloadContext();
   const { openCreateDirectoryDialog } = useCreateDirectoryDialogContext();
   const { openCreateEditLocationDialog } = useCreateEditLocationDialogContext();
   const { setReflectMetaActions } = useEditedEntryMetaContext();
@@ -110,9 +113,13 @@ function MoveCopyFilesDialog(props: Props) {
   const sourceIsCloud = isCloudLoc(sourceLocation);
   const disabledLocationIds = useMemo(() => {
     if (sourceIsCloud) {
-      // When source is cloud, lock the picker to the source location.
+      // From S3 it is only possible to download to a local location.
       return locations
-        .filter((l) => l.uuid !== sourceLocation?.uuid)
+        .filter(
+          (l) =>
+            l.uuid !== sourceLocation?.uuid &&
+            !(AppConfig.isElectron && l.type === locationType.TYPE_LOCAL),
+        )
         .map((l) => l.uuid);
     }
     // When source is local, all cloud locations are disabled (cross-location to cloud unsupported).
@@ -194,9 +201,21 @@ function MoveCopyFilesDialog(props: Props) {
 
   // Android can't move directories; if the selection includes dirs, force copy mode.
   // Moving deletes the source, so a read-only location allows only copying.
+  // From S3 to a local location it is a download, which never deletes.
+  const isDownload =
+    sourceIsCloud &&
+    !!targetLocation &&
+    targetLocation.uuid !== sourceLocation?.uuid;
   const moveDisallowed =
     (AppConfig.isAndroid && selectedDirs.length > 0) ||
-    !!sourceLocation?.isReadOnly;
+    !!sourceLocation?.isReadOnly ||
+    isDownload;
+  let moveDisallowedText = '';
+  if (sourceLocation?.isReadOnly) {
+    moveDisallowedText = t('core:locationIsReadOnly');
+  } else if (isDownload) {
+    moveDisallowedText = t('core:cloudMoveNotSupported');
+  }
   const [selectedMode, setModeState] = useState<'move' | 'copy'>(
     lastMoveCopyMode,
   );
@@ -357,6 +376,15 @@ function MoveCopyFilesDialog(props: Props) {
   }
 
   function onPrimary() {
+    if (isDownload) {
+      recordRecentDestination();
+      onClose(true);
+      openDownload(currentEntries, {
+        path: targetPath,
+        locationId: targetLocation.uuid,
+      });
+      return;
+    }
     const commit = () => {
       recordRecentDestination();
       if (mode === 'copy') {
@@ -496,7 +524,11 @@ function MoveCopyFilesDialog(props: Props) {
               onPathChange={setTargetPath}
               onAddLocation={openCreateEditLocationDialog}
               disabledLocationIds={disabledLocationIds}
-              locationDisabledTooltip={t('core:cloudCrossLocationNotSupported')}
+              locationDisabledTooltip={t(
+                sourceIsCloud
+                  ? 'core:cloudToCloudNotSupported'
+                  : 'core:cloudCrossLocationNotSupported',
+              )}
               filter="folders"
               onCreateFolder={(parent) =>
                 openCreateDirectoryDialog(parent, () => {
@@ -539,9 +571,7 @@ function MoveCopyFilesDialog(props: Props) {
           rowGap: 1,
         }}
       >
-        <TsTooltip
-          title={sourceLocation?.isReadOnly ? t('core:locationIsReadOnly') : ''}
-        >
+        <TsTooltip title={moveDisallowedText}>
           <ToggleButtonGroup
             value={mode}
             exclusive

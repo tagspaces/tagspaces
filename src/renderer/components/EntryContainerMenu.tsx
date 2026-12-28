@@ -21,6 +21,7 @@ import { useMenuContext } from '-/components/dialogs/hooks/useMenuContext';
 import MenuKeyBinding from '-/components/menus/MenuKeyBinding';
 import { useCurrentLocationContext } from '-/hooks/useCurrentLocationContext';
 import { useFullScreenContext } from '-/hooks/useFullScreenContext';
+import { useDownloadContext } from '-/hooks/useDownloadContext';
 import { useIOActionsContext } from '-/hooks/useIOActionsContext';
 import { useNotificationContext } from '-/hooks/useNotificationContext';
 import { useOpenedEntryContext } from '-/hooks/useOpenedEntryContext';
@@ -78,8 +79,8 @@ function EntryContainerMenu(props: Props) {
   const keyBindings = useSelector(getKeyBindingObject);
   const { openRenameEntryDialog } = useMenuContext();
   const { currentLocation } = useCurrentLocationContext();
-  const { deleteDirectory, deleteFile, downloadFsEntry } =
-    useIOActionsContext();
+  const { deleteDirectory, deleteFile } = useIOActionsContext();
+  const { openDownload } = useDownloadContext();
   const { openConfirmDialog } = useNotificationContext();
   const desktopMode = useSelector(isDesktopMode);
   const hideProFeatures: boolean = useSelector(isHideProFeatures);
@@ -189,34 +190,7 @@ function EntryContainerMenu(props: Props) {
         data-tid="downloadFileTID"
         aria-label={t('core:downloadFile')}
         onClick={() => {
-          downloadFsEntry(openedEntry);
-          /*if (openedEntry.isEncrypted) {
-            currentLocation
-              .getFileContentPromise(openedEntry.path, 'arraybuffer')
-              .then((arrayBuffer) => {
-                const url = window.URL || window.webkitURL;
-                const openedEntryUrl = url.createObjectURL(
-                  new Blob([arrayBuffer]),
-                );
-                const downloadResult = downloadFile(
-                  openedEntry.path,
-                  openedEntryUrl,
-                  currentLocation?.getDirSeparator(),
-                );
-                if (downloadResult === -1) {
-                  showNotification(t('core:cantDownloadLocalFile'));
-                }
-              });
-          } else {
-            const downloadResult = downloadFile(
-              openedEntry.path,
-              openedEntry.url,
-              currentLocation?.getDirSeparator(),
-            );
-            if (downloadResult === -1) {
-              showNotification(t('core:cantDownloadLocalFile'));
-            }
-          }*/
+          openDownload([openedEntry]);
           handleClose();
         }}
       >

@@ -36,6 +36,7 @@ import { useMenuContext } from '-/components/dialogs/hooks/useMenuContext';
 import { useCurrentLocationContext } from '-/hooks/useCurrentLocationContext';
 import { useDirectoryContentContext } from '-/hooks/useDirectoryContentContext';
 import { useEditedEntryMetaContext } from '-/hooks/useEditedEntryMetaContext';
+import { useDownloadContext } from '-/hooks/useDownloadContext';
 import { useFileUploadContext } from '-/hooks/useFileUploadContext';
 import { useIOActionsContext } from '-/hooks/useIOActionsContext';
 import { useNotificationContext } from '-/hooks/useNotificationContext';
@@ -77,6 +78,7 @@ function LocationView(props: Props) {
 
   const { uploadFilesAPI, uploadMeta } = useIOActionsContext();
   const { setMetaUpload, openFolderUpload } = useFileUploadContext();
+  const { openDownload } = useDownloadContext();
   const { openFileUploadDialog } = useFileUploadDialogContext();
   const { setReflectMetaActions } = useEditedEntryMetaContext();
   const {
@@ -197,6 +199,30 @@ function LocationView(props: Props) {
         if (targetPath !== undefined && targetLocation !== undefined) {
           // TODO handle monitor -> isOver and change folder icon
           console.log('Dropped files in: ' + targetPath);
+          if (currentLocation.haveObjectStoreSupport()) {
+            if (
+              AppConfig.isElectron &&
+              targetLocation.type === locationType.TYPE_LOCAL
+            ) {
+              openDownload(arrFiles, {
+                path: targetPath,
+                locationId: targetLocation.uuid,
+              });
+              return;
+            }
+            if (targetLocation.uuid !== currentLocation.uuid) {
+              showNotification(
+                t(
+                  targetLocation.haveObjectStoreSupport()
+                    ? 'core:cloudToCloudNotSupported'
+                    : 'core:cloudCrossLocationNotSupported',
+                ),
+                'error',
+                true,
+              );
+              return;
+            }
+          }
           if (targetLocation.type !== currentLocation.type) {
             // local folders are uploaded to S3 separately from the files
             const folders =
@@ -273,6 +299,7 @@ function LocationView(props: Props) {
       onUploadProgress,
       setMetaUpload,
       openFolderUpload,
+      openDownload,
       uploadMeta,
       setReflectMetaActions,
       openMoveCopyFilesDialog,

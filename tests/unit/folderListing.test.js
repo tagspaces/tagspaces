@@ -257,4 +257,46 @@ describe('listFolderForUpload', () => {
       path.join(root, 'loop'),
     ]);
   });
+
+  test('reports links to files outside of the folder', async () => {
+    test.skip(process.platform === 'win32', 'links need extra rights');
+    const secret = path.join(tmpDir, 'secret');
+    fs.writeFileSync(secret, 'secret');
+    // the name of it starts with the one of the uploaded folder
+    fs.mkdirSync(root + '-private');
+    fs.writeFileSync(path.join(root + '-private', 'b.txt'), 'secret');
+    addFile('a.txt');
+    addFile('docs/b.txt');
+    addFile('.ts/tsm.json', '{}');
+    const links = {
+      absolute: secret,
+      'docs/relative.txt': '../../secret',
+      'docs/sibling.txt': '../../photos-private/b.txt',
+      '.ts/hidden': '../../secret',
+      // a link to a link in the folder
+      indirect: 'absolute',
+    };
+    Object.entries(links).forEach(([name, target]) =>
+      fs.symlinkSync(target, path.join(root, name)),
+    );
+    const listing = await listFolderForUpload(root, ALL);
+    expect(relPaths(listing)).toEqual(['.ts/tsm.json', 'a.txt', 'docs/b.txt']);
+    expect(listing.unreadable.sort()).toEqual(
+      Object.keys(links)
+        .map((name) => path.join(root, name))
+        .sort(),
+    );
+  });
+
+  test('follows links in the folder if it is selected through a link', async () => {
+    test.skip(process.platform === 'win32', 'links need extra rights');
+    addFile('a.txt', 'hello');
+    addFile('sub/b.txt');
+    fs.symlinkSync('../a.txt', path.join(root, 'sub', 'link.txt'));
+    const link = path.join(tmpDir, 'link-to-photos');
+    fs.symlinkSync(root, link);
+    const listing = await listFolderForUpload(link, ALL);
+    expect(relPaths(listing)).toEqual(['a.txt', 'sub/b.txt', 'sub/link.txt']);
+    expect(listing.unreadable).toEqual([]);
+  });
 });
