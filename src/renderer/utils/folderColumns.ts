@@ -34,11 +34,20 @@ export function renameColumn(
   );
 }
 
-/** Hides the column if it is shown, otherwise shows it as the last one */
+/**
+ * Hides the column if it is shown, otherwise shows it as the last one
+ * @param visible sets the visibility instead of switching it. A new folder can
+ * already be one of the default columns, switching would hide it.
+ */
 export function toggleColumn(
   columns: TS.OrderVisibilitySettings[],
   column: TS.OrderVisibilitySettings,
+  visible?: boolean,
 ): TS.OrderVisibilitySettings[] {
   const others = columns.filter((col) => col.name !== column.name);
-  return others.length < columns.length ? others : [...columns, column];
+  const isShown = others.length < columns.length;
+  if (visible ?? !isShown) {
+    return isShown ? columns : [...columns, column];
+  }
+  return others;
 }

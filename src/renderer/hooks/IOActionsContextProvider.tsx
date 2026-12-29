@@ -276,7 +276,8 @@ type IOActionsContextData = {
   ) => Promise<string>;
   toggleDirVisibility: (
     dir: TS.OrderVisibilitySettings,
-    parentDirPath?,
+    parentDirPath?: string,
+    visible?: boolean,
   ) => void;
   reflectRenameVisibility: (oldDirPath: string, newDirPath: string) => void;
   getDirectoryOrder: (
@@ -3040,15 +3041,21 @@ export const IOActionsContextProvider = ({
       });
   }
 
+  /**
+   * @param dir
+   * @param parentDirPath the current directory if undefined
+   * @param visible sets the visibility instead of switching it
+   */
   function toggleDirVisibility(
     dir: TS.OrderVisibilitySettings,
     parentDirPath: string = undefined,
+    visible: boolean = undefined,
   ) {
     if (Pro) {
       const currentDirPath = parentDirPath
         ? parentDirPath
         : currentDirectoryPath;
-      toggleDirectoryVisibility(currentDirPath, dir)
+      toggleDirectoryVisibility(currentDirPath, dir, visible)
         .then((updatedFsEntryMeta) =>
           saveCurrentLocationMetaData(currentDirPath, updatedFsEntryMeta).then(
             () => {
@@ -3072,11 +3079,13 @@ export const IOActionsContextProvider = ({
   /**
    * @param currentDirPath
    * @param dir
+   * @param visible sets the visibility instead of switching it
    * return updatedFsEntryMeta
    */
   async function toggleDirectoryVisibility(
     currentDirPath: string,
     dir: TS.OrderVisibilitySettings,
+    visible: boolean = undefined,
   ): Promise<TS.FileSystemEntryMeta> {
     // without stored columns the default ones are on screen
     const shownColumns = getColumnsOfCurrentDirectory(
@@ -3096,7 +3105,7 @@ export const IOActionsContextProvider = ({
       ...stored,
       customOrder: {
         ...customOrder,
-        folders: toggleColumn(columns ?? [], dir),
+        folders: toggleColumn(columns ?? [], dir, visible),
       },
     });
   }

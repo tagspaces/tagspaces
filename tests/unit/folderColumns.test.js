@@ -52,4 +52,21 @@ test.describe('folderColumns', () => {
     expect(toggleColumn(defaults, hidden)).toEqual([...defaults, hidden]);
     expect(defaults).toHaveLength(2);
   });
+
+  test('toggleColumn keeps a new column which is already shown by default', () => {
+    const added = { uuid: '3', name: 'new' };
+    // the default columns are read after the new folder is listed
+    expect(toggleColumn([...defaults, added], added, true)).toEqual([
+      ...defaults,
+      added,
+    ]);
+    expect(toggleColumn(defaults, added, true)).toEqual([...defaults, added]);
+  });
+
+  test('toggleColumn hides a column only if it is shown', () => {
+    expect(toggleColumn(defaults, defaults[0], false)).toEqual([defaults[1]]);
+    expect(
+      toggleColumn(defaults, { uuid: '3', name: 'later' }, false),
+    ).toEqual(defaults);
+  });
 });

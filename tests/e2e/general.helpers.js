@@ -759,6 +759,24 @@ export async function expectMetaFileContain(
   }
 }
 
+/**
+ * The thumbnails are generated in the background, opening another folder (also
+ * .ts) cancels the ones which are not ready. The files are checked on the disk,
+ * for S3 testDataDir is the storage of S3Proxy.
+ */
+export async function expectThumbnailsGenerated(testDataDir, arrThumbs) {
+  const metaDir = pathLib.join(testDataDir, AppConfig.metaFolder);
+  await expect
+    .poll(
+      () =>
+        arrThumbs.filter(
+          (thumb) => !fse.existsSync(pathLib.join(metaDir, thumb)),
+        ),
+      { message: 'missing thumbnails', timeout: 60000 },
+    )
+    .toEqual([]);
+}
+
 export async function expectMetaFilesExist(
   arrMetaFiles,
   exist = true,

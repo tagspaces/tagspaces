@@ -1,6 +1,8 @@
 /*
  * Copyright (c) 2016-present - TagSpaces GmbH. All rights reserved.
  */
+import fse from 'fs-extra';
+import pathLib from 'path';
 import { test, expect } from './fixtures';
 import AppConfig from '../../src/renderer/AppConfig';
 import {
@@ -19,6 +21,7 @@ import {
   selectorFile,
   createTxtFile,
   expectMetaFilesExist,
+  expectThumbnailsGenerated,
   getGridFileSelector,
   isDisplayed,
   openFolder,
@@ -160,7 +163,9 @@ test.describe('TST51 - Perspective Grid', () => {
     // await takeScreenshot('TST0503 after deleteDirectory');
   });
 
-  test('TST0510 - Generate thumbnail from Images [electron,s3]', async () => {
+  test('TST0510 - Generate thumbnail from Images [electron,s3]', async ({
+    testDataDir,
+  }) => {
     const filtered = ['ico', 'tiff', 'tif', 'svg'];
     /*if (global.isMinio || global.isS3) {
       filtered.push('svg');
@@ -169,6 +174,7 @@ test.describe('TST51 - Perspective Grid', () => {
       .filter((ext) => !filtered.includes(ext)) // ico file thumbnail generation not work TODO in not PRO version tiff tif is not generated in tests environment only
       .map((imgExt) => 'sample.' + imgExt + '.jpg');
 
+    await expectThumbnailsGenerated(testDataDir, metaFiles);
     await expectMetaFilesExist(metaFiles);
   });
 
@@ -231,53 +237,87 @@ test.describe('TST51 - Perspective Grid', () => {
 
   test('TST0511 - Generate thumbnail from Videos [electron,s3]', async ({
     isWin,
+    testDataDir,
   }) => {
     if (isWin) {
       // todo in github thumbnails not generated for videos on MacOS
       //todo thumbnails not generated for ogv
+      // the test data has no sample for some of the formats
       const metaFiles = AppConfig.ThumbGenSupportedFileTypes.video
-        .filter((file) => file !== 'ogv')
-        .map((imgExt) => 'sample.' + imgExt + '.jpg');
+        .filter((ext) => ext !== 'ogv')
+        .map((ext) => 'sample.' + ext)
+        .filter((name) => fse.existsSync(pathLib.join(testDataDir, name)))
+        .map((name) => name + '.jpg');
+      expect(metaFiles.length).toBeGreaterThan(0);
+      await expectThumbnailsGenerated(testDataDir, metaFiles);
       await expectMetaFilesExist(metaFiles);
     }
   });
 
-  test('TST0516 - Generate thumbnail from PDF [electron,s3]', async () => {
-    await expectMetaFilesExist(['sample.pdf.jpg']);
+  test('TST0516 - Generate thumbnail from PDF [electron,s3]', async ({
+    testDataDir,
+  }) => {
+    const metaFiles = ['sample.pdf.jpg'];
+    await expectThumbnailsGenerated(testDataDir, metaFiles);
+    await expectMetaFilesExist(metaFiles);
   });
   /**
    * Thumbnails for ODT/ODS/EPUB are not generated on S3 locations
    */
-  test('TST0517 - Generate thumbnail from ODT [electron,_pro]', async () => {
-    await expectMetaFilesExist([
+  test('TST0517 - Generate thumbnail from ODT [electron,_pro]', async ({
+    testDataDir,
+  }) => {
+    const metaFiles = [
       'sample.odt.jpg',
       'sample.ods.jpg',
       'sample.epub.jpg',
-    ]);
+    ];
+    await expectThumbnailsGenerated(testDataDir, metaFiles);
+    await expectMetaFilesExist(metaFiles);
   });
   /**
    * Thumbnails for TIFF are not generated on S3 locations
    */
-  test('TST0519 - Generate thumbnail from TIFF [electron,_pro]', async () => {
-    await expectMetaFilesExist(['sample.tiff.jpg']);
+  test('TST0519 - Generate thumbnail from TIFF [electron,_pro]', async ({
+    testDataDir,
+  }) => {
+    const metaFiles = ['sample.tiff.jpg'];
+    await expectThumbnailsGenerated(testDataDir, metaFiles);
+    await expectMetaFilesExist(metaFiles);
   });
 
-  test.skip('TST0520 - Generate thumbnail from PSD [electron,s3,_pro]', async () => {
+  test.skip('TST0520 - Generate thumbnail from PSD [electron,s3,_pro]', async ({
+    testDataDir,
+  }) => {
     // TODO fix
-    await expectMetaFilesExist(['sample.psd.jpg']);
+    const metaFiles = ['sample.psd.jpg'];
+    await expectThumbnailsGenerated(testDataDir, metaFiles);
+    await expectMetaFilesExist(metaFiles);
   });
 
-  test('TST0522 - Generate thumbnail from URL [electron,s3,_pro]', async () => {
-    await expectMetaFilesExist(['sample.url.jpg']);
+  test('TST0522 - Generate thumbnail from URL [electron,s3,_pro]', async ({
+    testDataDir,
+  }) => {
+    const metaFiles = ['sample.url.jpg'];
+    await expectThumbnailsGenerated(testDataDir, metaFiles);
+    await expectMetaFilesExist(metaFiles);
   });
 
-  test('TST0523 - Generate thumbnail from HTML [electron,s3,_pro]', async () => {
-    await expectMetaFilesExist(['sample.html.jpg']);
+  test('TST0523 - Generate thumbnail from HTML [electron,s3,_pro]', async ({
+    testDataDir,
+  }) => {
+    const metaFiles = ['sample.html.jpg'];
+    await expectThumbnailsGenerated(testDataDir, metaFiles);
+    await expectMetaFilesExist(metaFiles);
   });
 
-  test('TST0524 - Generate thumbnail from TXT,MD [electron,s3,_pro]', async () => {
+  test('TST0524 - Generate thumbnail from TXT,MD [electron,s3,_pro]', async ({
+    testDataDir,
+  }) => {
     // MD thumbs generation is stopped
-    await expectMetaFilesExist(['sample.txt.jpg']);
+    const metaFiles = ['sample.txt.jpg'];
+    await expectThumbnailsGenerated(testDataDir, metaFiles);
+    await expectMetaFilesExist(metaFiles);
   });
 
   test('TST0529 - Import EXIF information as Tags [web,s3,electron,_pro]', async () => {
