@@ -63,6 +63,8 @@
   "ptsMapiqueSection2": "Adicione suas próprias geotags a arquivos e pastas para casos de uso poderosos como planejamento de viagens, visualização de coleções de fotos ou manutenção de notas privadas baseadas em localização.",
   "ptsGalleryTitle": "Perspectiva Galeria no TagSpaces Pro",
   "ptsGallery": "Perfeita para organizar fotos e imagens, a Perspectiva Galeria inclui um modo de apresentação limpo. Basta pressionar play para desfrutar de uma apresentação de slides das suas imagens em sequência — ou mudar para tela cheia para uma experiência imersiva sem distrações.",
+  "ptsStreamTitle": "Perspectiva Stream no TagSpaces Pro",
+  "ptsStream": "A Perspectiva Stream mostra as fotos, os vídeos e outros arquivos de uma pasta como uma linha do tempo contínua, agrupados por data.",
   "ptsAITitle": "Automatize seu Fluxo de Trabalho com IA Local",
   "ptsAI": "O TagSpaces Pro pode se conectar ao Ollama ou outros serviços de IA locais, dando a você acesso a poderosos recursos de automação:",
   "ptsAISection1": "Resumo de conteúdo – para arquivos de texto, Markdown, HTML e PDF.",

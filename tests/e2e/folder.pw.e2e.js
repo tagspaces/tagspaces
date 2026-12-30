@@ -627,6 +627,10 @@ test.describe('TST01 - Folder management', () => {
         2000,
       );
       await expectElementExist(getGridFileSelector('visible.txt'), true, 2000);
+      await expect(
+        global.client.getByText(/Error loading folder/),
+      ).toBeVisible();
+      await expect(global.client.getByText('Loading...')).toHaveCount(0);
     } finally {
       await global.client.unroute(isDeniedListing);
     }

@@ -21,6 +21,10 @@ import { useDirectoryContentContext } from '-/hooks/useDirectoryContentContext';
 import { useEditedEntryMetaContext } from '-/hooks/useEditedEntryMetaContext';
 import { useIOActionsContext } from '-/hooks/useIOActionsContext';
 import { useNotificationContext } from '-/hooks/useNotificationContext';
+import {
+  loadDefaultOptions,
+  subscribeDefaultOptions,
+} from '-/perspectives/defaultOptions';
 import { Pro } from '-/pro';
 import { mergeFsEntryMeta } from '-/services/utils-io';
 import { TS } from '-/tagspaces.namespace';
@@ -37,6 +41,7 @@ import { useTranslation } from 'react-i18next';
 
 type PerspectiveSettingsContextData = {
   settings: TS.FolderSettings;
+  savedSettings: TS.FolderSettings;
   orderBy: boolean;
   sortBy: string;
   singleClickAction: string;
@@ -68,6 +73,7 @@ type PerspectiveSettingsContextData = {
 export const PerspectiveSettingsContext =
   createContext<PerspectiveSettingsContextData>({
     settings: undefined,
+    savedSettings: undefined,
     orderBy: true,
     sortBy: 'byName',
     singleClickAction: 'openInternal', // openInternal openExternal
@@ -120,24 +126,38 @@ export const PerspectiveSettingsContextProvider = ({
   const settings = useRef<TS.FolderSettings>(
     getSettings(currentPerspective, directoryMeta),
   );
+  // without the changes which are not saved yet
+  const savedSettings = useRef<TS.FolderSettings>(settings.current);
   const firstRender = useFirstRender();
 
   useEffect(() => {
     if (!firstRender) {
-      settings.current = getSettings(currentPerspective, directoryMeta);
-      forceUpdate();
+      applySavedSettings(getSettings(currentPerspective, directoryMeta));
     }
     // currentPerspective is in deps so per-perspective settings reload on
     // perspective switch directly, instead of relying on the outer
     // RenderPerspective forceUpdate/remount cascade we removed.
   }, [currentDirectoryPath, directoryMeta, currentPerspective]);
 
+  // default options changed in the settings
+  useEffect(
+    () =>
+      subscribeDefaultOptions((settingsKey, changes) => {
+        const { settingsKey: currentKey } =
+          getDefaultPerspectiveSettings(currentPerspective);
+        if (settingsKey === currentKey && !(Pro && haveLocalSetting())) {
+          savedSettings.current = { ...savedSettings.current, ...changes };
+          setSettings(changes);
+        }
+      }),
+    [currentPerspective, directoryMeta],
+  );
+
   useEffect(() => {
     if (!firstRender && metaActions && metaActions.length > 0) {
       for (const action of metaActions) {
         if (action.action === 'perspectiveChange') {
-          settings.current = getSettings(currentPerspective, directoryMeta);
-          forceUpdate();
+          applySavedSettings(getSettings(currentPerspective, directoryMeta));
         }
       }
     }
@@ -162,15 +182,16 @@ export const PerspectiveSettingsContextProvider = ({
       }
     } else if (defaultSettings.settingsKey) {
       // loading settings for not Pro
-      const localStorageSettings: TS.FolderSettings = JSON.parse(
-        localStorage.getItem(defaultSettings.settingsKey),
-      );
-      if (localStorageSettings) {
-        s = { ...s, ...localStorageSettings };
-      }
+      s = { ...s, ...loadDefaultOptions(defaultSettings.settingsKey) };
     }
 
     return s;
+  }
+
+  function applySavedSettings(saved: TS.FolderSettings) {
+    settings.current = saved;
+    savedSettings.current = saved;
+    forceUpdate();
   }
 
   function setSettings(newSettings) {
@@ -193,8 +214,7 @@ export const PerspectiveSettingsContextProvider = ({
     removeFolderCustomSettings(currentDirectoryPath, currentPerspective)
       .then((fsEntryMeta: TS.FileSystemEntryMeta) => {
         setDirectoryMeta(fsEntryMeta);
-        settings.current = getSettings(currentPerspective, fsEntryMeta);
-        forceUpdate();
+        applySavedSettings(getSettings(currentPerspective, fsEntryMeta));
       })
       .catch((err) => {
         console.log(
@@ -219,6 +239,8 @@ export const PerspectiveSettingsContextProvider = ({
     if (loc?.isReadOnly) {
       return;
     }
+    savedSettings.current = settings.current;
+    forceUpdate();
     const { settingsKey, ...cleanSettings } = settings.current;
     if (Pro && !isDefaultSetting) {
       setPerspectiveSettings(
@@ -261,7 +283,7 @@ export const PerspectiveSettingsContextProvider = ({
           currentPerspective,
           undefined,
         )
-          .then((updatedFsEntryMeta: TS.FileSystemEntryMeta) =>
+          .then((updatedFsEntryMeta: TS.FileSystemEntryMeta) => {
             saveCurrentLocationMetaData(
               currentDirectoryPath,
               updatedFsEntryMeta,
@@ -272,8 +294,10 @@ export const PerspectiveSettingsContextProvider = ({
                   ': ' +
                   err,
               );
-            }),
-          )
+            });
+            // otherwise the folder counts as one with custom settings
+            setDirectoryMeta(updatedFsEntryMeta);
+          })
           .catch((err) => {
             console.log(
               'setPerspectiveSettings cleanup failed for ' +
@@ -320,6 +344,7 @@ export const PerspectiveSettingsContextProvider = ({
   const context = useMemo(() => {
     return {
       settings: settings.current,
+      savedSettings: savedSettings.current,
       showDirectories: settings.current.showDirectories,
       showDescription: settings.current.showDescription,
       showEntriesDescription: settings.current.showEntriesDescription,
@@ -348,7 +373,12 @@ export const PerspectiveSettingsContextProvider = ({
       setSettings: setSettings,
       saveSettings: saveSettings,
     };
-  }, [settings.current, currentDirectoryPath, directoryMeta]);
+  }, [
+    settings.current,
+    savedSettings.current,
+    currentDirectoryPath,
+    directoryMeta,
+  ]);
 
   return (
     <PerspectiveSettingsContext.Provider value={context}>

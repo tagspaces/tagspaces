@@ -1,4 +1,5 @@
 import { getMimeType, getRelativeEntryPath } from '-/services/utils-io';
+import { getHistoryQuery } from '-/utils/historyQuery';
 
 /**
  * Check if an element is visible on screen
@@ -65,43 +66,16 @@ export function updateHistory(
 ): void {
   if (!locationUUID) return;
 
-  const currentUrl = new URL(window.location.href);
-  const currentParams = currentUrl.searchParams;
-  const newParams = new URLSearchParams();
-
-  // Build new URL parameters
-  newParams.set('tslid', locationUUID);
-
-  let hasChanges = locationUUID !== currentParams.get('tslid');
-
-  // Add directory path if provided
-  if (newDirectoryPath?.length > 0) {
-    const relDir = getRelativeEntryPath(locationPath, newDirectoryPath);
-    if (relDir) {
-      newParams.set('tsdpath', relDir);
-      hasChanges ||= relDir !== currentParams.get('tsdpath');
-    }
-  }
-
-  // Add entry path if provided
-  if (newEntryPath?.length > 0) {
-    const relEntryPath = getRelativeEntryPath(locationPath, newEntryPath);
-    if (relEntryPath) {
-      newParams.set('tsepath', relEntryPath);
-      hasChanges ||= relEntryPath !== currentParams.get('tsepath');
-    }
-  }
-
-  // Preserve locale parameter
-  const locale = currentParams.get('locale');
-  if (locale?.length) {
-    newParams.set('locale', locale);
-  }
-
-  // Only update if there are changes
-  if (hasChanges) {
-    const newUrl = `?${newParams.toString()}`;
-    window.history.pushState(null, null, newUrl);
+  const query = getHistoryQuery(
+    window.location.search,
+    locationUUID,
+    newDirectoryPath === undefined
+      ? undefined
+      : getRelativeEntryPath(locationPath, newDirectoryPath),
+    newEntryPath ? getRelativeEntryPath(locationPath, newEntryPath) : undefined,
+  );
+  if (query) {
+    window.history.pushState(null, null, query);
   }
 }
 

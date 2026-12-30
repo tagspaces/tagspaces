@@ -52,6 +52,16 @@ const providers = [
   CreateEditLocationDialogContextProvider,
   CreateDirectoryDialogContextProvider,
   ProgressDialogContextProvider,
+  // BuyProDialogContextProvider must wrap every dialog whose CTA opens the
+  // Buy Pro sheet on Capacitor — currently AboutDialog ("Upgrade to Pro")
+  // and ProTeaserDialog ("Upgrade"). Each of those dialogs renders as a
+  // sibling of {children}, and reduceRight makes earlier array entries the
+  // outer (ancestor) providers, so BuyProDialogContextProvider must be
+  // listed BEFORE all of them or useContext(BuyProDialogContext) resolves to
+  // the default (undefined) and the CTA silently no-ops.
+  BuyProDialogContextProvider,
+  // Wraps SettingsDialogContextProvider, whose Perspectives tab opens the slides
+  ProTeaserDialogContextProvider,
   // PerspectiveOnboardingContextProvider must wrap SettingsDialogContextProvider
   // so the "Show intro" button rendered inside the Settings dialog can call
   // openPerspectiveOnboarding(). React Context respects the React tree (not
@@ -73,18 +83,9 @@ const providers = [
   OnboardingDialogContextProvider,
   LicenseDialogContextProvider,
   ThirdPartyLibsDialogContextProvider,
-  // BuyProDialogContextProvider must wrap every dialog whose CTA opens the
-  // Buy Pro sheet on Capacitor — currently AboutDialog ("Upgrade to Pro")
-  // and ProTeaserDialog ("Upgrade"). Each of those dialogs renders as a
-  // sibling of {children}, and reduceRight makes earlier array entries the
-  // outer (ancestor) providers, so BuyProDialogContextProvider must be
-  // listed BEFORE all of them or useContext(BuyProDialogContext) resolves to
-  // the default (undefined) and the CTA silently no-ops.
-  BuyProDialogContextProvider,
   AboutDialogContextProvider,
   KeyboardDialogContextProvider,
   LinkDialogContextProvider,
-  ProTeaserDialogContextProvider,
   MobileTeaserDialogContextProvider,
   AiGenerationDialogContextProvider,
   ResolveConflictContextProvider,

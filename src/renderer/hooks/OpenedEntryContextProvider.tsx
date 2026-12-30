@@ -891,8 +891,17 @@ export const OpenedEntryContextProvider = ({
           }
 
           // Local filesystem.
+          const isOnScreen =
+            currentLocation?.uuid === targetLocation.uuid &&
+            currentDirectoryPath !== undefined;
           if (isPathEscape(dPath)) {
-            invalidLink();
+            if (isOnScreen) {
+              invalidLink();
+            } else {
+              openDirectory(locationPath, undefined, targetLocation).then(
+                invalidLink,
+              );
+            }
             return;
           }
           const sep = targetLocation.getDirSeparator();
@@ -905,8 +914,12 @@ export const OpenedEntryContextProvider = ({
             if (!exist) {
               if (id) {
                 setLinkFromSearchConfirmDialogOpened(id);
+                if (!isOnScreen) {
+                  openDirectory(locationPath, undefined, targetLocation);
+                }
               } else {
-                invalidLink();
+                // tells the user and shows the location if it is not open yet
+                openDirectory(dirPath, undefined, targetLocation);
               }
               return;
             }

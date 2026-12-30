@@ -265,6 +265,71 @@ describe('export-import validators', () => {
         out.keyBindings.find((k) => k.name === 'totallyUnknown'),
       ).toBeUndefined();
     });
+
+    describe('perspectives which the file does not know', () => {
+      const FIRST = 'grid list gallery mapique kanban folderviz calendar';
+      const first = FIRST.split(' ');
+      const state = {
+        enabledPerspectives: [...first, 'stream'],
+        knownPerspectives: [...first, 'stream'],
+      };
+      const merge = (current, file) => {
+        const { enabledPerspectives, knownPerspectives } =
+          mergeImportedSettings(current, file, defaultKb);
+        return { enabledPerspectives, knownPerspectives };
+      };
+
+      test('stay enabled', () => {
+        // a file from before the known perspectives were saved
+        expect(merge(state, { enabledPerspectives: ['grid'] })).toEqual({
+          enabledPerspectives: ['grid', 'stream'],
+          knownPerspectives: state.knownPerspectives,
+        });
+        expect(
+          merge(
+            {
+              enabledPerspectives: ['grid', 'stream', 'new'],
+              knownPerspectives: [...state.knownPerspectives, 'new'],
+            },
+            {
+              enabledPerspectives: ['list'],
+              knownPerspectives: state.knownPerspectives,
+            },
+          ),
+        ).toEqual({
+          enabledPerspectives: ['list', 'new'],
+          knownPerspectives: [...state.knownPerspectives, 'new'],
+        });
+      });
+
+      test('stay disabled', () => {
+        expect(
+          merge(
+            { ...state, enabledPerspectives: first },
+            { enabledPerspectives: ['list'] },
+          ).enabledPerspectives,
+        ).toEqual(['list']);
+      });
+
+      test('the choice in the file counts for all others', () => {
+        expect(
+          merge(state, {
+            enabledPerspectives: ['grid'],
+            knownPerspectives: [...first, 'stream', 'future'],
+          }),
+        ).toEqual({
+          enabledPerspectives: ['grid'],
+          knownPerspectives: [...first, 'stream', 'future'],
+        });
+      });
+
+      test('nothing changes if the file has no valid perspectives', () => {
+        expect(merge(state, { x: 1 })).toEqual(state);
+        expect(
+          merge(state, { enabledPerspectives: null, knownPerspectives: 'x' }),
+        ).toEqual(state);
+      });
+    });
   });
 
   describe('evaluatePasswordStrength', () => {

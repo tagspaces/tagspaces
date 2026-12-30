@@ -27,7 +27,7 @@ import {
   startupLocation
 } from './location.helpers';
 import { getS3File } from '../s3rver/S3DataRefresh';
-import { clearDataStorage } from './welcome.helpers';
+import { clearDataStorage, closeWelcomePlaywright } from './welcome.helpers';
 
 export const perspectiveGridTable = '//*[@data-tid="perspectiveGridFileTable"]';
 export const newLocationName = 'Location_Name_Changed';
@@ -108,6 +108,56 @@ test.describe('TST03 - Testing locations:', () => {
       await expectElementExist(getGridFileSelector('sample.txt'), true, 15000);
       await expect(crash).toHaveCount(0);
     }
+  });
+
+  test('TST0311 - Restarting in a folder which is gone opens its location [web,s3,electron]', async () => {
+    const getAddress = () =>
+      global.client.evaluate(() => window.location.search);
+    const loading = global.client.getByText('Loading...');
+
+    await openFolder('empty_folder');
+    await expect.poll(getAddress).toContain('tsdpath=empty_folder');
+    await clickOn('[data-tid=location_' + testLocationName + ']');
+    await expectElementExist(getGridFileSelector('empty_folder'), true, 15000);
+    // the location itself was opened last
+    await expect.poll(getAddress).not.toContain('tsdpath');
+
+    await global.client.evaluate(() =>
+      window.history.pushState(
+        null,
+        '',
+        window.location.search + '&tsdpath=folder_which_is_gone',
+      ),
+    );
+    await global.client.reload();
+    await closeWelcomePlaywright();
+    await expectElementExist(getGridFileSelector('empty_folder'), true, 15000);
+    await expect(loading).toHaveCount(0);
+    await expect(
+      global.client.getByText(/No file or folder found.*folder_which_is_gone/),
+    ).toBeVisible();
+    await expect.poll(getAddress).not.toContain('tsdpath');
+  });
+
+  test('TST0312 - A location missing at the start opens once it is back [electron]', async ({}, testInfo) => {
+    const name = 'unplugged' + testLocationName;
+    const folder = testInfo.outputPath('unplugged');
+    await fse.outputFile(pathLib.join(folder, 'back.txt'), 'back');
+    await createPwLocation(folder, name);
+    await clickOn('[data-tid=location_' + name + ']');
+    await expectElementExist(getGridFileSelector('back.txt'), true, 5000);
+
+    await fse.move(folder, folder + '_away');
+    await global.client.reload();
+    await closeWelcomePlaywright();
+    await expect(
+      global.client.getByText(/No file or folder found: .*unplugged/),
+    ).toBeVisible();
+    await expect(global.client.getByText('Loading...')).toHaveCount(0);
+
+    await fse.move(folder + '_away', folder);
+    await clickOn('[data-tid=location_' + name + ']');
+    await expectElementExist(getGridFileSelector('back.txt'), true, 5000);
   });
 
   test('TST0303 - Rename location [web,s3,electron]', async () => {

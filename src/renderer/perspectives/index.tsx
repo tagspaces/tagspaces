@@ -48,6 +48,7 @@ export const GridPerspectiveMeta = {
   beta: false,
   icon: <GridPerspectiveIcon />,
   title: 'Grid Perspective',
+  descriptionKey: 'core:perspectiveGridDescription',
 };
 
 export const ListPerspectiveMeta = {
@@ -57,6 +58,7 @@ export const ListPerspectiveMeta = {
   beta: false,
   icon: <ListPerspectiveIcon />,
   title: 'List Perspective',
+  descriptionKey: 'core:perspectiveListDescription',
 };
 
 export const MapiquePerspectiveMeta = {
@@ -66,6 +68,7 @@ export const MapiquePerspectiveMeta = {
   beta: false,
   icon: <MapiquePerspectiveIcon />,
   title: 'Mapique Perspective',
+  descriptionKey: 'core:perspectiveMapiqueDescription',
 };
 
 export const KanbanPerspectiveMeta = {
@@ -75,6 +78,7 @@ export const KanbanPerspectiveMeta = {
   beta: false,
   icon: <KanbanPerspectiveIcon />,
   title: 'Kanban Perspective',
+  descriptionKey: 'core:perspectiveKanbanDescription',
 };
 
 export { KanbanPerspectiveIcon };
@@ -86,6 +90,7 @@ export const GalleryPerspectiveMeta = {
   beta: false,
   icon: <GalleryPerspectiveIcon />,
   title: 'Gallery Perspective',
+  descriptionKey: 'core:perspectiveGalleryDescription',
 };
 
 export const StreamPerspectiveMeta = {
@@ -95,6 +100,7 @@ export const StreamPerspectiveMeta = {
   beta: true,
   icon: <StreamPerspectiveIcon />,
   title: 'Stream Perspective',
+  descriptionKey: 'core:perspectiveStreamDescription',
 };
 
 export const FolderVizPerspectiveMeta = {
@@ -104,6 +110,7 @@ export const FolderVizPerspectiveMeta = {
   beta: true,
   icon: <FolderVizPerspectiveIcon />,
   title: 'FolderViz Perspective',
+  descriptionKey: 'core:perspectiveFolderVizDescription',
 };
 
 export const CalendarPerspectiveMeta = {
@@ -113,6 +120,7 @@ export const CalendarPerspectiveMeta = {
   beta: true,
   icon: <CalendarPerspectiveIcon />,
   title: 'Calendar Perspective',
+  descriptionKey: 'core:perspectiveCalendarDescription',
 };
 
 export type PerspectiveMeta = {
@@ -122,6 +130,10 @@ export type PerspectiveMeta = {
   beta: boolean;
   icon: React.ReactNode;
   title: string;
+  /** Key of the translated description of a built-in perspective */
+  descriptionKey?: string;
+  /** Description from the manifest of an external perspective */
+  description?: string;
   // External-perspective fields. Built-in perspectives leave these unset.
   external?: boolean;
   componentExport?: string;
@@ -142,6 +154,7 @@ const ExternalPerspectiveMetas: PerspectiveMeta[] = externalPerspectives
     beta: ext.beta === true,
     icon: <ExtensionIcon />,
     title: ext.title,
+    description: ext.description,
     external: true,
     componentExport: ext.componentExport,
     onboardingExport: ext.onboardingExport,

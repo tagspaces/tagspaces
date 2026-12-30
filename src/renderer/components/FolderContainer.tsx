@@ -37,13 +37,16 @@ import { useBrowserHistoryContext } from '-/hooks/useBrowserHistoryContext';
 import { useCurrentLocationContext } from '-/hooks/useCurrentLocationContext';
 import { useDirectoryContentContext } from '-/hooks/useDirectoryContentContext';
 import { useOpenedEntryContext } from '-/hooks/useOpenedEntryContext';
+import { usePerspectivesUsedInFolder } from '-/hooks/usePerspectivesUsedInFolder';
 import { getVisiblePerspectives, PerspectiveIDs } from '-/perspectives';
+import { getSwitcherPerspectives } from '-/perspectives/availability';
 import { Pro } from '-/pro';
 import { getProgress } from '-/reducers/app';
 import {
   getDefaultAIProvider,
   getDesktopMode,
   getEnabledPerspectives,
+  getHiddenSwitcherPerspectives,
   getKeyBindingObject,
   isDevMode,
   isHideProFeatures,
@@ -114,6 +117,25 @@ function FolderContainer({ toggleDrawer, drawerOpened, hidden }: Props) {
     [enabledPerspectives, hideProFeatures],
   );
 
+  const hiddenPerspectives: string[] = useSelector(
+    getHiddenSwitcherPerspectives,
+  );
+  const usedPerspectives = usePerspectivesUsedInFolder(
+    `${currentDirectory?.locationID}:${currentDirectory?.path}`,
+    currentPerspective,
+    hiddenPerspectives,
+  );
+  const switcherPerspectives = useMemo(
+    () =>
+      getSwitcherPerspectives(
+        visiblePerspectives,
+        hiddenPerspectives,
+        usedPerspectives,
+        !!Pro,
+      ),
+    [visiblePerspectives, hiddenPerspectives, usedPerspectives],
+  );
+
   const [perspectiveMenuAnchorEl, setPerspectiveMenuAnchorEl] =
     useState<null | HTMLElement>(null);
   const [hasAIChat, setHasAIChat] = useState<boolean>(false);
@@ -124,25 +146,6 @@ function FolderContainer({ toggleDrawer, drawerOpened, hidden }: Props) {
       .then((hasChat) => setHasAIChat(hasChat))
       .catch(() => setHasAIChat(false));
   }, [currentDirectory?.path]);
-
-  // Fallback when the active perspective is no longer in the visible set:
-  // route to the first visible one (typically Grid). Per-folder preference in
-  // tsm.json is left untouched — if the perspective is re-enabled later, the
-  // folder reverts to it on next open.
-  useEffect(() => {
-    if (
-      !currentPerspective ||
-      currentPerspective === PerspectiveIDs.UNSPECIFIED
-    ) {
-      return;
-    }
-    const stillVisible = visiblePerspectives.some(
-      (p) => p.id === currentPerspective,
-    );
-    if (!stillVisible && visiblePerspectives.length > 0) {
-      setManualDirectoryPerspective(visiblePerspectives[0].id);
-    }
-  }, [currentPerspective, visiblePerspectives, setManualDirectoryPerspective]);
 
   const openPerspectiveMenu = useCallback(
     (event: React.MouseEvent<HTMLElement>) =>
@@ -191,7 +194,7 @@ function FolderContainer({ toggleDrawer, drawerOpened, hidden }: Props) {
   // Memoized toggle buttons for perspectives
   const perspectiveToggleButtons = useMemo(
     () =>
-      visiblePerspectives.map((perspective) => (
+      switcherPerspectives.map((perspective) => (
         <TsToggleButton
           value={perspective.id}
           aria-label={perspective.id}
@@ -221,7 +224,7 @@ function FolderContainer({ toggleDrawer, drawerOpened, hidden }: Props) {
         </TsToggleButton>
       )),
     [
-      visiblePerspectives,
+      switcherPerspectives,
       theme.palette.background.default,
       theme.palette.divider,
       t,
@@ -231,7 +234,7 @@ function FolderContainer({ toggleDrawer, drawerOpened, hidden }: Props) {
   // Memoized menu items for perspectives
   const perspectiveMenuItems = useMemo(
     () =>
-      visiblePerspectives.map((perspective) => (
+      switcherPerspectives.map((perspective) => (
         <MenuItem
           key={perspective.key}
           data-tid={perspective.key}
@@ -251,7 +254,7 @@ function FolderContainer({ toggleDrawer, drawerOpened, hidden }: Props) {
           />
         </MenuItem>
       )),
-    [visiblePerspectives, handlePerspectiveMenuClose],
+    [switcherPerspectives, handlePerspectiveMenuClose],
   );
 
   // Memoized CircularProgress with label
@@ -301,6 +304,7 @@ function FolderContainer({ toggleDrawer, drawerOpened, hidden }: Props) {
       } else if (
         [
           PerspectiveIDs.GALLERY,
+          PerspectiveIDs.STREAM,
           PerspectiveIDs.MAPIQUE,
           PerspectiveIDs.KANBAN,
           PerspectiveIDs.FOLDERVIZ,

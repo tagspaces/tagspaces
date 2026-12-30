@@ -288,6 +288,7 @@ export default {
     : extensionsFound,
   enabledExtensions: [],
   enabledPerspectives: DefaultEnabledPerspectives,
+  hiddenSwitcherPerspectives: [] as string[],
   seenPerspectiveOnboardings: {} as Record<string, boolean>,
   mapTileServers: [],
 };

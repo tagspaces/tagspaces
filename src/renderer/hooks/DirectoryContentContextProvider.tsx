@@ -24,9 +24,9 @@ import { useEditedEntryMetaContext } from '-/hooks/useEditedEntryMetaContext';
 import { useNotificationContext } from '-/hooks/useNotificationContext';
 import { useSelectedEntriesContext } from '-/hooks/useSelectedEntriesContext';
 import { useSelectedEntriesRef } from '-/hooks/useSelectedEntriesRef';
-import { PerspectiveIDs } from '-/perspectives';
-import { defaultSettings as defaultGridSettings } from '-/perspectives/grid';
-import { defaultSettings as defaultListSettings } from '-/perspectives/list';
+import { getVisiblePerspectives, PerspectiveIDs } from '-/perspectives';
+import { isUsable, resolvePerspective } from '-/perspectives/availability';
+import { getBuiltInPerspectiveSettings } from '-/perspectives/defaultSettings';
 import { Pro } from '-/pro';
 import {
   actions as AppActions,
@@ -36,6 +36,7 @@ import {
 import {
   actions as SettingsActions,
   getDefaultPerspective,
+  getEnabledPerspectives,
   getShowSymbolicLinks,
   getShowUnixHiddenEntries,
   getTagDelimiter,
@@ -290,6 +291,7 @@ export const DirectoryContentContextProvider = ({
   const showUnixHiddenEntries = useSelector(getShowUnixHiddenEntries);
   const showSymbolicLinks = useSelector(getShowSymbolicLinks);
   const defaultPerspective = useSelector(getDefaultPerspective);
+  const enabledPerspectives: string[] = useSelector(getEnabledPerspectives);
   const tagDelimiter: string = useSelector(getTagDelimiter);
   const isOnline = useSelector(getIsOnline);
 
@@ -389,7 +391,10 @@ export const DirectoryContentContextProvider = ({
     getLocationPath(currentLocation).then((locationPath) => {
       if (cancelled) return;
       currentLocationPath.current = locationPath;
-      if (skipInitialDirList) return;
+      if (skipInitialDirList) {
+        forceUpdate(); // for the users of currentLocationPath
+        return;
+      }
       openDirectory(locationPath)
         .then((success) => {
           if (cancelled) return success;
@@ -703,37 +708,12 @@ export const DirectoryContentContextProvider = ({
     }
   }
 
+  /**
+   * Has no perspectiveSettings: they would count as custom settings of the
+   * folder and hide the default options chosen by the user.
+   */
   function getDefaultDirMeta(): TS.FileSystemEntryMeta {
-    const settings: TS.PerspectiveSettings = {
-      [defaultPerspective]: getDefaultPerspectiveSettings(defaultPerspective),
-    };
-    return {
-      id: getUuid(),
-      perspectiveSettings: settings,
-    };
-  }
-
-  function getDefaultPerspectiveSettings(perspective: string) {
-    if (perspective === PerspectiveIDs.GRID) {
-      return defaultGridSettings;
-    } else if (perspective === PerspectiveIDs.LIST) {
-      return defaultListSettings;
-    } else if (Pro) {
-      if (perspective === PerspectiveIDs.GALLERY) {
-        return Pro.Perspectives.GalleryDefaultSettings;
-      } else if (perspective === PerspectiveIDs.STREAM) {
-        return Pro.Perspectives.StreamDefaultSettings;
-      } else if (perspective === PerspectiveIDs.MAPIQUE) {
-        return Pro.Perspectives.MapiqueDefaultSettings;
-      } else if (perspective === PerspectiveIDs.CALENDAR) {
-        return Pro.Perspectives.CalendarDefaultSettings;
-      } else if (perspective === PerspectiveIDs.FOLDERVIZ) {
-        return Pro.Perspectives.FolderVizDefaultSettings;
-      } else if (perspective === PerspectiveIDs.KANBAN) {
-        return Pro.Perspectives.KanBanPerspectiveSettings;
-      }
-    }
-    return defaultGridSettings;
+    return { id: getUuid() };
   }
 
   // Parse filename-encoded tags once per entry at load time. Cells used to
@@ -989,8 +969,7 @@ export const DirectoryContentContextProvider = ({
       return undefined;
     }
     if (!loaded.exists) {
-      showNotification(t('core:invalidLink'), 'warning', true);
-      return undefined;
+      return handleMissingDirectory(directoryPath, location, nav);
     }
 
     // until the .ts folder is listed, a reload keeps the thumbnail on screen
@@ -1037,6 +1016,40 @@ export const DirectoryContentContextProvider = ({
         : entries,
     );
 
+    return entries;
+  }
+
+  /**
+   * The folder on screen stays, but a location which is not on screen yet has
+   * nothing to show. Its root folder is opened instead, e.g. if the folder
+   * opened last was deleted before a restart.
+   */
+  async function handleMissingDirectory(
+    directoryPath: string,
+    location: CommonLocation,
+    nav: NavToken,
+  ): Promise<TS.FileSystemEntry[] | undefined> {
+    const locationPath = await getLocationPath(location);
+    if (!nav.isCurrent()) {
+      return undefined;
+    }
+    const isLocationRoot =
+      normalizeDirPath(directoryPath) === normalizeDirPath(locationPath);
+    const isOnScreen = currentDirectory.current?.locationID === location.uuid;
+    const entries =
+      isLocationRoot || isOnScreen
+        ? undefined
+        : await loadMetaDirectoryContent(locationPath, location, nav);
+    if (nav.isCurrent()) {
+      if (!entries) {
+        hideNotifications(['error']); // the loading message
+      }
+      showNotification(
+        t('core:noFileFolderFound') + ': ' + directoryPath,
+        'warning',
+        true,
+      );
+    }
     return entries;
   }
 
@@ -1338,7 +1351,7 @@ export const DirectoryContentContextProvider = ({
     error?: any,
   ) {
     console.log('Error loading directory: ', error);
-    //hideNotifications();
+    hideNotifications(['error']); // the loading message
 
     // OfflineError: don't close locations — they'll be usable again when the
     // device reconnects. Show a clear offline-specific message instead.
@@ -1418,19 +1431,24 @@ export const DirectoryContentContextProvider = ({
   }
 
   const currentPerspective: TS.PerspectiveType = useMemo(() => {
-    if (manualPerspective.current === 'unspecified') {
-      if (
-        !directoryMeta.current ||
-        !directoryMeta.current.perspective ||
-        directoryMeta.current.perspective === 'unspecified'
-      ) {
-        return defaultPerspective;
-      }
-      return directoryMeta.current.perspective;
-    }
-    return manualPerspective.current;
+    // The preference of the folder is left untouched: if its perspective is
+    // enabled again, the folder reverts to it.
+    const wanted =
+      manualPerspective.current === 'unspecified'
+        ? directoryMeta.current?.perspective
+        : manualPerspective.current;
+    const usable = getVisiblePerspectives(
+      enabledPerspectives,
+      false,
+      Pro,
+    ).filter((p) => isUsable(p, !!Pro));
+    return resolvePerspective(
+      wanted,
+      defaultPerspective,
+      usable,
+    ) as TS.PerspectiveType;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ignored, defaultPerspective]);
+  }, [ignored, defaultPerspective, enabledPerspectives]);
 
   function setManualDirectoryPerspective(
     perspective: TS.PerspectiveType,
@@ -2026,7 +2044,7 @@ export const DirectoryContentContextProvider = ({
       appendSearchResults,
       enterSearchMode,
       exitSearchMode,
-      getDefaultPerspectiveSettings,
+      getDefaultPerspectiveSettings: getBuiltInPerspectiveSettings,
       getAllPropertiesPromise,
       loadCurrentDirMeta,
       takeMetaListing,
@@ -2048,6 +2066,7 @@ export const DirectoryContentContextProvider = ({
     currentDirectoryDirs.current,
     isSearchMode.current,
     searchQuery.current,
+    currentPerspective,
   ]);
 
   return (

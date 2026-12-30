@@ -63,6 +63,8 @@
   "ptsMapiqueSection2": "여행 계획, 사진 컬렉션 시각화 또는 프라이빗 위치 기반 노트 작성 같은 강력한 사용 사례를 위해 파일과 폴더에 지오태그를 추가하세요.",
   "ptsGalleryTitle": "TagSpaces Pro의 갤러리 퍼스펙티브",
   "ptsGallery": "사진과 이미지를 정리하는 데 완벽하며, 갤러리 퍼스펙티브에는 깔끔한 프레젠테이션 모드가 포함되어 있습니다. 재생을 누르면 이미지의 슬라이드쇼를 즐길 수 있으며, 전체 화면으로 전환하여 방해 없는 몰입적인 경험을 할 수 있습니다.",
+  "ptsStreamTitle": "TagSpaces Pro의 Stream 퍼스펙티브",
+  "ptsStream": "Stream 퍼스펙티브는 폴더의 사진, 동영상 및 기타 파일을 날짜별로 묶어 연속된 타임라인으로 표시합니다.",
   "ptsAITitle": "로컬 AI로 워크플로우 자동화",
   "ptsAI": "TagSpaces Pro는 Ollama 또는 기타 로컬 AI 서비스에 연결하여 강력한 자동화 기능을 제공합니다:",
   "ptsAISection1": "콘텐츠 요약 – 텍스트, Markdown, HTML 및 PDF 파일용.",

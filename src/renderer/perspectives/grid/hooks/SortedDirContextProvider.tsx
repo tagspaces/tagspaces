@@ -55,21 +55,21 @@ export const SortedDirContextProvider = ({
 }: SortedDirContextProviderProps) => {
   const { currentDirectoryEntries, currentDirectory } =
     useDirectoryContentContext();
-  const { settings } = usePerspectiveSettingsContext();
+  const { settings, savedSettings } = usePerspectiveSettingsContext();
   const searchFilter: string = useSelector(getSearchFilter);
 
-  // Reset sort only when navigating to a different directory, not on reload of
-  // the same directory. Reloading re-reads directoryMeta (new object reference),
-  // which propagates a new settings reference — previously that caused this
-  // effect to fire and wipe out the user's unsaved sort choice.
+  // Reset the sort when navigating to a different directory or if the saved
+  // sorting changes: the settings of a newly opened folder arrive after its
+  // path. Do not depend on the settings themselves, reloading the same
+  // directory would wipe out the user's unsaved sort choice.
   useEffect(() => {
-    if (settings.sortBy !== sortBy) {
-      setSortBy(settings.sortBy);
+    if (savedSettings.sortBy !== sortBy) {
+      setSortBy(savedSettings.sortBy);
     }
-    if (settings.orderBy !== orderBy) {
-      setOrderBy(settings.orderBy);
+    if (savedSettings.orderBy !== orderBy) {
+      setOrderBy(savedSettings.orderBy);
     }
-  }, [currentDirectory?.path]);
+  }, [currentDirectory?.path, savedSettings.sortBy, savedSettings.orderBy]);
 
   const [sortBy, setSortBy] = useState<string>(
     settings && settings.sortBy ? settings.sortBy : defaultSettings.sortBy,

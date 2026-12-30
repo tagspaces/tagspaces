@@ -16,30 +16,35 @@
  *
  */
 
-import { BetaLabel, ProLabel } from '-/components/HelperComponents';
+import PerspectiveSelector from '-/components/PerspectiveSelector';
 import TsTooltip from '-/components/TsTooltip';
-import TsButton from '-/components/TsButton';
+import PerspectiveSettingsRow from '-/components/dialogs/components/PerspectiveSettingsRow';
 import { usePerspectiveOnboardingContext } from '-/components/dialogs/hooks/usePerspectiveOnboardingContext';
+import { useProTeaserDialogContext } from '-/components/dialogs/hooks/useProTeaserDialogContext';
 import { useNotificationContext } from '-/hooks/useNotificationContext';
 import {
   AvailablePerspectives,
+  getVisiblePerspectives,
   perspectiveHasOnboarding,
 } from '-/perspectives';
+import {
+  checkTurnOff,
+  getEffectiveDefault,
+  isUsable,
+  TurnOffTarget,
+} from '-/perspectives/availability';
 import { Pro } from '-/pro';
 import {
   actions as SettingsActions,
+  getDefaultPerspective,
   getEnabledPerspectives,
+  getHiddenSwitcherPerspectives,
+  isDefaultPerspectiveLocked,
   isEnabledPerspectivesLocked,
   isHideProFeatures,
 } from '-/reducers/settings';
 import Box from '@mui/material/Box';
-import List from '@mui/material/List';
-import ListItem from '@mui/material/ListItem';
-import ListItemIcon from '@mui/material/ListItemIcon';
-import ListItemText from '@mui/material/ListItemText';
-import TsSwitch from '-/components/TsSwitch';
 import Typography from '@mui/material/Typography';
-import { ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
 
@@ -48,129 +53,128 @@ function SettingsPerspectives() {
   const dispatch = useDispatch();
   const { showNotification } = useNotificationContext();
   const { openPerspectiveOnboarding } = usePerspectiveOnboardingContext();
+  const { openProTeaserDialog } = useProTeaserDialogContext();
   const enabledPerspectives: string[] = useSelector(getEnabledPerspectives);
+  const hiddenIds: string[] = useSelector(getHiddenSwitcherPerspectives);
   const hideProFeatures: boolean = useSelector(isHideProFeatures);
-  const configLocked: boolean = isEnabledPerspectivesLocked();
-  const hasPro = Pro ? true : false;
+  const enabledLocked = isEnabledPerspectivesLocked();
+  const defaultLocked = isDefaultPerspectiveLocked();
+  const hasPro = !!Pro;
 
-  const handleShowIntro = (perspectiveId: string) => () => {
-    dispatch(SettingsActions.resetPerspectiveOnboarding(perspectiveId));
-    openPerspectiveOnboarding(perspectiveId);
+  // Without Pro its perspectives are enabled too, but they only open the
+  // teaser. So they do not count as remaining ones.
+  const usable = getVisiblePerspectives(
+    enabledPerspectives,
+    hideProFeatures,
+    Pro,
+  ).filter((p) => isUsable(p, hasPro));
+  const defaultId = getEffectiveDefault(
+    useSelector(getDefaultPerspective),
+    usable,
+  );
+
+  const canTurnOff = (id: string, target: TurnOffTarget): boolean => {
+    const result = checkTurnOff(id, target, { usable, hiddenIds, defaultId });
+    if (result === 'ok') {
+      return true;
+    }
+    showNotification(
+      result === 'isDefault'
+        ? t('core:cannotDisableDefaultPerspective')
+        : t('core:cannotHideLastPerspective'),
+      'warning',
+      true,
+    );
+    return false;
   };
 
-  // A perspective only "counts" as a fallback for the guard if the user
-  // can actually use it — Pro entries on a Lite build are perpetually
-  // enabled in redux (defaults add them all) but the user can never reach
-  // them through the switcher, so they shouldn't suppress the
-  // last-enabled warning when the user disables Grid or List.
-  const isUserUsable = (id: string): boolean => {
-    const meta = AvailablePerspectives.find((p) => p.id === id);
-    if (!meta) return false;
-    if (meta.pro === true && !hasPro) return false;
-    return true;
+  const setEnabled = (id: string, enabled: boolean) => {
+    if (!enabledLocked && (enabled || canTurnOff(id, 'enabled'))) {
+      dispatch(SettingsActions.setPerspectiveEnabled(id, enabled));
+    }
   };
 
-  const handleToggle =
-    (perspectiveId: string, currentlyEnabled: boolean) =>
-    (event: ChangeEvent<HTMLInputElement>) => {
-      if (configLocked) {
-        return;
-      }
-      const next = event.target.checked;
-      if (!next) {
-        const remaining = enabledPerspectives.filter(
-          (id) => id !== perspectiveId && isUserUsable(id),
-        );
-        if (remaining.length === 0) {
-          showNotification(
-            t('core:cannotDisableLastPerspective'),
-            'warning',
-            true,
-          );
-          return;
-        }
-      }
-      dispatch(SettingsActions.setPerspectiveEnabled(perspectiveId, next));
-    };
+  const setInSwitcher = (id: string, shown: boolean) => {
+    if (shown || canTurnOff(id, 'switch')) {
+      dispatch(SettingsActions.setPerspectiveInSwitcher(id, shown));
+    }
+  };
+
+  const showIntro = (id: string) => {
+    dispatch(SettingsActions.resetPerspectiveOnboarding(id));
+    openPerspectiveOnboarding(id);
+  };
 
   return (
     <Box
       sx={{
         overflowX: 'hidden',
         overflowY: 'auto',
+        // the padding would move the end of the list below the footer
+        boxSizing: 'border-box',
         height: '100%',
-        padding: '10px',
+        padding: '10px 10px 20px 10px',
       }}
     >
-      <Typography variant="body2" sx={{ marginBottom: 1 }}>
-        {configLocked
-          ? t('core:perspectivesConfiguredByExtConfig')
-          : t('core:perspectivesSettingsHelp')}
-      </Typography>
-      <List>
-        {AvailablePerspectives.map((perspective) => {
-          if (perspective.pro === true && hideProFeatures && !hasPro) {
-            return null;
-          }
-          const enabled = enabledPerspectives.includes(perspective.id);
-          const proLocked = perspective.pro === true && !hasPro;
-          const disabled = proLocked || configLocked;
-          const switchControl = (
-            <TsSwitch
-              data-tid={'enablePerspective_' + perspective.id}
-              checked={enabled}
-              disabled={disabled}
-              onChange={handleToggle(perspective.id, enabled)}
-            />
-          );
-          let wrappedSwitch = switchControl;
-          if (configLocked) {
-            wrappedSwitch = (
-              <TsTooltip title={t('core:perspectivesConfiguredByExtConfig')}>
-                <span>{switchControl}</span>
-              </TsTooltip>
-            );
-          } else if (proLocked) {
-            wrappedSwitch = (
-              <TsTooltip title={t('core:thisFunctionalityIsAvailableInPro')}>
-                <span>{switchControl}</span>
-              </TsTooltip>
-            );
-          }
-          const hasOnboarding = perspectiveHasOnboarding(perspective.id);
-          return (
-            <ListItem
-              key={perspective.id}
-              data-tid={'perspectiveRow_' + perspective.id}
-              secondaryAction={
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  {hasOnboarding && (
-                    <TsButton
-                      data-tid={'showPerspectiveIntro_' + perspective.id}
-                      onClick={handleShowIntro(perspective.id)}
-                      size="small"
-                    >
-                      {t('core:showPerspectiveIntro')}
-                    </TsButton>
-                  )}
-                  {wrappedSwitch}
-                </Box>
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 1,
+          marginBottom: 1.5,
+        }}
+      >
+        <Typography>{t('core:createLocationDefaultPerspective')}</Typography>
+        <TsTooltip
+          title={defaultLocked ? t('core:settingExternallyConfigured') : ''}
+        >
+          <Box>
+            <PerspectiveSelector
+              onlyUsable
+              fullWidth={false}
+              value={defaultId}
+              disabled={defaultLocked}
+              onChange={(event) =>
+                dispatch(
+                  SettingsActions.setDefaultPerspective(event.target.value),
+                )
               }
-            >
-              <ListItemIcon>{perspective.icon}</ListItemIcon>
-              <ListItemText
-                primary={
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    {perspective.title}
-                    {perspective.beta && <BetaLabel />}
-                    {perspective.pro && <ProLabel />}
-                  </Box>
-                }
-              />
-            </ListItem>
-          );
-        })}
-      </List>
+              testId="changePerspectiveInSettingsTID"
+            />
+          </Box>
+        </TsTooltip>
+      </Box>
+      <Typography
+        variant="body2"
+        sx={{ color: 'text.secondary', marginBottom: 1.5 }}
+      >
+        {enabledLocked
+          ? t('core:perspectivesConfiguredByExtConfig')
+          : t('core:perspectivesChoiceHelp')}{' '}
+        {t('core:perspectiveInSwitchHelp')}
+      </Typography>
+      {AvailablePerspectives.filter(
+        (p) => !hideProFeatures || isUsable(p, hasPro),
+      ).map((perspective) => {
+        const { id } = perspective;
+        return (
+          <PerspectiveSettingsRow
+            key={id}
+            perspective={perspective}
+            usable={isUsable(perspective, hasPro)}
+            enabled={enabledPerspectives.includes(id)}
+            inSwitcher={!hiddenIds.includes(id)}
+            enabledLocked={enabledLocked}
+            onEnabledChange={(enabled) => setEnabled(id, enabled)}
+            onInSwitcherChange={(shown) => setInSwitcher(id, shown)}
+            onOpenTeaser={() => openProTeaserDialog(id)}
+            onShowIntro={
+              perspectiveHasOnboarding(id) ? () => showIntro(id) : undefined
+            }
+          />
+        );
+      })}
     </Box>
   );
 }

@@ -36,6 +36,7 @@ export const slidesNames = [
   PerspectiveIDs.CALENDAR,
   PerspectiveIDs.MAPIQUE,
   PerspectiveIDs.GALLERY,
+  PerspectiveIDs.STREAM,
   'ai',
   'annotation',
   'revisions',
@@ -128,6 +129,10 @@ export function getProTeaserSlides(t) {
     pictureHeight: 300,
   };
   slidesEN[slidesNames[6]] = {
+    title: t('peri:ptsStreamTitle'),
+    description: t('peri:ptsStream'),
+  };
+  slidesEN[slidesNames[7]] = {
     title: t('peri:ptsAITitle'),
     description: (
       <>
@@ -146,7 +151,7 @@ export function getProTeaserSlides(t) {
     pictureURL: AiToolsImage,
     pictureHeight: 300,
   };
-  slidesEN[slidesNames[7]] = {
+  slidesEN[slidesNames[8]] = {
     title: t('peri:ptsRevisionsTitle'),
     description: (
       <>
@@ -160,7 +165,7 @@ export function getProTeaserSlides(t) {
     pictureShadow: true,
     pictureHeight: 400,
   };
-  slidesEN[slidesNames[8]] = {
+  slidesEN[slidesNames[9]] = {
     title: t('peri:ptsCustomBackgroundTitle'),
     description: t('peri:ptsCustomBackground'),
     ctaURL: Links.links.productProFolderColor,
@@ -169,7 +174,7 @@ export function getProTeaserSlides(t) {
     pictureShadow: true,
     pictureHeight: 300,
   };
-  slidesEN[slidesNames[9]] = {
+  slidesEN[slidesNames[10]] = {
     title: 'TagSpaces Pro Web',
     description: t('peri:ptsProWeb'),
     items: [

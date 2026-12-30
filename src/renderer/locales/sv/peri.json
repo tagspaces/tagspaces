@@ -63,6 +63,8 @@
   "ptsMapiqueSection2": "Lägg till egna geo-taggar på filer och mappar för kraftfulla användningsfall som reseplanering, visualisering av fotosamlingar eller privata platsbaserade anteckningar.",
   "ptsGalleryTitle": "Galleriperspektiv i TagSpaces Pro",
   "ptsGallery": "Perfekt för att organisera foton och bilder inkluderar Galleriperspektivet ett rent presentationsläge. Tryck på spela för att njuta av ett bildspel av dina bilder i följd – eller växla till helskärm för en störningsfri och uppslukande upplevelse.",
+  "ptsStreamTitle": "Stream-perspektiv i TagSpaces Pro",
+  "ptsStream": "Stream-perspektivet visar foton, videor och andra filer i en mapp som en sammanhängande tidslinje, grupperade efter datum.",
   "ptsAITitle": "Automatisera ditt arbetsflöde med lokal AI",
   "ptsAI": "TagSpaces Pro kan ansluta till Ollama eller andra lokala AI-tjänster och ge dig tillgång till kraftfulla automationsfunktioner:",
   "ptsAISection1": "Innehållssammanfattning – för text-, Markdown-, HTML- och PDF-filer.",

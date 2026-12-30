@@ -20,6 +20,7 @@ import AppConfig from '-/AppConfig';
 import { BetaLabel } from '-/components/HelperComponents';
 import TsSelect from '-/components/TsSelect';
 import { getVisiblePerspectives, PerspectiveIDs } from '-/perspectives';
+import { isUsable } from '-/perspectives/availability';
 import { Pro } from '-/pro';
 import {
   getEnabledPerspectives,
@@ -36,7 +37,12 @@ import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 
 interface Props {
-  defaultValue: string;
+  defaultValue?: string;
+  /** Makes the selector controlled */
+  value?: string;
+  disabled?: boolean;
+  /** Offers only perspectives which can be opened, and no unspecified one */
+  onlyUsable?: boolean;
   onChange: (event: any) => void;
   fullWidth?: boolean;
   testId: string;
@@ -44,7 +50,16 @@ interface Props {
 }
 
 function PerspectiveSelector(props: Props) {
-  const { defaultValue, onChange, testId, label, fullWidth = true } = props;
+  const {
+    defaultValue,
+    value,
+    disabled,
+    onlyUsable,
+    onChange,
+    testId,
+    label,
+    fullWidth = true,
+  } = props;
   const devMode: boolean = useSelector(isDevMode);
   const desktopMode = useSelector(isDesktopMode);
   const hideProFeatures: boolean = useSelector(isHideProFeatures);
@@ -55,22 +70,24 @@ function PerspectiveSelector(props: Props) {
     enabledPerspectives,
     hideProFeatures,
     Pro,
-  );
+  ).filter((perspective) => !onlyUsable || isUsable(perspective, !!Pro));
 
   const perspectiveSelectorMenuItems = [];
-  perspectiveSelectorMenuItems.push(
-    <MenuItem
-      key={PerspectiveIDs.UNSPECIFIED}
-      value={PerspectiveIDs.UNSPECIFIED}
-    >
-      <Box sx={{ display: 'flex', alignItems: 'center' }}>
-        <ListItemIcon>
-          <LayersClearIcon />
-        </ListItemIcon>
-        <ListItemText>{t('core:unspecified')}</ListItemText>
-      </Box>
-    </MenuItem>,
-  );
+  if (!onlyUsable) {
+    perspectiveSelectorMenuItems.push(
+      <MenuItem
+        key={PerspectiveIDs.UNSPECIFIED}
+        value={PerspectiveIDs.UNSPECIFIED}
+      >
+        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+          <ListItemIcon>
+            <LayersClearIcon />
+          </ListItemIcon>
+          <ListItemText>{t('core:unspecified')}</ListItemText>
+        </Box>
+      </MenuItem>,
+    );
+  }
 
   visiblePerspectives.forEach((perspective) => {
     perspectiveSelectorMenuItems.push(
@@ -90,6 +107,8 @@ function PerspectiveSelector(props: Props) {
     <TsSelect
       data-tid={testId}
       defaultValue={defaultValue}
+      value={value}
+      disabled={disabled}
       onChange={onChange}
       label={label}
       fullWidth={fullWidth}

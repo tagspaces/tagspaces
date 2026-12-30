@@ -63,6 +63,8 @@
   "ptsMapiqueSection2": "为文件和文件夹添加您自己的地理标签，以实现强大的功能，例如旅行计划、照片集可视化或保存基于位置的私人笔记。",
   "ptsGalleryTitle": "TagSpaces Pro 中的画廊视角",
   "ptsGallery": "图库视角非常适合整理照片和图像，它包含一个简洁的演示模式。只需点击播放按钮，即可按顺序欣赏图片幻灯片；或者切换到全屏模式，享受无干扰的沉浸式体验。",
+  "ptsStreamTitle": "TagSpaces Pro 中的 Stream 視圖",
+  "ptsStream": "Stream 視圖將資料夾中的相片、影片和其他檔案顯示為連續的時間軸，並依日期分組。",
   "ptsAITitle": "利用本地 AI 实现工作流程自动化",
   "ptsAI": "TagSpaces Pro 可以连接到 Ollama 或其他本地 AI 服务，让您能够使用强大的自动化功能：",
   "ptsAISection1": "内容摘要 — 适用于文本、Markdown、HTML 和 PDF 文件。",

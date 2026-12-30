@@ -17,6 +17,7 @@
  */
 
 import AppConfig from '-/AppConfig';
+import { AvailablePerspectives } from '-/perspectives';
 import rootReducer, { persistedSlices } from '-/reducers';
 import {
   actions as SettingsActions,
@@ -120,6 +121,13 @@ export default function createAppStore(enhancer: StoreEnhancer) {
       onExternalChange: (values) =>
         store.dispatch(SettingsActions.applyExternalSettings(values)),
     }),
+  );
+  // Has to follow the start of the persistence, which saves only the settings
+  // changed after it.
+  store.dispatch(
+    SettingsActions.registerPerspectives(
+      AvailablePerspectives.map((p) => p.id),
+    ),
   );
 
   if (AppConfig.isElectron) {

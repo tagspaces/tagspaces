@@ -63,6 +63,8 @@
   "ptsMapiqueSection2": "Ajoutez des géotags aux fichiers et aux dossiers pour mieux planifier vos voyages, présenter vos photos, ou garder vos notes persos en lien avec des endroits précis.",
   "ptsGalleryTitle": "La vue Galerie dans TagSpaces Pro",
   "ptsGallery": "Cette vue est idéale pour organiser puis présenter vos photos et vos images. Vous pouvez les visualiser en miniatures, en diaporama, ou en mode immersif plein écran, avec ou sans défilement automatique.",
+  "ptsStreamTitle": "La vue Stream dans TagSpaces Pro",
+  "ptsStream": "La vue Stream affiche les photos, vidéos et autres fichiers d'un dossier sous forme de chronologie continue, groupés par date.",
   "ptsAITitle": "Automatisation des tâches avec une IA en local",
   "ptsAI": "TagSpaces Pro peut se connecter à des gestionnaires d'IA en local comme Ollama et réaliser certaines opérations automatiquement :",
   "ptsAISection1": "Résumé de textes : pour les fichiers texte, Markdown, HTML et PDF.",

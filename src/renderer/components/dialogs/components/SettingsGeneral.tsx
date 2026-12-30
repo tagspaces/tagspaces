@@ -27,7 +27,6 @@ import {
 } from '-/components/CommonIcons';
 import { BetaLabel, ProLabel } from '-/components/HelperComponents';
 import InfoIcon from '-/components/InfoIcon';
-import PerspectiveSelector from '-/components/PerspectiveSelector';
 import TsTooltip from '-/components/TsTooltip';
 import TransparentBackground from '-/components/TransparentBackground';
 import TsButton from '-/components/TsButton';
@@ -41,7 +40,6 @@ import { historyKeys } from '-/hooks/HistoryContextProvider';
 import { useDirectoryContentContext } from '-/hooks/useDirectoryContentContext';
 import { useHistoryContext } from '-/hooks/useHistoryContext';
 import { useNotificationContext } from '-/hooks/useNotificationContext';
-import { PerspectiveIDs } from '-/perspectives';
 import { Pro } from '-/pro';
 import { AppDispatch } from '-/reducers/app';
 import {
@@ -395,15 +393,6 @@ function SettingsGeneral({ searchInputRef }: Props = {}) {
     dispatch(SettingsActions.setMaxSearchResult(event.target.value));
   };
 
-  const changePerspective = (event: any) => {
-    const perspective = event.target.value;
-    dispatch(SettingsActions.setDefaultPerspective(perspective));
-  };
-  let defaultPerspective = PerspectiveIDs.UNSPECIFIED;
-  if (settings.defaultPerspective) {
-    defaultPerspective = settings.defaultPerspective;
-  }
-
   const setDesktopMode = (desktopMode) =>
     dispatch(SettingsActions.setDesktopMode(desktopMode));
 
@@ -637,20 +626,6 @@ function SettingsGeneral({ searchInputRef }: Props = {}) {
                   );
                 })}
               </TsSelect>
-            </ListItem>
-          ),
-        },
-        {
-          label: t('createLocationDefaultPerspective'),
-          jsx: (
-            <ListItem>
-              <ListItemText primary={t('createLocationDefaultPerspective')} />
-              <PerspectiveSelector
-                fullWidth={false}
-                onChange={changePerspective}
-                defaultValue={defaultPerspective}
-                testId="changePerspectiveInSettingsTID"
-              />
             </ListItem>
           ),
         },

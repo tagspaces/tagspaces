@@ -124,13 +124,13 @@ test.describe('TST73 - extconfig-locked perspectives', () => {
       ),
     ).toBeTruthy();
 
-    // Non-whitelisted Pro entries that ARE rendered (because hasPro &&
-    // !hideProFeatures) should be unchecked, since extconfig didn't
+    // Non-whitelisted Pro entries that have a switch (only with Pro) should
+    // be unchecked, since extconfig didn't
     // include them.
-    const galleryRow = await global.client.$(
-      '[data-tid=perspectiveRow_gallery]',
+    const gallerySwitch = await global.client.$(
+      '[data-tid=enablePerspective_gallery] input',
     );
-    if (galleryRow) {
+    if (gallerySwitch) {
       expect(
         await global.client.isChecked(
           '[data-tid=enablePerspective_gallery] input',
@@ -139,5 +139,21 @@ test.describe('TST73 - extconfig-locked perspectives', () => {
     }
 
     await clickOn('[data-tid=closeSettingsDialog]');
+  });
+
+  test('TST7304 - The switch can be tidied also if the perspectives are locked [web,s3,electron]', async () => {
+    await clickOn('[data-tid=settings]');
+    await clickOn('[data-tid=perspectivesSettingsDialog]');
+    const listInSwitch = '[data-tid=switcherPerspective_list] input';
+    await global.client.setChecked(listInSwitch, false);
+    await clickOn('[data-tid=closeSettingsDialog]');
+    await expectElementExist('[data-tid=openListPerspective]', false, 3000);
+    await expectElementExist('[data-tid=openDefaultPerspective]', true, 3000);
+
+    await clickOn('[data-tid=settings]');
+    await clickOn('[data-tid=perspectivesSettingsDialog]');
+    await global.client.setChecked(listInSwitch, true);
+    await clickOn('[data-tid=closeSettingsDialog]');
+    await expectElementExist('[data-tid=openListPerspective]', true, 3000);
   });
 });

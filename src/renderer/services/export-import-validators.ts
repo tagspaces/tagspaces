@@ -23,6 +23,7 @@
  * so the settings reducer can reuse the merge without an import cycle.
  */
 
+import { mergeImportedPerspectives } from '-/perspectives/availability';
 import type { TS } from '-/tagspaces.namespace';
 
 /** Bump on a breaking change to the envelope schema. `0` = legacy file. */
@@ -300,6 +301,7 @@ export function mergeImportedSettings(
   return {
     ...state,
     ...incoming,
+    ...mergeImportedPerspectives(state, incoming),
     keyBindings: mergedKeyBindings,
   };
 }

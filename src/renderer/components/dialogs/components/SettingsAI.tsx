@@ -314,8 +314,10 @@ function SettingsAI(props: Props) {
       sx={{
         overflowX: 'hidden',
         overflowY: 'auto',
+        // the padding would move the end of the tab below the footer
+        boxSizing: 'border-box',
         height: '100%',
-        padding: '10px',
+        padding: '10px 10px 20px 10px',
       }}
     >
       <Accordion defaultExpanded>

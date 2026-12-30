@@ -63,6 +63,8 @@
   "ptsMapiqueSection2": "Legg til dine egne geo-stikkord på filer og mapper for kraftige brukstilfeller som reiseplanlegging, visualisering av fotosamlinger eller oppbevaring av private stedsbaserte notater.",
   "ptsGalleryTitle": "Galleri-perspektiv i TagSpaces Pro",
   "ptsGallery": "Perfekt for organisering av bilder og fotografier, inkluderer Galleri-perspektivet en ren presentasjonsmodus. Trykk på avspilling for å se en lysbildefremvisning av bildene i rekkefølge – eller bytt til fullskjerm for en distraksjonfri, oppslukende opplevelse.",
+  "ptsStreamTitle": "Stream-perspektiv i TagSpaces Pro",
+  "ptsStream": "Stream-perspektivet viser bildene, videoene og de andre filene i en mappe som en sammenhengende tidslinje, gruppert etter dato.",
   "ptsAITitle": "Automatiser arbeidsflyten din med lokal KI",
   "ptsAI": "TagSpaces Pro kan koble til Ollama eller andre lokale KI-tjenester, og gir deg tilgang til kraftige automatiseringsfunksjoner:",
   "ptsAISection1": "Innholdssammendrag – for tekst, Markdown, HTML og PDF-filer.",

@@ -27,6 +27,10 @@ import {
   setZoomFactorElectron,
   updateByProp,
 } from '-/services/utils-io';
+import {
+  registerPerspectives,
+  setPerspectiveInSwitcher,
+} from '-/perspectives/availability';
 import { mergeImportedSettings } from '-/services/export-import-validators';
 import { TS } from '-/tagspaces.namespace';
 import { addCompletedStep, FirstStepId } from '-/utils/firstSteps';
@@ -127,6 +131,8 @@ export const types = {
   SET_AUTO_SAVE_DESCRIPTION: 'SETTINGS/SET_AUTO_SAVE_DESCRIPTION',
   SET_PERSPECTIVE_ENABLED: 'SETTINGS/SET_PERSPECTIVE_ENABLED',
   SET_ENABLED_PERSPECTIVES: 'SETTINGS/SET_ENABLED_PERSPECTIVES',
+  SET_PERSPECTIVE_IN_SWITCHER: 'SETTINGS/SET_PERSPECTIVE_IN_SWITCHER',
+  REGISTER_PERSPECTIVES: 'SETTINGS/REGISTER_PERSPECTIVES',
   MARK_PERSPECTIVE_ONBOARDING_SEEN: 'SETTINGS/MARK_PERSPECTIVE_ONBOARDING_SEEN',
   RESET_PERSPECTIVE_ONBOARDING: 'SETTINGS/RESET_PERSPECTIVE_ONBOARDING',
 };
@@ -628,6 +634,16 @@ export default (state: any = defaultSettings, action: any) => {
     case types.SET_ENABLED_PERSPECTIVES: {
       return { ...state, enabledPerspectives: action.enabledPerspectives };
     }
+    case types.SET_PERSPECTIVE_IN_SWITCHER: {
+      return setPerspectiveInSwitcher(
+        state,
+        action.perspectiveId,
+        action.shown,
+      );
+    }
+    case types.REGISTER_PERSPECTIVES: {
+      return registerPerspectives(state, action.perspectiveIds);
+    }
     case types.MARK_PERSPECTIVE_ONBOARDING_SEEN: {
       const seen = state.seenPerspectiveOnboardings || {};
       if (seen[action.perspectiveId] === true) {
@@ -831,6 +847,15 @@ export const actions = {
   setEnabledPerspectives: (enabledPerspectives: string[]) => ({
     type: types.SET_ENABLED_PERSPECTIVES,
     enabledPerspectives,
+  }),
+  setPerspectiveInSwitcher: (perspectiveId: string, shown: boolean) => ({
+    type: types.SET_PERSPECTIVE_IN_SWITCHER,
+    perspectiveId,
+    shown,
+  }),
+  registerPerspectives: (perspectiveIds: string[]) => ({
+    type: types.REGISTER_PERSPECTIVES,
+    perspectiveIds,
   }),
   markPerspectiveOnboardingSeen: (perspectiveId: string) => ({
     type: types.MARK_PERSPECTIVE_ONBOARDING_SEEN,
@@ -1231,6 +1256,11 @@ export const getEnabledPerspectives = (state: any): string[] => {
 };
 export const isEnabledPerspectivesLocked = (): boolean =>
   Array.isArray(AppConfig.ExtEnabledPerspectives);
+const NO_PERSPECTIVES: string[] = [];
+export const getHiddenSwitcherPerspectives = (state: any): string[] =>
+  state.settings.hiddenSwitcherPerspectives ?? NO_PERSPECTIVES;
+export const isDefaultPerspectiveLocked = (): boolean =>
+  AppConfig.ExtDefaultPerspective !== undefined;
 export const getSeenPerspectiveOnboardings = (
   state: any,
 ): Record<string, boolean> => state.settings.seenPerspectiveOnboardings || {};

@@ -63,6 +63,8 @@
   "ptsMapiqueSection2": "Adj hozzá saját geo-címkéket fájlokhoz és mappákhoz hatékony felhasználási esetekhez, például útitervek készítéséhez, fotógyűjtemények vizualizálásához vagy privát helyszínalapú jegyzetek megőrzéséhez.",
   "ptsGalleryTitle": "Galéria perspektíva a TagSpaces Pro-ban",
   "ptsGallery": "Tökéletes fotók és képek rendszerezéséhez, a Galéria perspektíva letisztult bemutatási módot tartalmaz. Egyszerűen kattints a lejátszásra egy diavetítés élvezetéhez sorban – vagy váltson teljes képernyőre a zavarmentes, magával ragadó élményért.",
+  "ptsStreamTitle": "Stream perspektíva a TagSpaces Pro-ban",
+  "ptsStream": "A Stream perspektíva egy mappa fotóit, videóit és más fájljait folyamatos idővonalként, dátum szerint csoportosítva jeleníti meg.",
   "ptsAITitle": "Automatizáld a munkafolyamatodat helyi MI-vel",
   "ptsAI": "A TagSpaces Pro csatlakozhat az Ollama-hoz vagy más helyi MI-szolgáltatásokhoz, hozzáférést biztosítva a hatékony automatizálási funkciókhoz:",
   "ptsAISection1": "Tartalom összefoglalása – szöveges, Markdown, HTML és PDF fájlokhoz.",

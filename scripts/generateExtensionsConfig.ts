@@ -103,6 +103,7 @@ function writeExtensions(extensions, supportedFileTypes) {
       id: ext.id,
       packageName: ext.packageName,
       title: ext.title || ext.extensionName,
+      description: ext.description || '',
       key: ext.key || 'open' + ext.id + 'Perspective',
       pro: ext.pro === true,
       beta: ext.beta === true,

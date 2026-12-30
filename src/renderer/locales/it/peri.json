@@ -63,6 +63,8 @@
   "ptsMapiqueSection2": "Aggiungi le tue geo-etichette a file e cartelle per casi d'uso potenti come la pianificazione di viaggi, la visualizzazione di raccolte fotografiche o la gestione di note private basate sulla posizione.",
   "ptsGalleryTitle": "Prospettiva Galleria in TagSpaces Pro",
   "ptsGallery": "Perfetta per organizzare foto e immagini, la prospettiva Galleria include una modalità di presentazione pulita. Premi play per godersi una presentazione delle immagini in sequenza, oppure passa a schermo intero per un'esperienza immersiva senza distrazioni.",
+  "ptsStreamTitle": "Prospettiva Stream in TagSpaces Pro",
+  "ptsStream": "La prospettiva Stream mostra foto, video e altri file di una cartella come una sequenza temporale continua, raggruppati per data.",
   "ptsAITitle": "Automatizza il tuo flusso di lavoro con l'IA locale",
   "ptsAI": "TagSpaces Pro può connettersi a Ollama o altri servizi IA locali, dandoti accesso a potenti funzionalità di automazione:",
   "ptsAISection1": "Riepilogo contenuti – per file di testo, Markdown, HTML e PDF.",

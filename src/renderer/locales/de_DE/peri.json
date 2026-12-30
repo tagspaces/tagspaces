@@ -63,6 +63,8 @@
   "ptsMapiqueSection2": "Fügen Sie eigene Geo-Tags zu Dateien und Ordnern hinzu – für Anwendungsfälle wie Reiseplanung, die Visualisierung von Fotosammlungen oder das Erstellen privater, ortsbezogener Notizen.",
   "ptsGalleryTitle": "Gallery-Perspektive in TagSpaces Pro",
   "ptsGallery": "Ideal zum Organisieren von Fotos und Bildern: Die Galerie-Perspektive bietet einen übersichtlichen Präsentationsmodus. Einfach auf ‚Play‘ klicken, um Ihre Bilder als Diashow zu betrachten – oder in den Vollbildmodus wechseln für ein ablenkungsfreies, immersives Erlebnis.",
+  "ptsStreamTitle": "Stream-Perspektive in TagSpaces Pro",
+  "ptsStream": "Die Stream-Perspektive zeigt die Fotos, Videos und anderen Dateien eines Ordners als fortlaufende Zeitleiste, nach Datum gruppiert.",
   "ptsAITitle": "Workflow-Automatisierung mit lokaler KI",
   "ptsAI": "TagSpaces Pro verbindet sich mit lokalen KI-Diensten wie Ollama für leistungsstarke Automatisierungen:",
   "ptsAISection1": "Textzusammenfassung – für Text-, Markdown-, HTML- und PDF-Dateien",

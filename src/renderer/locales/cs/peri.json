@@ -63,6 +63,8 @@
   "ptsMapiqueSection2": "Přidejte vlastní geo-tagy k souborům a složkám pro výkonné případy použití, jako je plánování výletů, vizualizace fotografických kolekcí nebo vedení soukromých poznámek na základě polohy.",
   "ptsGalleryTitle": "Galerie perspektiva v TagSpaces Pro",
   "ptsGallery": "Galerie perspektiva je ideální pro organizaci fotografií a obrázků a zahrnuje čistý prezentační režim. Jednoduše spusťte přehrávání a užijte si prezentaci obrázků v pořadí – nebo přepněte na celou obrazovku pro pohlcující zážitek bez rušivých prvků.",
+  "ptsStreamTitle": "Stream perspektiva v TagSpaces Pro",
+  "ptsStream": "Stream perspektiva zobrazuje fotografie, videa a další soubory ve složce jako souvislou časovou osu, seskupené podle data.",
   "ptsAITitle": "Automatizujte svůj pracovní postup pomocí lokální AI",
   "ptsAI": "TagSpaces Pro se může připojit k Ollama nebo jiným lokálním AI službám a poskytuje přístup k výkonným funkcím automatizace:",
   "ptsAISection1": "Shrnutí obsahu – pro textové soubory, Markdown, HTML a PDF.",
