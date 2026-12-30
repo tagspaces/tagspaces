@@ -945,6 +945,8 @@
   "addAIEngine": "Tilføj AI-motor",
   "aiSettings": "AI-indstillinger",
   "engineEnabled": "AI-motor aktiveret",
+  "engineThinking": "Tænketilstand",
+  "engineThinkingHelp": "Lader modellen tænke, før den genererer beskrivelser og mærker. Det er langsommere og virker kun med modeller, der understøtter det. AI-chatten påvirkes ikke.",
   "engineUrl": "AI-motor URL",
   "engineUrlNotEncrypted": "Denne forbindelse er ikke krypteret. Andre på samme netværk kan muligvis læse dine prompts og indholdet af dine filer. Brug den kun på netværk, du har tillid til.",
   "engineUrlHttpNotLocal": "Af sikkerhedsmæssige årsager virker http:// kun inden for dit lokale netværk. Brug https:// eller, hvis serveren er på dit netværk, dens IP-adresse.",

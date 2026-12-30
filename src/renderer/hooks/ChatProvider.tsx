@@ -33,6 +33,7 @@ import {
   checkProviderAlive as checkAiProviderAlive,
   getAiClient,
 } from '-/components/chat/AiClient';
+import { getThinkOption } from '-/components/chat/OllamaClient';
 import { generateOptionType } from '-/components/dialogs/hooks/AiGenerationDialogContextProvider';
 import { useFileUploadDialogContext } from '-/components/dialogs/hooks/useFileUploadDialogContext';
 import { TabNames } from '-/hooks/EntryPropsTabsContextProvider';
@@ -951,6 +952,7 @@ export const ChatContextProvider = ({ children }: ChatContextProviderProps) => {
       stream: stream,
       ...(unload && { keep_alive: 0 }),
       ...(format && format),
+      ...getThinkOption(defaultAiProvider, mode),
     };
     // console.log('AI question: ' + JSON.stringify(messages));
     if (!aiClient.current) {

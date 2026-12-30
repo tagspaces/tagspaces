@@ -945,6 +945,8 @@
   "addAIEngine": "YZ Motoru Ekle",
   "aiSettings": "YZ Ayarları",
   "engineEnabled": "YZ Motoru Etkin",
+  "engineThinking": "Düşünme modu",
+  "engineThinkingHelp": "Modelin açıklama ve etiket oluşturmadan önce düşünmesini sağlar. Daha yavaştır ve yalnızca bunu destekleyen modellerle çalışır. YZ sohbeti etkilenmez.",
   "engineUrl": "YZ Motoru URL'si",
   "engineUrlNotEncrypted": "Bu bağlantı şifrelenmemiş. Aynı ağdaki başkaları promptlarınızı ve dosya içeriklerinizi okuyabilir. Yalnızca güvendiğiniz ağlarda kullanın.",
   "engineUrlHttpNotLocal": "Güvenlik nedeniyle http:// yalnızca yerel ağınızda çalışır. https:// kullanın veya ağınızdaki bir sunucu için IP adresini girin.",

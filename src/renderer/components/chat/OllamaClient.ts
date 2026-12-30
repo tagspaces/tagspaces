@@ -27,7 +27,12 @@
  * newline-delimited JSON: one object per line.
  */
 import { aiFetch } from '-/components/chat/aiFetch';
-import { ChatRequest, ModelResponse } from '-/components/chat/ChatTypes';
+import {
+  AIProvider,
+  ChatMode,
+  ChatRequest,
+  ModelResponse,
+} from '-/components/chat/ChatTypes';
 
 const DEFAULT_PORT = '11434';
 
@@ -230,6 +235,25 @@ export async function pullOllamaModel(
     return true;
   }
   return false;
+}
+
+/**
+ * The `think` part of a chat request. Ollama lets thinking models (qwen3, …)
+ * reason when `think` is omitted, which can take minutes on a slow computer
+ * while the app shows only the final answer. So it is turned off for generated
+ * descriptions, summaries and tags, unless enabled for the provider. The chat
+ * keeps the default of the model.
+ *
+ * Never returns `think: true`: Ollama answers it with HTTP 400 for models that
+ * cannot think, while `false` is accepted by all of them.
+ */
+export function getThinkOption(
+  provider: AIProvider,
+  mode: ChatMode,
+): Pick<ChatRequest, 'think'> {
+  const isGeneration =
+    mode === 'tags' || mode === 'description' || mode === 'summary';
+  return isGeneration && !provider?.thinking ? { think: false } : {};
 }
 
 /**

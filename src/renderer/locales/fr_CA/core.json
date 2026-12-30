@@ -945,6 +945,8 @@
   "addAIEngine": "Ajouter un gestionnaire d'IA",
   "aiSettings": "Paramètres IA",
   "engineEnabled": "Gestionnaire d'IA activé",
+  "engineThinking": "Mode réflexion",
+  "engineThinkingHelp": "Laisse le modèle réfléchir avant de générer des descriptions et des étiquettes. C'est plus lent et ne fonctionne qu'avec les modèles qui le prennent en charge. Le chat IA n'est pas concerné.",
   "engineUrl": "URL du gestionnaire d'IA",
   "engineUrlNotEncrypted": "Cette connexion n'est pas chiffrée. D'autres personnes sur le même réseau pourraient lire vos prompts et le contenu de vos fichiers. Utilisez-la uniquement sur des réseaux de confiance.",
   "engineUrlHttpNotLocal": "Pour des raisons de sécurité, http:// fonctionne uniquement au sein de votre réseau local. Utilisez https:// ou, pour un serveur de votre réseau, son adresse IP.",

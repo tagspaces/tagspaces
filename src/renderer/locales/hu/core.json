@@ -945,6 +945,8 @@
   "addAIEngine": "MI motor hozzáadása",
   "aiSettings": "MI beállítások",
   "engineEnabled": "MI motor engedélyezve",
+  "engineThinking": "Gondolkodó mód",
+  "engineThinkingHelp": "Lehetővé teszi, hogy a modell gondolkodjon, mielőtt leírásokat és címkéket generál. Lassabb, és csak az ezt támogató modellekkel működik. Az MI-csevegést nem érinti.",
   "engineUrl": "MI motor URL-je",
   "engineUrlNotEncrypted": "Ez a kapcsolat nincs titkosítva. Mások ugyanazon a hálózaton elolvashatják a promptjaidat és a fájljaid tartalmát. Csak olyan hálózaton használd, amelyben megbízol.",
   "engineUrlHttpNotLocal": "Biztonsági okokból a http:// csak a helyi hálózatodon belül működik. Használj https:// címet, vagy ha a szerver a hálózatodon van, annak IP-címét.",

@@ -945,6 +945,8 @@
   "addAIEngine": "AIエンジンを追加",
   "aiSettings": "AI設定",
   "engineEnabled": "AIエンジンが有効",
+  "engineThinking": "思考モード",
+  "engineThinkingHelp": "説明やタグを生成する前にモデルに思考させます。処理が遅くなり、対応しているモデルでのみ機能します。AIチャットには影響しません。",
   "engineUrl": "AIエンジンURL",
   "engineUrlNotEncrypted": "この接続は暗号化されていません。同じネットワーク上の他のユーザーに、プロンプトやファイルの内容を読み取られる可能性があります。信頼できるネットワークでのみ使用してください。",
   "engineUrlHttpNotLocal": "セキュリティ上の理由から、http:// はローカルネットワーク内でのみ使用できます。https:// を使用するか、サーバーがネットワーク内にある場合はその IP アドレスを使用してください。",

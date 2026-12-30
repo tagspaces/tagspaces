@@ -947,6 +947,8 @@
   "addAIEngine": "Add AI Engine",
   "aiSettings": "AI Settings",
   "engineEnabled": "AI Engine Enabled",
+  "engineThinking": "Thinking mode",
+  "engineThinkingHelp": "Lets the model think before it generates descriptions and tags. This is slower and works only with models that support it. The AI chat is not affected.",
   "engineUrl": "AI Engine URL",
   "engineUrlNotEncrypted": "This connection is not encrypted. Others in the same network could read your prompts and file contents. Use it only in networks you trust.",
   "engineUrlHttpNotLocal": "For security reasons, http:// works only within your local network. Use https:// or, for a server in your network, its IP address.",

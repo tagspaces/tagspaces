@@ -39,6 +39,11 @@ export type AIProvider = {
   authKey?: string; // optional bearer token for OpenAI-compatible/cloud endpoints
   defaultImageModel?: string;
   defaultTextModel?: string;
+  /**
+   * Ollama only: let thinking models reason before they generate descriptions
+   * and tags. Off when undefined, see `getThinkOption`.
+   */
+  thinking?: boolean;
 };
 
 /**
@@ -57,6 +62,7 @@ export type ChatMessage = {
  *  - empty `messages` loads the model into memory (Ollama only)
  *  - `keep_alive: 0` with empty `messages` unloads it (Ollama only)
  *  - `format` is a JSON schema for structured output
+ *  - `think: false` turns off the reasoning of thinking models (Ollama only)
  */
 export type ChatRequest = {
   model: string;
@@ -64,6 +70,7 @@ export type ChatRequest = {
   stream?: boolean;
   format?: string | object;
   keep_alive?: string | number;
+  think?: boolean;
 };
 
 export type ModelDetails = {

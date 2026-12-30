@@ -945,6 +945,8 @@
   "addAIEngine": "Legg til KI-motor",
   "aiSettings": "KI-innstillinger",
   "engineEnabled": "KI-motor aktivert",
+  "engineThinking": "Tenkemodus",
+  "engineThinkingHelp": "Lar modellen tenke før den genererer beskrivelser og stikkord. Det går tregere og fungerer bare med modeller som støtter det. KI-chatten påvirkes ikke.",
   "engineUrl": "KI-motor URL",
   "engineUrlNotEncrypted": "Denne tilkoblingen er ikke kryptert. Andre i samme nettverk kan lese promptene dine og innholdet i filene dine. Bruk den bare i nettverk du stoler på.",
   "engineUrlHttpNotLocal": "Av sikkerhetsgrunner fungerer http:// bare innenfor det lokale nettverket ditt. Bruk https:// eller, for en server i nettverket ditt, IP-adressen til serveren.",

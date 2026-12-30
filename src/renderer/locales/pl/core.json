@@ -945,6 +945,8 @@
   "addAIEngine": "Dodaj silnik AI",
   "aiSettings": "Ustawienia AI",
   "engineEnabled": "Silnik AI włączony",
+  "engineThinking": "Tryb myślenia",
+  "engineThinkingHelp": "Pozwala modelowi pomyśleć przed wygenerowaniem opisów i tagów. Działa to wolniej i tylko z modelami, które to obsługują. Nie ma wpływu na czat AI.",
   "engineUrl": "URL silnika AI",
   "engineUrlNotEncrypted": "To połączenie nie jest szyfrowane. Inne osoby w tej samej sieci mogą odczytać Twoje prompty i zawartość plików. Używaj go tylko w sieciach, którym ufasz.",
   "engineUrlHttpNotLocal": "Ze względów bezpieczeństwa http:// działa tylko w Twojej sieci lokalnej. Użyj https:// lub, w przypadku serwera w Twojej sieci, jego adresu IP.",

@@ -945,6 +945,8 @@
   "addAIEngine": "KI-Engine hinzufügen",
   "aiSettings": "KI-Einstellungen",
   "engineEnabled": "KI-Engine aktiviert",
+  "engineThinking": "Denkmodus",
+  "engineThinkingHelp": "Lässt das Modell nachdenken, bevor es Beschreibungen und Tags generiert. Das dauert länger und funktioniert nur mit Modellen, die dies unterstützen. Der KI-Chat ist davon nicht betroffen.",
   "engineUrl": "URL der KI-Engine",
   "engineUrlNotEncrypted": "Diese Verbindung ist nicht verschlüsselt. Andere im selben Netzwerk könnten Ihre Prompts und Dateiinhalte mitlesen. Verwenden Sie sie nur in Netzwerken, denen Sie vertrauen.",
   "engineUrlHttpNotLocal": "Aus Sicherheitsgründen funktioniert http:// nur innerhalb Ihres lokalen Netzwerks. Verwenden Sie https:// oder, bei einem Server in Ihrem Netzwerk, dessen IP-Adresse.",

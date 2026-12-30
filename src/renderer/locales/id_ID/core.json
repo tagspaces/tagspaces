@@ -945,6 +945,8 @@
   "addAIEngine": "Tambah Mesin AI",
   "aiSettings": "Pengaturan AI",
   "engineEnabled": "Mesin AI Diaktifkan",
+  "engineThinking": "Mode berpikir",
+  "engineThinkingHelp": "Memungkinkan model berpikir sebelum membuat deskripsi dan tag. Ini lebih lambat dan hanya berfungsi dengan model yang mendukungnya. Obrolan AI tidak terpengaruh.",
   "engineUrl": "URL Mesin AI",
   "engineUrlNotEncrypted": "Koneksi ini tidak dienkripsi. Orang lain di jaringan yang sama dapat membaca prompt dan isi file Anda. Gunakan hanya di jaringan yang Anda percayai.",
   "engineUrlHttpNotLocal": "Demi alasan keamanan, http:// hanya berfungsi di dalam jaringan lokal Anda. Gunakan https:// atau, untuk server di jaringan Anda, alamat IP-nya.",

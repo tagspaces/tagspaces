@@ -945,6 +945,8 @@
   "addAIEngine": "AI-engine toevoegen",
   "aiSettings": "AI-instellingen",
   "engineEnabled": "AI-engine ingeschakeld",
+  "engineThinking": "Denkmodus",
+  "engineThinkingHelp": "Laat het model nadenken voordat het beschrijvingen en tags genereert. Dit is trager en werkt alleen met modellen die dit ondersteunen. De AI-chat verandert niet.",
   "engineUrl": "AI-engine URL",
   "engineUrlNotEncrypted": "Deze verbinding is niet versleuteld. Anderen in hetzelfde netwerk kunnen uw prompts en de inhoud van uw bestanden lezen. Gebruik deze alleen in netwerken die u vertrouwt.",
   "engineUrlHttpNotLocal": "Om veiligheidsredenen werkt http:// alleen binnen uw lokale netwerk. Gebruik https:// of, voor een server in uw netwerk, het IP-adres ervan.",

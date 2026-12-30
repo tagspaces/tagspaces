@@ -945,6 +945,8 @@
   "addAIEngine": "Añadir motor de IA",
   "aiSettings": "Ajustes de IA",
   "engineEnabled": "Motor de IA activado",
+  "engineThinking": "Modo de razonamiento",
+  "engineThinkingHelp": "Permite que el modelo razone antes de generar descripciones y etiquetas. Es más lento y solo funciona con modelos que lo admiten. El chat de IA no se ve afectado.",
   "engineUrl": "URL del motor de IA",
   "engineUrlNotEncrypted": "Esta conexión no está cifrada. Otras personas en la misma red podrían leer tus prompts y el contenido de tus archivos. Úsala solo en redes de confianza.",
   "engineUrlHttpNotLocal": "Por motivos de seguridad, http:// solo funciona dentro de tu red local. Usa https:// o, si el servidor está en tu red, su dirección IP.",

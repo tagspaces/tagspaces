@@ -945,6 +945,8 @@
   "addAIEngine": "添加 AI 引擎",
   "aiSettings": "AI",
   "engineEnabled": "啟用 AI 引擎",
+  "engineThinking": "思考模式",
+  "engineThinkingHelp": "讓模型在生成描述和標籤之前先進行思考。速度較慢，且僅適用於支援此功能的模型。AI 對話不受影響。",
   "engineUrl": "AI 引擎網址",
   "engineUrlNotEncrypted": "此連線未加密。同一網路中的其他人可能會讀取您的提示詞和檔案內容。請只在您信任的網路中使用。",
   "engineUrlHttpNotLocal": "基於安全理由，http:// 只可在您的本地網路內使用。請使用 https://，如伺服器位於您的網路內，亦可使用其 IP 位址。",

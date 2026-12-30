@@ -945,6 +945,8 @@
   "addAIEngine": "Pridať AI motor",
   "aiSettings": "Nastavenia AI",
   "engineEnabled": "AI motor zapnutý",
+  "engineThinking": "Režim premýšľania",
+  "engineThinkingHelp": "Umožní modelu premýšľať pred generovaním popisov a značiek. Je to pomalšie a funguje to iba s modelmi, ktoré to podporujú. AI chatu sa to netýka.",
   "engineUrl": "URL AI motora",
   "engineUrlNotEncrypted": "Toto pripojenie nie je šifrované. Ostatní v rovnakej sieti by mohli čítať vaše prompty a obsah súborov. Používajte ho iba v sieťach, ktorým dôverujete.",
   "engineUrlHttpNotLocal": "Z bezpečnostných dôvodov funguje http:// iba vo vašej lokálnej sieti. Použite https:// alebo, ak je server vo vašej sieti, jeho IP adresu.",

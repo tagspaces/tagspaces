@@ -17,6 +17,7 @@
 //             OpenAI-shaped messages + response_format.json_schema
 //    TST7006  Settings → AI add-engine menu offers all presets; picking
 //             LM Studio fills the OpenAI base URL :1234/v1 (UI only, no net)
+//    TST7007  Settings → AI thinking mode: only for Ollama, off by default
 //
 // All AI features are Pro and don't apply to S3 — tagged [electron,_pro].
 
@@ -300,6 +301,35 @@ test.describe('TST70 - AI settings: OpenAI-compatible presets [electron,_pro]', 
       await global.client.inputValue('[data-tid=engineTID] input'),
     ).toBe('LM Studio');
   });
+
+  test('TST7007 - Thinking mode: Ollama only, off by default, can be enabled [electron,_pro]', async ({
+    isWeb,
+    isS3,
+    webServerPort,
+    testDataDir,
+  }, testInfo) => {
+    await bootWithLocation(
+      { isWeb, isS3, webServerPort, testInfo },
+      testDataDir,
+      'extconfig-ai-ui.js',
+    );
+
+    await clickOn('[data-tid=settings]');
+    await clickOn('[data-tid=aiSettingsDialogTID]');
+
+    // OpenAI-compatible servers have no such option
+    await clickOn('[data-tid=createNewAIButtonTID]');
+    await clickOn('[data-tid=aiAddProvider_lmstudioTID]');
+    await expectElementExist('[data-tid=ollamaEngineTID]', true, 8000);
+    await expectElementExist('[data-tid=engineThinkingTID]', false, 3000);
+
+    await clickOn('[data-tid=createNewAIButtonTID]');
+    await clickOn('[data-tid=aiAddProvider_ollamaTID]');
+    const thinking = global.client.locator('[data-tid=engineThinkingTID] input');
+    await expect(thinking).not.toBeChecked({ timeout: 8000 });
+    await thinking.click();
+    await expect(thinking).toBeChecked();
+  });
 });
 
 test.describe('TST70 - AI generation: mocked Ollama [electron,_pro]', () => {
@@ -321,7 +351,7 @@ test.describe('TST70 - AI generation: mocked Ollama [electron,_pro]', () => {
       'extconfig-ai-mock.js',
     );
 
-    const capture = { tags: 0, chat: 0, requests: [] };
+    const capture = { tags: 0, chat: 0, requests: [], lastChatBody: null };
     await armOllamaMock(capture, ['e2ealpha', 'e2ebeta', 'e2egamma']);
     try {
       await selectFile('sample.txt');
@@ -341,6 +371,10 @@ test.describe('TST70 - AI generation: mocked Ollama [electron,_pro]', () => {
       // listing) and the frozen-snapshot was swapped out, losing the check.
       await global.client.waitForTimeout(4000);
       await expectElementExist('[data-tid=aiEntryProcessedTID]', true, 3000);
+
+      // Thinking models must not reason for minutes over tags (off by default).
+      expect(capture.lastChatBody?.format).toBeTruthy();
+      expect(capture.lastChatBody?.think).toBe(false);
 
       // Close the dialog before checking the grid: with the modal open the
       // grid sits behind the backdrop (reflect timing + visibility are

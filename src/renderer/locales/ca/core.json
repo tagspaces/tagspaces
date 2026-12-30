@@ -945,6 +945,8 @@
   "addAIEngine": "Afegeix un motor AI",
   "aiSettings": "Configuració AI",
   "engineEnabled": "Motor AI activat",
+  "engineThinking": "Mode de raonament",
+  "engineThinkingHelp": "Permet que el model raoni abans de generar descripcions i etiquetes. És més lent i només funciona amb models que ho admeten. El xat AI no es veu afectat.",
   "engineUrl": "URL del motor AI",
   "engineUrlNotEncrypted": "Aquesta connexió no està xifrada. Altres persones de la mateixa xarxa podrien llegir els vostres prompts i el contingut dels fitxers. Utilitzeu-la només en xarxes de confiança.",
   "engineUrlHttpNotLocal": "Per motius de seguretat, http:// només funciona dins de la vostra xarxa local. Utilitzeu https:// o, si el servidor és a la vostra xarxa, la seva adreça IP.",

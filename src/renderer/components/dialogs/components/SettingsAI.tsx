@@ -580,6 +580,33 @@ function SettingsAI(props: Props) {
                 aiProvider={provider}
                 chosenModel={provider.defaultImageModel}
               />
+              {provider.engine === 'ollama' && (
+                <FormControl>
+                  <FormControlLabel
+                    labelPlacement="start"
+                    sx={{ justifyContent: 'space-between', marginLeft: 0 }}
+                    control={
+                      <TsSwitch
+                        data-tid="engineThinkingTID"
+                        name="engineThinking"
+                        checked={!!provider.thinking}
+                        disabled={externalConfig}
+                        onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                          handleChangeProvider(
+                            provider.id,
+                            'thinking',
+                            event.target.checked,
+                          );
+                        }}
+                      />
+                    }
+                    label={t('core:engineThinking')}
+                  />
+                  <FormHelperText sx={{ marginLeft: 0, marginTop: 0 }}>
+                    {t('core:engineThinkingHelp')}
+                  </FormHelperText>
+                </FormControl>
+              )}
               <FormControlLabel
                 labelPlacement="start"
                 sx={{ justifyContent: 'space-between', marginLeft: 0 }}

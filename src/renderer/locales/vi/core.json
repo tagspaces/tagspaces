@@ -945,6 +945,8 @@
   "addAIEngine": "Thêm Công Cụ AI",
   "aiSettings": "Cài Đặt AI",
   "engineEnabled": "Công Cụ AI Đã Bật",
+  "engineThinking": "Chế độ suy nghĩ",
+  "engineThinkingHelp": "Cho phép mô hình suy nghĩ trước khi tạo mô tả và thẻ. Chế độ này chậm hơn và chỉ hoạt động với các mô hình có hỗ trợ. Trò chuyện AI không bị ảnh hưởng.",
   "engineUrl": "URL Công Cụ AI",
   "engineUrlNotEncrypted": "Kết nối này không được mã hóa. Người khác trong cùng mạng có thể đọc lời nhắc và nội dung tệp của bạn. Chỉ sử dụng trong các mạng mà bạn tin cậy.",
   "engineUrlHttpNotLocal": "Vì lý do bảo mật, http:// chỉ hoạt động trong mạng cục bộ của bạn. Hãy sử dụng https:// hoặc địa chỉ IP của máy chủ nếu máy chủ nằm trong mạng của bạn.",

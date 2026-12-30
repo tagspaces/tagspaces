@@ -61,13 +61,14 @@ function chatResponse(content) {
 /**
  * Arm the Ollama interceptor.
  *
- * @param capture mutable bucket — { tags, chat, requests } — updated in place
- *        so a test can assert how many calls the app actually made.
+ * @param capture mutable bucket — { tags, chat, requests, lastChatBody } —
+ *        updated in place so a test can assert how many calls the app actually
+ *        made and what it sent last.
  * @param tags    the tag titles the mocked `/api/chat` returns (the renderer
  *        parses the assistant content as JSON and reads `.topics`).
  */
 export async function armOllamaMock(
-  capture = { tags: 0, chat: 0, requests: [] },
+  capture = { tags: 0, chat: 0, requests: [], lastChatBody: null },
   tags = ['e2ealpha', 'e2ebeta', 'e2egamma'],
 ) {
   await global.client.route(OLLAMA_HOST_PATTERN, async (route) => {
@@ -94,6 +95,7 @@ export async function armOllamaMock(
     }
     if (url.includes('/api/chat')) {
       capture.chat += 1;
+      capture.lastChatBody = JSON.parse(request.postData() || '{}');
       // Tags mode parses the content as JSON and reads `.topics`. Returning
       // this for the model warm-up call too is harmless (that path ignores
       // the content).

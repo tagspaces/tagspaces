@@ -116,7 +116,7 @@ export async function getOpenAIModels(
  * chat-completions body:
  *  - `messages[].images: [base64]` → `content: [{type:'text'}, {type:'image_url', ...}]`
  *  - Ollama `format: <jsonSchema>` → `response_format: { type:'json_schema', json_schema }`
- *  - `keep_alive` is dropped (no OpenAI equivalent)
+ *  - `keep_alive` and `think` are dropped (no OpenAI equivalent)
  */
 function toOpenAIRequest(msg: ChatRequest): Record<string, any> {
   const messages = (msg.messages || []).map((m: any) => {
