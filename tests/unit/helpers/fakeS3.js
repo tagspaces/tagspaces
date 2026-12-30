@@ -56,7 +56,8 @@ function listObjects(store, searchParams) {
  * - `store` maps object keys to their text content
  * - `log` holds the received requests, e.g. `LIST a/.ts/`, `PUT a/x`
  * - `requests` holds the same requests as `{ op, headers }`
- * - `failWhen((op) => status)` answers matching requests with that HTTP status
+ * - `failWhen((op, headers) => status)` answers matching requests with that HTTP
+ *   status
  * - `folderBased` behaves like servers which keep the objects in a file system
  *   (S3Proxy): it refuses to delete a folder that is not empty and finds the
  *   marker object `dir/` of a folder also as `dir`
@@ -103,7 +104,7 @@ async function startFakeS3({
       res.writeHead(status, headers);
       res.end(req.method === 'HEAD' ? undefined : content);
     };
-    const failure = getFailure(op);
+    const failure = getFailure(op, req.headers);
     if (failure) {
       const code = { 403: 'AccessDenied', 503: 'SlowDown' }[failure] || 'Error';
       respond(
@@ -128,13 +129,20 @@ async function startFakeS3({
         `<CompleteMultipartUploadResult><Key>${escapeXml(key)}</Key></CompleteMultipartUploadResult>`,
       );
     } else if (req.method === 'PUT' && req.headers['x-amz-copy-source']) {
-      const source = decodeURIComponent(req.headers['x-amz-copy-source'])
+      // like S3, which reads a plus sign in this header as a space
+      const source = decodeURIComponent(
+        req.headers['x-amz-copy-source'].replace(/\+/g, ' '),
+      )
         .replace(/^\//, '')
         .split('/')
         .slice(1)
         .join('/');
-      store.set(key, store.get(source) ?? '');
-      respond(200, '<CopyObjectResult><ETag>"a"</ETag></CopyObjectResult>');
+      if (store.has(source)) {
+        store.set(key, store.get(source));
+        respond(200, '<CopyObjectResult><ETag>"a"</ETag></CopyObjectResult>');
+      } else {
+        respond(404, '<Error><Code>NoSuchKey</Code></Error>');
+      }
     } else if (req.method === 'PUT') {
       store.set(key, body);
       respond(200, '', { etag: '"a"' });

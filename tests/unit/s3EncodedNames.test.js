@@ -146,3 +146,52 @@ test.describe('S3 folders with an encoded sequence in the name', () => {
     expect(s3.store.has('new dir/')).toBe(false);
   });
 });
+
+// S3 reads a plus sign in the source of a copy as a space. Renaming would then
+// copy the file with the space and delete the one with the plus sign.
+test.describe('S3 files with special characters in the name', () => {
+  const PLUS = 'c+d/a+b.txt';
+  const PLUS_AS_SPACE = 'c d/a b.txt';
+
+  test.beforeEach(() => {
+    s3.store.clear();
+    s3.store.set(PLUS, 'plus');
+    s3.store.set(PLUS_AS_SPACE, 'space');
+  });
+
+  test('copies the file with the plus sign', async () => {
+    await objectStore.copyFilePromise(param(PLUS), 'copy+1.txt');
+
+    expect(Object.fromEntries(s3.store)).toEqual({
+      [PLUS]: 'plus',
+      [PLUS_AS_SPACE]: 'space',
+      'copy+1.txt': 'plus',
+    });
+  });
+
+  test('renames the file with the plus sign', async () => {
+    await objectStore.renameFilePromise(param(PLUS), 'c+d/new+name.txt');
+
+    expect(Object.fromEntries(s3.store)).toEqual({
+      [PLUS_AS_SPACE]: 'space',
+      'c+d/new+name.txt': 'plus',
+    });
+  });
+
+  test('moves the folder with the plus sign', async () => {
+    await objectStore.moveDirectoryPromise(param('c+d'), 'e+f');
+
+    expect(s3.store.get('e+f/a+b.txt')).toBe('plus');
+    expect(s3.store.has(PLUS)).toBe(false);
+    expect(s3.store.get(PLUS_AS_SPACE)).toBe('space');
+  });
+
+  test('copies files with other reserved characters', async () => {
+    for (const char of '!"#$&\'()*,:;=?@[]%~ü€') {
+      const path = `dir/a${char}b.txt`;
+      s3.store.set(path, char);
+      await objectStore.copyFilePromise(param(path), 'copy.txt');
+      expect(s3.store.get('copy.txt')).toBe(char);
+    }
+  });
+});
