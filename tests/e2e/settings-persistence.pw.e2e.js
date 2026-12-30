@@ -42,9 +42,11 @@ function getSwitch(page, tid) {
 }
 
 test.beforeEach(async ({ isWeb, isS3, webServerPort }, testInfo) => {
+  // Needed also for S3: without an extconfig the second window belongs to a
+  // returning user and the mobile apps teaser opens there above the settings
   await startTestingApp(
     { isWeb, isS3, webServerPort, testInfo },
-    isS3 ? undefined : 'extconfig.js',
+    'extconfig-without-locations.js',
   );
   await closeWelcomePlaywright();
 });
