@@ -17,12 +17,58 @@
  */
 
 import AppConfig from '-/AppConfig';
+import {
+  createCustomPalette,
+  CUSTOM_THEME,
+  CustomThemeColors,
+  isSupportedColor,
+  sanitizeCustomColors,
+  toOpaqueHex,
+} from '-/utils/customTheme';
 import { alpha, createTheme } from '@mui/material';
 
-export const createTSTheme = (themeName: string, isDark: boolean = false) => {
+/** The theme used when nothing else is selected */
+export const getDefaultThemeName = (isDark: boolean): string =>
+  isDark ? 'darklegacy' : 'legacy';
+
+/**
+ * The customizable colors of a built-in theme, those of the default theme for
+ * an unknown name.
+ */
+export const getThemeColors = (
+  themeName: string,
+  isDark: boolean,
+): CustomThemeColors => {
+  const themes = isDark ? getDarkThemes() : getLightThemes();
+  const theme = themes[themeName] ?? themes[getDefaultThemeName(isDark)];
+  // The default themes can be changed with an extconfig, which may contain
+  // color formats unsupported here
+  return {
+    primary:
+      toOpaqueHex(theme.primary.main) ?? (isDark ? '#ff9abe' : '#1dd19f'),
+    secondary: toOpaqueHex(theme.secondary.main) ?? '#777777',
+    background:
+      toOpaqueHex(theme.background.default) ?? (isDark ? '#282a36' : '#ffffff'),
+  };
+};
+
+export const createTSTheme = (
+  themeName: string,
+  isDark: boolean = false,
+  customColors?: unknown,
+) => {
   let palette = isDark
     ? getDarkThemes()[themeName]
     : getLightThemes()[themeName];
+  if (themeName === CUSTOM_THEME) {
+    palette = createCustomPalette(
+      sanitizeCustomColors(
+        customColors,
+        getThemeColors(getDefaultThemeName(isDark), isDark),
+      ),
+      isDark,
+    );
+  }
   if (!palette) {
     const primaryLightColor = isDark
       ? AppConfig.ExtDarkThemeLightColor
@@ -41,6 +87,18 @@ export const createTSTheme = (themeName: string, isDark: boolean = false) => {
       divider: isDark ? '#555' : '#ddd',
     };
   }
+
+  // The colors of the default themes can come from an extconfig. An unsupported
+  // one would crash the app: here or in the first component calculating with it.
+  const { light, main, dark } = palette.primary;
+  const safeMain = isSupportedColor(main)
+    ? main
+    : getThemeColors(getDefaultThemeName(isDark), isDark).primary;
+  palette.primary = {
+    light: isSupportedColor(light) ? light : safeMain,
+    main: safeMain,
+    dark: isSupportedColor(dark) ? dark : safeMain,
+  };
 
   return createTheme({
     palette,

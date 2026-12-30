@@ -19,6 +19,8 @@
 import AppConfig from '-/AppConfig';
 import {
   getCurrentTheme,
+  getCustomDarkTheme,
+  getCustomLightTheme,
   getDefaultDarkTheme,
   getDefaultRegularTheme,
 } from '-/reducers/settings';
@@ -28,7 +30,7 @@ import { StyledEngineProvider, ThemeProvider } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useEffect, useMemo } from 'react';
 import { I18nextProvider, useTranslation } from 'react-i18next';
-import { useSelector } from 'react-redux';
+import { shallowEqual, useSelector } from 'react-redux';
 
 interface Props {
   children: React.ReactNode;
@@ -39,12 +41,20 @@ function App({ children }: Props) {
   const currentTheme = useSelector(getCurrentTheme);
   const defaultDarkTheme = useSelector(getDefaultDarkTheme);
   const defaultRegularTheme = useSelector(getDefaultRegularTheme);
+  // Compared by value: settings synced from another window are new objects and
+  // must not create a new theme, which would reload the opened files
+  const customLightTheme = useSelector(getCustomLightTheme, shallowEqual);
+  const customDarkTheme = useSelector(getCustomDarkTheme, shallowEqual);
   const systemDarkMode = useMediaQuery('(prefers-color-scheme: dark)');
 
   // Memoize theme selection for performance and clarity
   const theme = useMemo(() => {
-    let lightTheme = createTSTheme(defaultRegularTheme, false);
-    let darkTheme = createTSTheme(defaultDarkTheme, true);
+    let lightTheme = createTSTheme(
+      defaultRegularTheme,
+      false,
+      customLightTheme,
+    );
+    let darkTheme = createTSTheme(defaultDarkTheme, true, customDarkTheme);
 
     switch (currentTheme) {
       case 'light':
@@ -56,7 +66,14 @@ function App({ children }: Props) {
       default:
         return lightTheme;
     }
-  }, [currentTheme, defaultDarkTheme, defaultRegularTheme, systemDarkMode]);
+  }, [
+    currentTheme,
+    defaultDarkTheme,
+    defaultRegularTheme,
+    customLightTheme,
+    customDarkTheme,
+    systemDarkMode,
+  ]);
 
   useEffect(() => {
     // Expose the active UI language to assistive technologies (WCAG 3.1.1)

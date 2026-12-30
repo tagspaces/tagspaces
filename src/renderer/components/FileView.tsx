@@ -57,6 +57,13 @@ function FileView(props: Props) {
   const { searchQuery, isSearchMode } = useDirectoryContentContext();
   const { fileViewer, fileViewerContainer, height, handleMessage } = props;
   const eventID = useRef<string>(getUuid());
+  // The colors are part of the iframe url. They are held while editing, since
+  // a new url reloads the editor and the unsaved changes would be lost.
+  const viewerPalette = useRef(theme.palette);
+  if (!isEditMode) {
+    viewerPalette.current = theme.palette;
+  }
+  const palette = viewerPalette.current;
 
   useEffect(() => {
     if (AppConfig.isElectron) {
@@ -141,9 +148,9 @@ function FileView(props: Props) {
 
   const fileOpenerURL: string = useMemo(() => {
     if (openedEntry && openedEntry.path) {
-      const textColor = theme.palette.text.primary;
-      const primaryColor = theme.palette.primary.main;
-      const bgndColor = theme.palette.background.default;
+      const textColor = palette.text.primary;
+      const primaryColor = palette.primary.main;
+      const bgndColor = palette.background.default;
 
       const extPrimaryColor =
         '&primecolor=' +
@@ -173,7 +180,7 @@ function FileView(props: Props) {
         : '';
       const theming =
         '&theme=' +
-        theme.palette.mode +
+        palette.mode +
         extPrimaryColor +
         extTextColor +
         extBgndColor;
@@ -219,7 +226,7 @@ function FileView(props: Props) {
     openedEntry?.lmdt,
     openedEntry?.path,
     isEditMode,
-    theme.palette,
+    palette,
     searchQuery?.textQuery,
     isSearchMode,
   ]);
@@ -248,7 +255,7 @@ function FileView(props: Props) {
         height: height || '100%',
         display: 'flex',
         flex: '1 1 100%',
-        backgroundColor: theme.palette.background.default,
+        backgroundColor: palette.background.default,
         ...(cssFullscreen && {
           position: 'fixed',
           top: 0,

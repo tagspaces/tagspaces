@@ -171,6 +171,9 @@ export type PersistedThemeSettings = {
   currentTheme: 'light' | 'dark' | 'system';
   currentRegularTheme: string;
   currentDarkTheme: string;
+  // Unchecked, createTSTheme replaces unusable colors
+  customLightTheme?: unknown;
+  customDarkTheme?: unknown;
 };
 
 /**
@@ -201,6 +204,8 @@ export function readPersistedThemeSettings(): PersistedThemeSettings {
       typeof settings.currentDarkTheme === 'string'
         ? settings.currentDarkTheme
         : fallback.currentDarkTheme,
+    customLightTheme: settings.customLightTheme,
+    customDarkTheme: settings.customDarkTheme,
   };
 }
 

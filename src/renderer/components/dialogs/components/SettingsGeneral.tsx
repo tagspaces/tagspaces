@@ -71,7 +71,6 @@ import CredentialsPasswordSetupDialog from '-/components/dialogs/CredentialsPass
 import { isWorkerAvailable, setLanguage } from '-/services/utils-io';
 import { TS } from '-/tagspaces.namespace';
 import { clearAllURLParams } from '-/utils/dom';
-import { getDarkThemes, getLightThemes } from '-/utils/Themes';
 import FiberManualRecordIcon from '@mui/icons-material/FiberManualRecord';
 import { Box, IconButton, InputAdornment, ListItemIcon } from '@mui/material';
 import CircularProgress from '@mui/material/CircularProgress';
@@ -93,6 +92,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
 import MapTileServerDialog from '../MapTileServerDialog';
+import ThemeSettings, { customThemeLabels } from './ThemeSettings';
 
 interface Props {
   searchInputRef?: Ref<HTMLInputElement>;
@@ -458,6 +458,10 @@ function SettingsGeneral({ searchInputRef }: Props = {}) {
     dispatch(SettingsActions.setHistory(key, value));
 
   // --- Settings items ---
+  const customThemeDescription = customThemeLabels
+    .map((label) => t(label as any))
+    .join(' ');
+
   const settingsItems = useMemo(
     () =>
       [
@@ -513,121 +517,13 @@ function SettingsGeneral({ searchInputRef }: Props = {}) {
         },
         {
           label: t('core:themeRegularSelector'),
-          jsx: (
-            <ListItem>
-              <ListItemText primary={t('core:themeRegularSelector')} />
-              <TsSelect
-                data-tid="settingsCurrentRegularThemeTID"
-                fullWidth={false}
-                value={settings.currentRegularTheme}
-                onChange={(event: any) =>
-                  dispatch(
-                    SettingsActions.setCurrentRegularTheme(event.target.value),
-                  )
-                }
-              >
-                {Object.entries(getLightThemes()).map((theme) => {
-                  const themeKey = theme[0];
-                  const themeValue = theme[1];
-                  const themeName =
-                    themeKey.charAt(0).toUpperCase() + themeKey.slice(1);
-                  return (
-                    <MenuItem key={themeKey} value={themeKey}>
-                      <div style={{ display: 'flex' }}>
-                        <ListItemIcon>
-                          <Box
-                            component="div"
-                            sx={{
-                              // @ts-ignore
-                              backgroundColor: themeValue.background.default,
-                              width: '30px',
-                              height: '30px',
-                              borderTopLeftRadius: AppConfig.defaultCSSRadius,
-                              borderBottomLeftRadius:
-                                AppConfig.defaultCSSRadius,
-                            }}
-                          ></Box>
-                          <Box
-                            component="div"
-                            sx={{
-                              // @ts-ignore
-                              backgroundColor: themeValue.primary.main,
-                              width: '30px',
-                              height: '30px',
-                              borderTopRightRadius: AppConfig.defaultCSSRadius,
-                              borderBottomRightRadius:
-                                AppConfig.defaultCSSRadius,
-                              marginRight: '10px',
-                            }}
-                          ></Box>
-                        </ListItemIcon>
-                        <ListItemText>{themeName}</ListItemText>
-                      </div>
-                    </MenuItem>
-                  );
-                })}
-              </TsSelect>
-            </ListItem>
-          ),
+          description: customThemeDescription,
+          jsx: <ThemeSettings isDark={false} />,
         },
         {
           label: t('core:themeDarkSelector'),
-          jsx: (
-            <ListItem>
-              <ListItemText primary={t('core:themeDarkSelector')} />
-              <TsSelect
-                data-tid="settingsCurrentDarkThemeTID"
-                fullWidth={false}
-                value={settings.currentDarkTheme}
-                onChange={(event: any) =>
-                  dispatch(
-                    SettingsActions.setCurrentDarkTheme(event.target.value),
-                  )
-                }
-              >
-                {Object.entries(getDarkThemes()).map((theme) => {
-                  const themeKey = theme[0];
-                  const themeValue = theme[1];
-                  const themeName =
-                    themeKey.charAt(0).toUpperCase() + themeKey.slice(1);
-                  return (
-                    <MenuItem key={themeKey} value={themeKey}>
-                      <div style={{ display: 'flex' }}>
-                        <ListItemIcon>
-                          <Box
-                            component="div"
-                            sx={{
-                              // @ts-ignore
-                              backgroundColor: themeValue.background.default,
-                              width: '30px',
-                              height: '30px',
-                              borderTopLeftRadius: AppConfig.defaultCSSRadius,
-                              borderBottomLeftRadius:
-                                AppConfig.defaultCSSRadius,
-                            }}
-                          ></Box>
-                          <Box
-                            component="div"
-                            sx={{
-                              // @ts-ignore
-                              backgroundColor: themeValue.primary.main,
-                              width: '30px',
-                              height: '30px',
-                              borderTopRightRadius: AppConfig.defaultCSSRadius,
-                              borderBottomRightRadius:
-                                AppConfig.defaultCSSRadius,
-                              marginRight: '10px',
-                            }}
-                          ></Box>
-                        </ListItemIcon>
-                        <ListItemText>{themeName}</ListItemText>
-                      </div>
-                    </MenuItem>
-                  );
-                })}
-              </TsSelect>
-            </ListItem>
-          ),
+          description: customThemeDescription,
+          jsx: <ThemeSettings isDark={true} />,
         },
         {
           label: t('core:fileTaggingSetting'),

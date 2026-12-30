@@ -33,7 +33,9 @@ import {
 } from '-/perspectives/availability';
 import { mergeImportedSettings } from '-/services/export-import-validators';
 import { TS } from '-/tagspaces.namespace';
+import { CustomThemeColors, sanitizeCustomColors } from '-/utils/customTheme';
 import { addCompletedStep, FirstStepId } from '-/utils/firstSteps';
+import { getDefaultThemeName, getThemeColors } from '-/utils/Themes';
 import versionMeta from '-/version.json';
 import { getUuid } from '@tagspaces/tagspaces-common/utils-io';
 import semver from 'semver';
@@ -93,6 +95,7 @@ export const types = {
   SET_CURRENTTHEME: 'SETTINGS/SET_CURRENTTHEME',
   SET_CURRENT_REGULAR_THEME: 'SETTINGS/SET_CURRENT_REGULAR_THEME',
   SET_CURRENT_DARK_THEME: 'SETTINGS/SET_CURRENT_DARK_THEME',
+  SET_CUSTOM_THEME: 'SETTINGS/SET_CUSTOM_THEME',
   SET_GEO_TAGGING_FORMAT: 'SETTINGS/SET_GEO_TAGGING_FORMAT',
   SET_HISTORY: 'SETTINGS/SET_HISTORY',
   SWITCH_THEME: 'SETTINGS/SWITCH_THEME',
@@ -427,6 +430,16 @@ export default (state: any = defaultSettings, action: any) => {
     }
     case types.SET_CURRENT_DARK_THEME: {
       return { ...state, currentDarkTheme: action.currentDarkTheme };
+    }
+    case types.SET_CUSTOM_THEME: {
+      const colors = sanitizeCustomColors(
+        action.colors,
+        getThemeColors(getDefaultThemeName(action.isDark), action.isDark),
+      );
+      return {
+        ...state,
+        [action.isDark ? 'customDarkTheme' : 'customLightTheme']: colors,
+      };
     }
     case types.SET_GEO_TAGGING_FORMAT: {
       return { ...state, geoTaggingFormat: action.geoTaggingFormat };
@@ -978,6 +991,11 @@ export const actions = {
     type: types.SET_CURRENT_DARK_THEME,
     currentDarkTheme,
   }),
+  setCustomTheme: (isDark: boolean, colors: CustomThemeColors) => ({
+    type: types.SET_CUSTOM_THEME,
+    isDark,
+    colors,
+  }),
   setGeoTaggingFormat: (geoTaggingFormat: string) => ({
     type: types.SET_GEO_TAGGING_FORMAT,
     geoTaggingFormat,
@@ -1310,6 +1328,10 @@ export const getDefaultRegularTheme = (state: any) =>
   state.settings.currentRegularTheme;
 export const getDefaultDarkTheme = (state: any) =>
   state.settings.currentDarkTheme;
+export const getCustomLightTheme = (state: any) =>
+  state.settings.customLightTheme;
+export const getCustomDarkTheme = (state: any) =>
+  state.settings.customDarkTheme;
 export const isGlobalKeyBindingEnabled = (state: any) =>
   state.settings.enableGlobalKeyboardShortcuts;
 export const getMainVerticalSplitSize = (state: any) =>

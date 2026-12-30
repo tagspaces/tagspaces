@@ -115,6 +115,8 @@ export default {
   currentTheme: 'light',
   currentRegularTheme: 'legacy',
   currentDarkTheme: 'darklegacy',
+  customLightTheme: undefined, // CustomThemeColors, set when first selected
+  customDarkTheme: undefined,
   geoTaggingFormat: 'pluscodes',
   defaultPerspective: PerspectiveIDs.GRID,
   enableGlobalKeyboardShortcuts: false,

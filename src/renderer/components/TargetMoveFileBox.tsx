@@ -17,6 +17,7 @@
  */
 
 import AppConfig from '-/AppConfig';
+import { alpha, useTheme } from '@mui/material/styles';
 import { useDrop } from 'react-dnd';
 import { TS } from '-/tagspaces.namespace';
 import { SubFolder } from '-/components/DirectoryTreeView';
@@ -31,6 +32,7 @@ interface Props {
 
 const TargetMoveFileBox = (props: Props) => {
   const { accepts, onDrop, targetLocation, targetPath, children } = props;
+  const theme = useTheme();
   /*const dragContent =
     canDrop && isOver ? (
       <DnD className={classes.dropzone} /> /!* {t('core:releaseToMoveDrop')} *!/
@@ -69,7 +71,7 @@ const TargetMoveFileBox = (props: Props) => {
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: '#1dd19f40',
+            backgroundColor: alpha(theme.palette.primary.main, 0.25),
             zIndex: 1000,
             border: '3px dashed white',
             display: 'flex',

@@ -251,8 +251,16 @@ export default function UnlockScreen({
   const themeSettings = useMemo(() => readPersistedThemeSettings(), []);
   const systemDarkMode = useMediaQuery('(prefers-color-scheme: dark)');
   const theme = useMemo(() => {
-    const lightTheme = createTSTheme(themeSettings.currentRegularTheme, false);
-    const darkTheme = createTSTheme(themeSettings.currentDarkTheme, true);
+    const lightTheme = createTSTheme(
+      themeSettings.currentRegularTheme,
+      false,
+      themeSettings.customLightTheme,
+    );
+    const darkTheme = createTSTheme(
+      themeSettings.currentDarkTheme,
+      true,
+      themeSettings.customDarkTheme,
+    );
     switch (themeSettings.currentTheme) {
       case 'dark':
         return darkTheme;

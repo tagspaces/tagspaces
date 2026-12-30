@@ -469,7 +469,7 @@ const DirectoryTreeView = forwardRef(
 
               .rc-table-cell:hover {
                 border-radius: 5px;
-                background-color: #dcf3ec88 !important;
+                background-color: ${alpha(theme.palette.primary.light, 0.53)} !important;
               }
 
               .rc-table td {
@@ -484,7 +484,7 @@ const DirectoryTreeView = forwardRef(
               }
 
               .rc-table tr.dropzone td {
-                background-color: #1dd19f40 !important;
+                background-color: ${alpha(theme.palette.primary.main, 0.25)} !important;
                 border: 3px dashed white;
                 padding: 5px;
               }
