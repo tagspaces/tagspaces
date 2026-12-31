@@ -23,6 +23,7 @@ import { withMetaDefaults } from '-/utils/storedMeta';
 import { getS3HttpIssue } from '-/utils/localNetwork';
 import { encodeLocalPathForUrl } from '-/utils/mediaUrl';
 import { offlineRejectionIfRemote } from '-/utils/OfflineError';
+import { requireSaved } from '-/utils/saveErrors';
 import { createUrlCache } from '-/utils/urlCache';
 import * as capacitorIO from '-/services/io-capacitor';
 
@@ -886,15 +887,18 @@ export class CommonLocation implements TS.Location {
     if (offlineReject) return offlineReject;
     if (this.ioAPI) {
       if (this.haveObjectStoreSupport()) {
-        return this.ioAPI.saveFilePromise(
-          {
-            ...param,
-            bucketName: this.bucketName,
-            location: this,
-            ...(this.encryptionKey && { encryptionKey: this.encryptionKey }),
-          },
-          content,
-          overwrite,
+        return requireSaved(
+          this.ioAPI.saveFilePromise(
+            {
+              ...param,
+              bucketName: this.bucketName,
+              location: this,
+              ...(this.encryptionKey && { encryptionKey: this.encryptionKey }),
+            },
+            content,
+            overwrite,
+          ),
+          param.path,
         );
       }
       return this.ioAPI.saveFilePromise(param, content, overwrite);
@@ -921,15 +925,18 @@ export class CommonLocation implements TS.Location {
     if (offlineReject) return offlineReject;
     if (this.ioAPI) {
       if (this.haveObjectStoreSupport()) {
-        return this.ioAPI.saveTextFilePromise(
-          {
-            ...param,
-            bucketName: this.bucketName,
-            location: this,
-            ...(this.encryptionKey && { encryptionKey: this.encryptionKey }),
-          },
-          content,
-          overwrite,
+        return requireSaved(
+          this.ioAPI.saveTextFilePromise(
+            {
+              ...param,
+              bucketName: this.bucketName,
+              location: this,
+              ...(this.encryptionKey && { encryptionKey: this.encryptionKey }),
+            },
+            content,
+            overwrite,
+          ),
+          param.path,
         );
       }
       return this.ioAPI.saveTextFilePromise(param, content, overwrite);

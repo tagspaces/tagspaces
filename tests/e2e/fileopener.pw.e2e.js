@@ -1,4 +1,6 @@
 // import { expect, test } from '@playwright/test';
+import fse from 'fs-extra';
+import pathLib from 'path';
 import { dataTidFormat } from '../../src/renderer/services/test';
 import {
   AddRemovePropertiesTags,
@@ -8,6 +10,7 @@ import { expect, test } from './fixtures';
 import {
   addDescription,
   clickOn,
+  createFile,
   createRevision,
   dnd,
   expectElementExist,
@@ -19,12 +22,16 @@ import {
   getGridFileSelector,
   getRevision,
   isDisplayed,
+  isErrorShown,
   openFile,
   openFolder,
+  refuseSavingToS3,
   selectorFile,
   setInputValue,
-  setSettings
+  setSettings,
+  writeTextInIframeInput,
 } from './general.helpers';
+import { getS3File } from '../s3rver/S3DataRefresh';
 import {
   createFileS3,
   createLocalFile,
@@ -564,5 +571,65 @@ test.describe('TST08 - File folder properties', () => {
       false,
       8000,
     );
+  });
+
+  test('TST0833 - Changes that S3 refuses to save stay in the editor [web,s3,electron]', async ({
+    isS3,
+  }) => {
+    test.skip(!isS3, 'Only the requests to S3 can be refused');
+    const fileName = 'sample.txt';
+    const stored = await getS3File(fileName);
+    await openFile(fileName);
+    await clickOn('[data-tid=fileContainerEditFile]');
+    await writeTextInIframeInput('text to keep');
+    const allowSaving = await refuseSavingToS3(fileName);
+    try {
+      await clickOn('[data-tid=fileContainerSaveFile]');
+      expect(await isErrorShown(fileName)).toBe(true);
+      expect(await getS3File(fileName)).toBe(stored);
+      // nobody else modified the file
+      await expect(
+        global.client.locator('[data-tid=closeResolveConflictTID]'),
+      ).toBeHidden();
+      // not shown as saved, the text can be saved later
+      await expectElementExist('[data-tid=fileContainerSaveFile]', true, 5000);
+    } finally {
+      await allowSaving();
+    }
+    await clickOn('[data-tid=fileContainerSaveFile]');
+    await expect
+      .poll(() => getS3File(fileName), { timeout: 15000 })
+      .toContain('text to keep');
+    await expectElementExist('[data-tid=fileContainerSaveFile]', false, 8000);
+  });
+
+  test('TST0834 - A file modified externally is replaced only on request [web,s3,electron]', async ({
+    isS3,
+    testDataDir,
+  }) => {
+    const fileName = 'sample.txt';
+    const readStored = () =>
+      isS3
+        ? getS3File(fileName)
+        : fse.readFile(pathLib.join(testDataDir, fileName), 'utf8');
+    await openFile(fileName);
+    await clickOn('[data-tid=fileContainerEditFile]');
+    await writeTextInIframeInput('my text');
+    // S3 stores the time of the last change in seconds
+    await global.client.waitForTimeout(1100);
+    await createFile({ isS3, testDataDir }, fileName, 'external text', '');
+    await clickOn('[data-tid=fileContainerSaveFile]');
+    await global.client
+      .locator('[data-tid=overrideTID]')
+      .waitFor({ state: 'visible', timeout: 8000 });
+    expect(await readStored()).toBe('external text');
+
+    await clickOn('[data-tid=overrideTID]');
+    await expect.poll(readStored, { timeout: 15000 }).toContain('my text');
+    await expect(
+      global.client.locator('[data-tid=overrideTID]'),
+    ).toBeHidden();
+    // saved, so there is nothing to warn about when the app is closed
+    await expectElementExist('[data-tid=fileContainerSaveFile]', false, 8000);
   });
 });

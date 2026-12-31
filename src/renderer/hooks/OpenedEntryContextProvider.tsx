@@ -715,6 +715,12 @@ export const OpenedEntryContextProvider = ({
               )
               .then(() =>
                 console.log('Content extracted:' + entryForOpening.path),
+              )
+              .catch((err) =>
+                console.log(
+                  'Saving the text of ' + entryForOpening.path + ' failed',
+                  err,
+                ),
               );
           });
         });

@@ -1454,11 +1454,21 @@ export const DirectoryContentContextProvider = ({
     perspective: TS.PerspectiveType,
     directory: string = undefined,
   ) {
-    manualPerspective.current = perspective;
+    const shown =
+      perspective === PerspectiveIDs.UNSPECIFIED
+        ? defaultPerspective
+        : perspective;
+    manualPerspective.current = shown;
+    // Not after reading the properties: S3 can be slow or not reachable
+    forceUpdate();
     getAllPropertiesPromise(
       directory ? directory : currentDirectory.current?.path,
     )
       .then((entry: TS.FileSystemEntry) => {
+        if (manualPerspective.current !== shown) {
+          // another perspective or folder was opened in the meantime
+          return;
+        }
         const action: TS.EditMetaAction = {
           action: 'perspectiveChange',
           entry: {

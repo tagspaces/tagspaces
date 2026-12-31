@@ -191,15 +191,13 @@ function EntryContainer() {
         try {
           isSavingInProgress.current = true;
           forceUpdate();
-          saveFileOpen(openedEntry, JSON.stringify(data.content)).then(
-            (success) => {
+          saveFileOpen(openedEntry, JSON.stringify(data.content))
+            .then((success) => {
               if (success) {
                 setFileChanged(false);
               }
-              // change state will not render DOT before file name too
-              isSavingInProgress.current = false;
-            },
-          );
+            })
+            .finally(savingFinished);
         } catch (e) {
           isSavingInProgress.current = false;
           console.debug('parentSaveDocument:', e);
@@ -558,13 +556,19 @@ function EntryContainer() {
   function saveFile(fileContent: string) {
     isSavingInProgress.current = true;
     forceUpdate();
-    saveFileOpen(openedEntry, fileContent).then((success) => {
-      if (success) {
-        setFileChanged(false);
-      }
-      // change state will not render DOT before file name too
-      isSavingInProgress.current = false;
-    });
+    saveFileOpen(openedEntry, fileContent)
+      .then((success) => {
+        if (success) {
+          setFileChanged(false);
+        }
+      })
+      .finally(savingFinished);
+  }
+
+  /** Renders also after a failed save, so that it can be saved again */
+  function savingFinished() {
+    isSavingInProgress.current = false;
+    forceUpdate();
   }
 
   const editOpenedFile = () => {

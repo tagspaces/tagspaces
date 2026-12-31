@@ -824,6 +824,14 @@ export async function writeTextInIframeInput(
 ) {
   const fLocator = await frameLocator();
   const editor = await fLocator.locator(editorSelector);
+  // The editor is shown before the content of the file is loaded into it: a
+  // text typed before that moment is replaced by the content. The line numbers
+  // of Monaco are not content.
+  const content =
+    editorSelector === '#monaco_editor'
+      ? editor.locator('.view-lines')
+      : editor;
+  await expect(content).toHaveText(/\S/, { timeout: 15000 });
   await editor.click();
   //await monacoEditor.fill(txt);
   await global.client.keyboard.press('ControlOrMeta+KeyA'); //'Meta+KeyA');
@@ -1283,12 +1291,24 @@ export async function openCloseAboutDialog(title) {
  * S3 refuses to deliver this file, writing it still works
  * @returns {Promise<() => Promise<void>>} makes the file readable again
  */
-export async function refuseReadingFromS3(key) {
+export function refuseReadingFromS3(key) {
+  return refuseS3Requests(key, 'GET');
+}
+
+/**
+ * S3 refuses to save the file, all other requests are answered
+ * @returns {Promise<() => Promise<void>>} allows saving again
+ */
+export function refuseSavingToS3(key) {
+  return refuseS3Requests(key, 'PUT');
+}
+
+async function refuseS3Requests(key, method) {
   const isFile = (url) =>
     decodeURIComponent(url.pathname).endsWith('/' + key) &&
     !url.searchParams.has('list-type');
   await global.client.route(isFile, (route) =>
-    route.request().method() === 'GET'
+    route.request().method() === method
       ? route.fulfill({
           status: 403,
           contentType: 'application/xml',
@@ -1300,11 +1320,41 @@ export async function refuseReadingFromS3(key) {
   return () => global.client.unroute(isFile);
 }
 
+/**
+ * S3 does not answer the requests for the content of folders
+ * @returns {Promise<() => Promise<void>>} sends the answers
+ */
+export async function holdFolderListingsOfS3() {
+  const isListing = (url) => url.searchParams.has('list-type');
+  let release;
+  const released = new Promise((resolve) => {
+    release = resolve;
+  });
+  const answers = [];
+  await global.client.route(isListing, (route) => {
+    const answer = released.then(() => route.continue());
+    answers.push(answer);
+    return answer;
+  });
+  return async () => {
+    release();
+    // unroute() continues the requests which are still held: that fails for
+    // those continued at the same time
+    await Promise.all(answers);
+    await global.client.unroute(isListing);
+  };
+}
+
 /** @returns {Promise<boolean>} true if the app reports that S3 refused a request */
 export function isAccessDeniedShown() {
+  return isErrorShown(/Access ?Denied/i);
+}
+
+/** @returns {Promise<boolean>} true if the app shows a message with this text */
+export function isErrorShown(hasText) {
   return global.client
     .locator('[data-tid=notificationTID], [data-tid=globalErrorTID]', {
-      hasText: /Access ?Denied/i,
+      hasText,
     })
     .first()
     .waitFor({ state: 'visible', timeout: 8000 })

@@ -153,7 +153,10 @@ function Revisions() {
                   description: metaRevision.description,
                   lastUpdated: new Date().getTime(),
                 };
-                saveMetaDataPromise(openedEntry, newMeta).then(() => {
+                saveMetaDataPromise(openedEntry, newMeta).then((saved) => {
+                  if (!saved) {
+                    return; // the user is already notified
+                  }
                   setDescription(metaRevision.description, false);
                   const action: TS.EditMetaAction = {
                     action: 'descriptionChange',

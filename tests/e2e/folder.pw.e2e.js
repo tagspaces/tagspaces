@@ -15,10 +15,13 @@ import {
   expectElementExist,
   getElementScreenshot,
   getGridFileSelector,
+  holdFolderListingsOfS3,
   isAccessDeniedShown,
+  isErrorShown,
   openFile,
   openFolder,
   refuseReadingFromS3,
+  refuseSavingToS3,
   reloadDirectory,
   selectorFile,
   setInputKeys,
@@ -116,7 +119,7 @@ test.afterAll(async () => {
 
 test.afterEach(async ({ isS3, testDataDir }, testInfo) => {
   // these tests delete empty_folder or fill it outside of the app
-  if (/TST01(12|2[1-9]|3\d|40)/.test(testInfo.title)) {
+  if (/TST01(12|2[1-9]|3\d|4[01])/.test(testInfo.title)) {
     await testDataRefresh(isS3, testDataDir);
   }
   /*if (testInfo.status !== testInfo.expectedStatus) {
@@ -469,6 +472,39 @@ test.describe('TST01 - Folder management', () => {
       true,
       5000,
     );
+  });
+
+  test('TST0142 - Switching the perspective does not wait for S3 [web,s3,electron]', async ({
+    isS3,
+  }) => {
+    test.skip(!isS3, 'Only the answers of S3 can be held back');
+    const answer = await holdFolderListingsOfS3();
+    try {
+      await clickOn('[data-tid=openListPerspective]');
+      await expectElementExist(
+        '[data-tid=listPerspectiveContainer]',
+        true,
+        5000,
+      );
+      await clickOn('[data-tid=openDefaultPerspective]');
+      await expectElementExist(
+        '[data-tid=gridPerspectiveContainer]',
+        true,
+        5000,
+      );
+    } finally {
+      await answer();
+    }
+    // the late answers do not bring the list back
+    const list = global.client.locator('[data-tid=listPerspectiveContainer]');
+    const isListBack = await list
+      .waitFor({ state: 'attached', timeout: 2000 })
+      .then(
+        () => true,
+        () => false,
+      );
+    expect(isListBack).toBe(false);
+    await expectElementExist('[data-tid=gridPerspectiveContainer]');
   });
 
   test('TST0118 - Switch to Gallery Perspective [web,s3,electron,_pro]', async () => {
@@ -1205,5 +1241,44 @@ test.describe('TST01 - Folder management', () => {
         timeout: 15000,
       })
       .toContain('typed text');
+  });
+
+  test('TST0141 - A description that S3 refuses to save stays in the editor [web,s3,electron]', async ({
+    isS3,
+  }) => {
+    test.skip(!isS3, 'Only the requests to S3 can be refused');
+    const metaPath = 'empty_folder/described/.ts/tsm.json';
+    await createFolderS3('described');
+    await createFileS3(
+      'tsm.json',
+      JSON.stringify(storedMeta),
+      'empty_folder/described/.ts',
+    );
+    await openFolder('empty_folder');
+    await expectElementExist(getGridFileSelector('described'), true, 8000);
+    await openContextEntryMenu(
+      getGridFileSelector('described'),
+      'showProperties',
+    );
+    const allowSaving = await refuseSavingToS3(metaPath);
+    try {
+      await addDescription('typed text');
+      expect(await isErrorShown(metaPath)).toBe(true);
+      expect(await getS3Json(metaPath)).toEqual(storedMeta);
+      // not shown as saved, the text can be saved later
+      await expectElementExist('[data-tid=descriptionChangedTID]', true, 5000);
+      await expect(
+        global.client.locator(getGridFileSelector('described')),
+      ).not.toContainText('typed text');
+    } finally {
+      await allowSaving();
+    }
+    await clickOn('[data-tid=saveDescriptionTID]');
+    await expect
+      .poll(async () => (await getS3Json(metaPath)).description, {
+        timeout: 15000,
+      })
+      .toContain('typed text');
+    await expectElementExist('[data-tid=editDescriptionTID]', true, 8000);
   });
 });

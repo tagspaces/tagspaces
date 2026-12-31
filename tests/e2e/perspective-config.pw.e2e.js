@@ -149,13 +149,18 @@ function getFileIds() {
     );
 }
 
-async function restartInLocation() {
+async function restartInLocation(isWeb) {
   // without the parameters of a folder opened (and deleted) by another test
   await global.client.evaluate(() =>
     window.history.pushState('', document.title, window.location.pathname),
   );
   await global.client.reload();
   await closeWelcomePlaywright();
+  if (isWeb) {
+    // The web version keeps the settings, but not the locations: they contain
+    // credentials (see ExtSaveLocationsInBrowser).
+    await createS3Location('', defaultLocationName, true);
+  }
   await clickOn('[data-tid=location_' + defaultLocationName + ']');
   await expectElementExist(getGridFileSelector('empty_folder'), true, 15000);
 }
@@ -540,14 +545,16 @@ test.describe('TST71 - Configurable Perspectives', () => {
     }
   });
 
-  test('TST7113 - An unset default follows the enabled perspectives [web,s3,electron]', async () => {
+  test('TST7113 - An unset default follows the enabled perspectives [web,s3,electron]', async ({
+    isWeb,
+  }) => {
     await openPerspectivesSettings();
     await choose('[data-tid=changePerspectiveInSettingsTID]', 'list');
     await setPerspectiveEnabled('grid', false);
     await closeSettings();
     // the General tab offered this value in earlier versions
     await saveSetting('defaultPerspective', 'unspecified');
-    await restartInLocation();
+    await restartInLocation(isWeb);
     await expect(getButton('listPerspectiveContainer')).toBeVisible();
 
     await openPerspectivesSettings();
@@ -568,7 +575,7 @@ test.describe('TST71 - Configurable Perspectives', () => {
     await openPerspectivesSettings();
     await setInSwitcher('grid', true);
     // the open folder follows a new default
-    await restartInLocation();
+    await restartInLocation(isWeb);
     await expect(getButton('gridPerspectiveContainer')).toBeVisible();
     await openPerspectivesSettings();
     await choose('[data-tid=changePerspectiveInSettingsTID]', 'list');

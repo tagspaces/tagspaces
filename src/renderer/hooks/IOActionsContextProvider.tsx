@@ -75,6 +75,7 @@ import {
   joinObjectKey,
   type UploadFolder,
 } from '-/utils/folderUpload';
+import { getErrorReason } from '-/utils/saveErrors';
 import { loadEntryMeta } from '-/utils/storedMeta';
 import { formatDateTime4Tag } from '@tagspaces/tagspaces-common/misc';
 import {
@@ -2516,13 +2517,29 @@ export const IOActionsContextProvider = ({
   /**
    * @param entry
    * @param metaData - this will override existing meta data
+   * @param reflect
+   * @param silent no message if it is not saved, for writes the user did not ask for
+   * @returns undefined if it is not saved
    */
   async function saveMetaDataPromise(
     entry: TS.FileSystemEntry,
     metaData: any,
     reflect = true,
+    silent = false,
   ): Promise<TS.FileSystemEntryMeta> {
     const location = findLocation(entry.locationID);
+    const notifyNotSaved = (err) => {
+      if (!silent) {
+        showNotification(
+          t('core:genericError', {
+            message: getErrorReason(err),
+            interpolation: { escapeValue: false }, // it contains a path
+          }),
+          'error',
+          true,
+        );
+      }
+    };
     //const cleanedMetaData = cleanMetaData(metaData);
     if (entry) {
       let metaFilePath;
@@ -2546,11 +2563,7 @@ export const IOActionsContextProvider = ({
           } catch (err) {
             // e.g. EPERM inside macOS .app bundles or other protected folders
             console.log('Cannot create meta folder ' + metaFolder + ': ' + err);
-            showNotification(
-              t('core:genericError', { message: err?.message ?? err }),
-              'error',
-              true,
-            );
+            notifyNotSaved(err);
             return undefined;
           }
         }
@@ -2575,11 +2588,7 @@ export const IOActionsContextProvider = ({
             console.log(
               'Cannot create meta folder ' + metaDirectoryPath + ': ' + err,
             );
-            showNotification(
-              t('core:genericError', { message: err?.message ?? err }),
-              'error',
-              true,
-            );
+            notifyNotSaved(err);
             return undefined;
           }
         }
@@ -2611,11 +2620,7 @@ export const IOActionsContextProvider = ({
         })
         .catch((err) => {
           console.log('Error ' + entry.path + ' with ' + err);
-          showNotification(
-            t('core:genericError', { message: err.message }),
-            'error',
-            true,
-          );
+          notifyNotSaved(err);
           return undefined;
         });
     }
@@ -2661,10 +2666,11 @@ export const IOActionsContextProvider = ({
     }
     if (stored !== null && !location.isReadOnly && (stored || !isMetaPath)) {
       // store the id, so it is the same in the next session
-      const meta = await saveFsEntryMeta(location.toFsEntry(path, isFile), {
-        ...stored,
-        id: id,
-      }).catch(() => undefined);
+      const meta = await saveFsEntryMeta(
+        location.toFsEntry(path, isFile),
+        { ...stored, id: id },
+        true,
+      ).catch(() => undefined);
       return meta ?? { id: id };
     }
     return { id: id };
@@ -2693,10 +2699,16 @@ export const IOActionsContextProvider = ({
     }
   }
 
-  /** @returns undefined if it is not saved, the user is already notified */
+  /**
+   * @param entry
+   * @param meta
+   * @param silent see saveMetaDataPromise
+   * @returns undefined if it is not saved, the user is already notified
+   */
   async function saveFsEntryMeta(
     entry: TS.FileSystemEntry,
     meta: any,
+    silent = false,
   ): Promise<TS.FileSystemEntryMeta> {
     const location = findLocation(entry.locationID);
     if (location?.isReadOnly) {
@@ -2709,7 +2721,7 @@ export const IOActionsContextProvider = ({
       return undefined;
     }
     if (!fsEntryMeta) {
-      return saveMetaDataPromise(entry, mergeFsEntryMeta(meta));
+      return saveMetaDataPromise(entry, mergeFsEntryMeta(meta), true, silent);
     }
     if (
       Pro &&
@@ -2772,11 +2784,16 @@ export const IOActionsContextProvider = ({
         }, 5);
       });
     }
-    return saveMetaDataPromise(entry, {
-      ...fsEntryMeta,
-      ...meta,
-      lastUpdated: new Date().getTime(),
-    });
+    return saveMetaDataPromise(
+      entry,
+      {
+        ...fsEntryMeta,
+        ...meta,
+        lastUpdated: new Date().getTime(),
+      },
+      true,
+      silent,
+    );
   }
 
   async function savePerspective(
@@ -3027,8 +3044,8 @@ export const IOActionsContextProvider = ({
     )
       .then((updatedFsEntryMeta) => {
         return saveCurrentLocationMetaData(dirPath, updatedFsEntryMeta)
-          .then(() => {
-            return updatedFsEntryMeta.customOrder.files;
+          .then((saved) => {
+            return saved ? updatedFsEntryMeta.customOrder.files : undefined;
           })
           .catch((err) => {
             console.log('Error adding files for ' + dirPath + ' with ' + err);
@@ -3058,7 +3075,10 @@ export const IOActionsContextProvider = ({
       toggleDirectoryVisibility(currentDirPath, dir, visible)
         .then((updatedFsEntryMeta) =>
           saveCurrentLocationMetaData(currentDirPath, updatedFsEntryMeta).then(
-            () => {
+            (saved) => {
+              if (!saved) {
+                return; // the user is already notified
+              }
               const folders = updatedFsEntryMeta.customOrder?.folders;
               if (folders) {
                 setCurrentDirectoryDirs(folders);

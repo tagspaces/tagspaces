@@ -191,6 +191,10 @@ export async function startTestingApp(
   } else {
     await removeExtConfig(isWeb);
   }
+  // With the cache a file is requested again with If-None-Match, and S3Proxy 3
+  // does not close a file it answers with 304. Windows does not replace open
+  // files, so the next save of that file would fail.
+  const disableHttpCache = isS3;
   const chromeDriverArgs = [
     // '--disable-gpu',
     '--disable-infobars',
@@ -215,6 +219,11 @@ export async function startTestingApp(
     });
 
     global.client = await global.context.newPage(); //page
+    if (disableHttpCache) {
+      const session = await global.context.newCDPSession(global.client);
+      await session.send('Network.enable');
+      await session.send('Network.setCacheDisabled', { cacheDisabled: true });
+    }
     await global.client.goto('http://localhost:' + webServerPort);
     // await global.client.screenshot({ path: `example.png` });
     // await global.client.close();
@@ -247,6 +256,7 @@ export async function startTestingApp(
         '--ignore-certificate-errors',
         '--ignore-ssl-errors',
         '--disable-dev-shm-usage',
+        ...(disableHttpCache ? ['--disable-http-cache'] : []),
       ],
       bypassCSP: true,
       env: {

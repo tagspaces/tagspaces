@@ -21,11 +21,13 @@ import { useCurrentLocationContext } from '-/hooks/useCurrentLocationContext';
 import { useDirectoryContentContext } from '-/hooks/useDirectoryContentContext';
 import { useEditedEntryContext } from '-/hooks/useEditedEntryContext';
 import { useIOActionsContext } from '-/hooks/useIOActionsContext';
+import { useNotificationContext } from '-/hooks/useNotificationContext';
 import { useOpenedEntryContext } from '-/hooks/useOpenedEntryContext';
 import { usePlatformFacadeContext } from '-/hooks/usePlatformFacadeContext';
 import { Pro } from '-/pro';
 import { isRevisionsEnabled } from '-/reducers/settings';
 import { TS } from '-/tagspaces.namespace';
+import { getErrorReason, isModifiedExternally } from '-/utils/saveErrors';
 import {
   cleanTrailingDirSeparator,
   extractContainingDirectoryPath,
@@ -34,6 +36,7 @@ import {
   isMeta,
 } from '@tagspaces/tagspaces-common/paths';
 import React, { createContext, useMemo, useReducer, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 
 type ResolveConflictContextData = {
@@ -67,6 +70,7 @@ const ResolveConflictDialog = React.lazy(
 export const ResolveConflictContextProvider = ({
   children,
 }: ResolveConflictContextProviderProps) => {
+  const { t } = useTranslation();
   const open = useRef<boolean>(false);
   const openedEntry = useRef<TS.OpenedEntry>(undefined);
   const fileContent = useRef<string>(undefined);
@@ -76,7 +80,9 @@ export const ResolveConflictContextProvider = ({
   const { copyFilePromiseOverwrite, copyFilePromise, saveTextFilePromise } =
     usePlatformFacadeContext();
   const { getMetadataID } = useIOActionsContext();
-  const { reflectUpdateOpenedFileContent } = useOpenedEntryContext();
+  const { showNotification } = useNotificationContext();
+  const { reflectUpdateOpenedFileContent, setFileChanged } =
+    useOpenedEntryContext();
   const { setReflectActions } = useEditedEntryContext();
 
   const revisionsEnabled = useSelector(isRevisionsEnabled);
@@ -104,7 +110,13 @@ export const ResolveConflictContextProvider = ({
           { ...openedEntry.current, lmdt: entryProp.lmdt },
           fileContent.current,
         ),
-      );
+      )
+      .then((success) => {
+        if (success) {
+          setFileChanged(false);
+        }
+        return success;
+      });
   };
 
   const saveAs = (newFilePath: string): Promise<boolean> => {
@@ -186,14 +198,19 @@ export const ResolveConflictContextProvider = ({
           id,
           location.getDirSeparator(),
         );
-        await saveTextFilePromise(
-          {
-            path: targetPath,
-            locationID: fileOpen.locationID,
-          },
-          textContent,
-          false,
-        );
+        try {
+          await saveTextFilePromise(
+            {
+              path: targetPath,
+              locationID: fileOpen.locationID,
+            },
+            textContent,
+            false,
+          );
+        } catch (error) {
+          // the changes are still saved in the file itself
+          console.log('creating a revision failed', error);
+        }
       }
       return saveTextFilePromise(
         {
@@ -216,7 +233,19 @@ export const ResolveConflictContextProvider = ({
           return true;
         })
         .catch((error) => {
-          openDialog(fileOpen, textContent);
+          if (isModifiedExternally(error)) {
+            openDialog(fileOpen, textContent);
+          } else {
+            // the changes stay in the editor and can be saved again
+            showNotification(
+              t('core:genericError', {
+                message: getErrorReason(error),
+                interpolation: { escapeValue: false }, // it contains a path
+              }),
+              'error',
+              true,
+            );
+          }
           console.log('Error saving file ' + fileOpen.path + ' - ' + error);
           return false;
         });
