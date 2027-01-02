@@ -102,6 +102,13 @@ test.describe('Errors of a failed save', () => {
     expect(getErrorReason(new Error(ipc + 'EACCES: permission denied'))).toBe(
       'EACCES: permission denied',
     );
+    expect(
+      getErrorReason(
+        new Error(
+          "Error invoking remote method 'getFileContentPromise': RangeError [ERR_FS_FILE_TOO_LARGE]: File size (3) is greater than 2 GiB",
+        ),
+      ),
+    ).toBe('File size (3) is greater than 2 GiB');
     expect(getErrorReason('failed')).toBe('failed');
     const unnamed = new Error('');
     unnamed.name = 'AccessDenied';

@@ -47,6 +47,7 @@ import {
   mergeFsEntryMeta,
   openDirectoryMessage,
   openFileMessage,
+  readLocalFile,
   runConcurrent,
 } from '-/services/utils-io';
 import {
@@ -79,6 +80,7 @@ import {
 } from '-/utils/folderUpload';
 import { getErrorReason } from '-/utils/saveErrors';
 import { loadEntryMeta } from '-/utils/storedMeta';
+import { runUploadJobs, type UploadJob } from '-/utils/uploadJobs';
 import { formatDateTime4Tag } from '@tagspaces/tagspaces-common/misc';
 import {
   cleanTrailingDirSeparator,
@@ -1504,14 +1506,7 @@ export const IOActionsContextProvider = ({
               );
             }
           } catch (error) {
-            console.log(
-              'Uploading ' + fileTargetPath + ' failed with ' + error,
-            );
-            showNotification(
-              'Importing file ' + fileTargetPath + ' failed.',
-              'error',
-              true,
-            );
+            reportUploadFailed(fileTargetPath, error);
           }
         }
 
@@ -1543,11 +1538,16 @@ export const IOActionsContextProvider = ({
 
   function reportUploadFailed(filePath: string, error: any) {
     console.error('Importing file ' + filePath + ' failed', error);
-    const message = 'Importing file ' + filePath + ' failed.';
+    const reason = getErrorReason(error);
+    const message =
+      'Importing file ' + filePath + ' failed' + (reason ? ': ' + reason : '.');
     showNotification(message, 'error', true);
     dispatch(AppActions.setProgress(filePath, -1, message));
   }
 
+  /**
+   * Rejects if the file is not saved, resolves with undefined if it is skipped
+   */
   function uploadFile(
     existsInTarget: (path: string) => Promise<boolean>,
     filePath: string,
@@ -1558,8 +1558,8 @@ export const IOActionsContextProvider = ({
     locationID: string = undefined,
     override = false,
   ): Promise<TS.FileSystemEntry> {
-    return (override ? Promise.resolve(false) : existsInTarget(filePath))
-      .then((exists) => {
+    return (override ? Promise.resolve(false) : existsInTarget(filePath)).then(
+      (exists) => {
         if (exists) {
           showNotification(
             'File with the same name already exist, importing skipped!',
@@ -1575,52 +1575,33 @@ export const IOActionsContextProvider = ({
             true,
             onUploadProgress,
             reflect,
-          )
-            .then((fsEntry: TS.FileSystemEntry) => {
-              // handle meta files
-              if (fileType === 'meta') {
-                try {
-                  const data =
-                    fileContent instanceof Uint8Array
-                      ? new TextDecoder('utf-8')
-                      : fileContent.toString();
-                  fsEntry.meta = loadJSONString(data);
-                } catch (e) {
-                  console.debug('cannot parse entry meta');
-                }
-              } else if (fileType === 'thumb') {
-                fsEntry.meta = {
-                  ...(fsEntry.meta && fsEntry.meta),
-                  thumbPath: fsEntry.path,
-                };
+          ).then((fsEntry: TS.FileSystemEntry) => {
+            // handle meta files
+            if (fileType === 'meta') {
+              try {
+                const data =
+                  fileContent instanceof Uint8Array
+                    ? new TextDecoder('utf-8')
+                    : fileContent.toString();
+                fsEntry.meta = loadJSONString(data);
+              } catch (e) {
+                console.debug('cannot parse entry meta');
               }
+            } else if (fileType === 'thumb') {
+              fsEntry.meta = {
+                ...(fsEntry.meta && fsEntry.meta),
+                thumbPath: fsEntry.path,
+              };
+            }
 
-              return fsEntry;
-            })
-            .catch((err) => {
-              console.log('Importing file ' + filePath + ' failed ', err);
-              showNotification(
-                'Importing file ' + filePath + ' failed.',
-                'error',
-                true,
-              );
-              return undefined;
-            });
+            return fsEntry;
+          });
         }
         return undefined;
-      })
-      .catch((err) => {
-        reportUploadFailed(filePath, err);
-        return undefined;
-      });
+      },
+    );
   }
 
-  interface job {
-    src: string;
-    dst: string;
-    type: 'meta' | 'thumb' | 'file';
-    originalPathForThumb?: string;
-  }
   /**
    * Uploads the “.meta” and thumbnail files.
    * Returns a Promise that resolves when *all* meta/thumb uploads settle.
@@ -1633,7 +1614,7 @@ export const IOActionsContextProvider = ({
     targetLocationId: string = undefined,
     sourceLocationId: string = undefined,
   ): Promise<TS.FileSystemEntry[]> {
-    const metaJobs: job[] = [];
+    const metaJobs: UploadJob[] = [];
     const targetLocation = findLocation(targetLocationId);
 
     for (let i = 0; i < paths.length; i++) {
@@ -1713,7 +1694,7 @@ export const IOActionsContextProvider = ({
     sourceLocationId: string = undefined,
   ): Promise<TS.FileSystemEntry[]> {
     const targetLocation = findLocation(targetLocationId);
-    const uploadJobs: job[] = [];
+    const uploadJobs: UploadJob[] = [];
     paths.map((path) => {
       let target = joinPaths(
         targetLocation?.getDirSeparator(),
@@ -2039,7 +2020,7 @@ export const IOActionsContextProvider = ({
   }
 
   function processUploadJobs(
-    uploadJobs: job[],
+    uploadJobs: UploadJob[],
     onUploadProgress?: (progress, response) => void,
     open = true,
     targetLocationId: string = undefined,
@@ -2047,91 +2028,59 @@ export const IOActionsContextProvider = ({
     override = false,
   ): Promise<TS.FileSystemEntry[]> {
     const existsInTarget = getExistingCheck(findLocation(targetLocationId));
+    const source = findLocation(sourceLocationId);
     return new Promise((resolve, reject) => {
-      const jobsPromises: Promise<TS.FileSystemEntry>[] = uploadJobs.map(
-        (job) => {
-          // console.log("Selected File: "+JSON.stringify(selection.currentTarget.files[0]));
-          // const file = selection.currentTarget.files[0];
-          const filePath = job.dst;
-          const fileType = job.type;
-          const originalPathForThumb = job.originalPathForThumb;
-
-          // TODO try to replace this with <input type="file"
-          if (AppConfig.isElectron) {
-            return findLocation(sourceLocationId)
-              .getFileContentPromise(job.src, 'arraybuffer')
-              .then((fileContent) =>
-                uploadFile(
-                  existsInTarget,
-                  filePath,
-                  fileType,
-                  fileContent,
-                  onUploadProgress,
-                  false,
-                  targetLocationId,
-                  override,
-                ),
-              )
-              .catch((err) => {
-                if (
-                  err &&
-                  err.message &&
-                  err.message.indexOf(
-                    'Error: EISDIR: illegal operation on a directory, read',
-                  ) > -1
-                ) {
-                  const errorMessage = t('core:uploadDirsNotSupported');
-                  showNotification(errorMessage, 'warning', true);
-                  dispatch(AppActions.setProgress(filePath, -1, errorMessage));
-                }
-                if (fileType === 'thumb' && originalPathForThumb) {
-                  return generateThumbnailPromise(
-                    originalPathForThumb,
-                    0,
-                    currentLocation.loadTextFilePromise,
-                    currentLocation.getFileContentPromise,
-                    currentLocation.getThumbPath,
-                    currentLocation.getDirSeparator(),
-                  ).then((dataURL) => {
-                    if (dataURL && dataURL.length > 6) {
-                      const fileContent = base64ToUint8Array(dataURL);
-                      return uploadFile(
-                        existsInTarget,
-                        filePath,
-                        fileType,
-                        fileContent,
-                        onUploadProgress,
-                        false,
-                        targetLocationId,
-                        override,
-                      );
-                    }
-                    return undefined;
-                  });
-                }
-              });
-          }
-
-          return undefined;
+      runUploadJobs(uploadJobs, {
+        // the files are always on the disk: without a local location the source
+        // is the opened S3 one, which has no such file and returns no content
+        readFile: async (path) =>
+          source && !source.haveObjectStoreSupport()
+            ? source.getFileContentPromise(path, 'arraybuffer')
+            : readLocalFile(path),
+        uploadFile: (job, content) =>
+          uploadFile(
+            existsInTarget,
+            job.dst,
+            job.type,
+            content,
+            onUploadProgress,
+            false,
+            targetLocationId,
+            override,
+          ),
+        createThumbnail: async (path) => {
+          const dataURL = await generateThumbnailPromise(
+            path,
+            0,
+            currentLocation.loadTextFilePromise,
+            currentLocation.getFileContentPromise,
+            currentLocation.getThumbPath,
+            currentLocation.getDirSeparator(),
+          );
+          return dataURL && dataURL.length > 6
+            ? base64ToUint8Array(dataURL)
+            : undefined;
         },
-      );
-      Promise.allSettled(jobsPromises)
-        .then((filesProm) => {
+        onFailed: (job, error) => {
+          if (getErrorReason(error).startsWith('EISDIR')) {
+            const errorMessage = t('core:uploadDirsNotSupported');
+            showNotification(errorMessage, 'warning', true);
+            dispatch(AppActions.setProgress(job.dst, -1, errorMessage));
+          } else {
+            reportUploadFailed(job.dst, error);
+          }
+        },
+      })
+        .then((files) => {
           const arrFiles: TS.FileSystemEntry[] = [];
           const arrMeta: TS.FileSystemEntry[] = [];
 
-          filesProm.map((result) => {
-            if (result.status !== 'rejected') {
-              const file: TS.FileSystemEntry = result.value;
-              if (file) {
-                if (file.meta) {
-                  arrMeta.push(file);
-                } else {
-                  arrFiles.push(file);
-                }
-              }
+          files.forEach((file) => {
+            if (file.meta) {
+              arrMeta.push(file);
+            } else {
+              arrFiles.push(file);
             }
-            return true;
           });
           if (arrFiles.length > 0) {
             const numberOfFile = arrFiles.length;

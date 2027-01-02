@@ -262,6 +262,33 @@ test.describe('TST11 - Upload folders to S3', () => {
     await finishUpload();
   });
 
+  test('TST1115 - Report a dropped file which is too large and upload the others [s3,electron]', async () => {
+    const names = Array.from({ length: 6 }, (_, i) => `upl-file${i}.txt`);
+    for (const name of names) {
+      await fse.outputFile(pathLib.join(tmpDir, name), 'content of ' + name);
+    }
+    // takes no space on the disk, Node reads files up to 2 GiB
+    const tooLarge = pathLib.join(tmpDir, 'upl-large.bin');
+    await fse.outputFile(tooLarge, '');
+    await fse.truncate(tooLarge, 2200 * 1024 ** 2);
+
+    await dropFromOutside(getGridFileSelector('empty_folder'), [
+      tooLarge,
+      ...names.map((name) => pathLib.join(tmpDir, name)),
+    ]);
+
+    await expectMessage('upl-large.bin failed: File size');
+    // is offered only if no file is still shown as running
+    await finishUpload();
+    for (const name of names) {
+      // there is no local location: the files were saved without content
+      expect(await getS3File('empty_folder/' + name)).toBe(
+        'content of ' + name,
+      );
+    }
+    expect(await listS3Keys('empty_folder/upl-large')).toEqual([]);
+  });
+
   test('TST1105 - Report what could not be uploaded [s3,electron]', async ({
     isWin,
   }) => {

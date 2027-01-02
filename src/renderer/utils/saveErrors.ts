@@ -21,7 +21,7 @@ export function getErrorReason(err: any): string {
   // S3 can answer without a message, the name is then e.g. AccessDenied
   const text = err?.message || err?.name || String(err ?? '');
   return text.replace(
-    /^Error invoking remote method '[^']*': (?:\w*Error: )?/,
+    /^Error invoking remote method '[^']*': (?:\w*Error(?: \[\w+\])?: )?/,
     '',
   );
 }

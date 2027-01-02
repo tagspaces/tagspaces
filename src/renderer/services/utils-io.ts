@@ -1314,6 +1314,18 @@ export function selectDirectoryDialog(): Promise<any> {
   return Promise.reject(new Error('selectDirectoryDialog: not implemented'));
 }
 
+/**
+ * Electron only: a file on the disk, it needs no location containing it.
+ * Resolves with undefined if there is no such file.
+ */
+export function readLocalFile(path: string): Promise<Uint8Array | undefined> {
+  return window.electronIO.ipcRenderer.invoke(
+    'getFileContentPromise',
+    path,
+    'arraybuffer',
+  );
+}
+
 /** Electron only: a folder on the disk, it needs no location containing it */
 export function getLocalFolder(folderPath: string): UploadFolder {
   return {
@@ -1324,12 +1336,7 @@ export function getLocalFolder(folderPath: string): UploadFolder {
         folderPath,
         options,
       ),
-    readFile: (path) =>
-      window.electronIO.ipcRenderer.invoke(
-        'getFileContentPromise',
-        path,
-        'arraybuffer',
-      ),
+    readFile: readLocalFile,
   };
 }
 
