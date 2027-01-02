@@ -111,6 +111,14 @@ npm run test-playwright-web
 
 ```
 
+Show the lines of code and the unit test coverage:
+
+```bash
+npm run metrics            # runs the unit tests, details in coverage/unit/index.html
+npm run metrics -- --loc   # only the lines of code
+npm run metrics -- --save  # also adds a row to scripts/metrics-history.csv
+```
+
 ### 💻 Packaging the Desktop App
 
 Build native apps for each platform:
