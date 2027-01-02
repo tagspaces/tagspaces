@@ -1,4 +1,5 @@
-// Extconfig used by tests/e2e/credentials-encryption-web.pw.e2e.js (TST91).
+// Extconfig used by tests/e2e/credentials-encryption-web.pw.e2e.js (TST91)
+// and by TST0311 in tests/e2e/location.pw.e2e.js, which needs saved locations.
 //
 // The test creates its own S3 location at runtime and then exercises the
 // at-rest credentials-encryption feature, so we deliberately:

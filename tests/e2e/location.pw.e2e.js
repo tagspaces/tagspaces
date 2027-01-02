@@ -17,7 +17,7 @@ import {
   openFolderProp,
   setInputValue
 } from './general.helpers';
-import { startTestingApp, stopApp } from './hook';
+import { copyExtConfig, startTestingApp, stopApp } from './hook';
 import {
   closeLocation,
   createPwLocation,
@@ -110,33 +110,60 @@ test.describe('TST03 - Testing locations:', () => {
     }
   });
 
-  test('TST0311 - Restarting in a folder which is gone opens its location [web,s3,electron]', async () => {
+  test('TST0311 - Restarting in a folder which is gone opens its location [web,s3,electron]', async ({
+    isWeb,
+    isS3,
+  }) => {
     const getAddress = () =>
       global.client.evaluate(() => window.location.search);
     const loading = global.client.getByText('Loading...');
 
-    await openFolder('empty_folder');
-    await expect.poll(getAddress).toContain('tsdpath=empty_folder');
-    await clickOn('[data-tid=location_' + testLocationName + ']');
-    await expectElementExist(getGridFileSelector('empty_folder'), true, 15000);
-    // the location itself was opened last
-    await expect.poll(getAddress).not.toContain('tsdpath');
+    try {
+      if (isWeb) {
+        // The web version forgets the locations on a reload, unless the
+        // extconfig has ExtSaveLocationsInBrowser
+        await copyExtConfig(
+          { isWeb, isS3 },
+          'extconfig-credentials-encryption.js',
+        );
+        await global.client.reload();
+        await closeWelcomePlaywright();
+        await createS3Location('', testLocationName, true);
+        await clickOn('[data-tid=location_' + testLocationName + ']');
+        await expectElementExist(
+          getGridFileSelector('empty_folder'),
+          true,
+          15000,
+        );
+      }
 
-    await global.client.evaluate(() =>
-      window.history.pushState(
-        null,
-        '',
-        window.location.search + '&tsdpath=folder_which_is_gone',
-      ),
-    );
-    await global.client.reload();
-    await closeWelcomePlaywright();
-    await expectElementExist(getGridFileSelector('empty_folder'), true, 15000);
-    await expect(loading).toHaveCount(0);
-    await expect(
-      global.client.getByText(/No file or folder found.*folder_which_is_gone/),
-    ).toBeVisible();
-    await expect.poll(getAddress).not.toContain('tsdpath');
+      await openFolder('empty_folder');
+      await expect.poll(getAddress).toContain('tsdpath=empty_folder');
+      await clickOn('[data-tid=location_' + testLocationName + ']');
+      await expectElementExist(getGridFileSelector('empty_folder'), true, 15000);
+      // the location itself was opened last
+      await expect.poll(getAddress).not.toContain('tsdpath');
+
+      await global.client.evaluate(() =>
+        window.history.pushState(
+          null,
+          '',
+          window.location.search + '&tsdpath=folder_which_is_gone',
+        ),
+      );
+      await global.client.reload();
+      await closeWelcomePlaywright();
+      await expectElementExist(getGridFileSelector('empty_folder'), true, 15000);
+      await expect(loading).toHaveCount(0);
+      await expect(
+        global.client.getByText(/No file or folder found.*folder_which_is_gone/),
+      ).toBeVisible();
+      await expect.poll(getAddress).not.toContain('tsdpath');
+    } finally {
+      if (isWeb) {
+        await copyExtConfig({ isWeb, isS3 }, 'extconfig-without-locations.js');
+      }
+    }
   });
 
   test('TST0312 - A location missing at the start opens once it is back [electron]', async ({}, testInfo) => {

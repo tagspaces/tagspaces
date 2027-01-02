@@ -700,8 +700,8 @@ export const DirectoryContentContextProvider = ({
     }
     let index = currentDirectoryEntries.current.findIndex(
       (e) =>
-        cleanTrailingDirSeparator(e.path) ===
-        cleanTrailingDirSeparator(entry.path),
+        cleanTrailingDirSeparator(cleanFrontDirSeparator(e.path)) ===
+        cleanTrailingDirSeparator(cleanFrontDirSeparator(entry.path)),
     );
     if (index !== -1) {
       currentDirectoryEntries.current.splice(index, 1);

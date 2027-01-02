@@ -33,9 +33,9 @@ import {
   getNewHTMLFileContent,
   getSupportedFileTypes,
 } from '-/reducers/settings';
+import { addViewer } from '-/services/fileViewer';
 import { extractPDFcontent } from '-/services/thumbsgenerator';
 import {
-  findExtensionPathForId,
   getDirProperties,
   getNextFile,
   getPrevFile,
@@ -58,7 +58,6 @@ import {
   cleanRootPath,
   cleanTrailingDirSeparator,
   extractContainingDirectoryPath,
-  extractFileExtension,
   generateSharingLink,
   getMetaContentFileLocation,
   isMeta,
@@ -625,9 +624,12 @@ export const OpenedEntryContextProvider = ({
       return Promise.resolve(false);
     }
 
-    entryForOpening = findExtensionsForEntry(
+    entryForOpening = addViewer(
       fsEntry,
       supportedFileTypes,
+      currentLocation
+        ? currentLocation.getDirSeparator()
+        : AppConfig.dirSeparator,
       overrideExtensionId,
       openInEditMode,
     );
@@ -1074,94 +1076,6 @@ ${newHTMLFileContent.split('<body></body>')[1]}`;
           true,
         );
       });
-  }
-
-  function addExtensionsForEntry(
-    openedEntry: TS.OpenedEntry,
-    supportedFileTypes: Array<TS.FileTypes>,
-    overrideExtensionId?: string,
-    openInEditMode?: boolean,
-  ): TS.OpenedEntry {
-    const fileExtension = extractFileExtension(
-      openedEntry.path,
-      currentLocation
-        ? currentLocation.getDirSeparator()
-        : AppConfig.dirSeparator,
-    ).toLowerCase();
-
-    const fileForOpening = { ...openedEntry };
-    if (openInEditMode) {
-      fileForOpening.openInEditMode = true;
-    }
-    const fileType: TS.FileTypes = supportedFileTypes.find(
-      (fileType) =>
-        fileType.viewer && fileType.type.toLowerCase() === fileExtension,
-    );
-    if (overrideExtensionId) {
-      fileForOpening.viewingExtensionId = overrideExtensionId;
-      fileForOpening.viewingExtensionPath = findExtensionPathForId(
-        overrideExtensionId,
-        fileType?.extensionExternalPath,
-      );
-      fileForOpening.editingExtensionId = overrideExtensionId;
-      fileForOpening.editingExtensionPath = findExtensionPathForId(
-        overrideExtensionId,
-        fileType?.extensionExternalPath,
-      );
-      if (fileType?.color) {
-        fileForOpening.meta = fileForOpening.meta
-          ? { ...fileForOpening.meta, color: fileType.color }
-          : { id: openedEntry.uuid, color: fileType.color };
-      }
-    } else if (fileType) {
-      fileForOpening.viewingExtensionId = fileType.viewer;
-      if (fileType.color) {
-        fileForOpening.meta = fileForOpening.meta
-          ? { ...fileForOpening.meta, color: fileType.color }
-          : { id: openedEntry.uuid, color: fileType.color };
-      }
-      fileForOpening.viewingExtensionPath = findExtensionPathForId(
-        fileType.viewer,
-        fileType.extensionExternalPath,
-      );
-      if (fileType.editor && fileType.editor.length > 0) {
-        fileForOpening.editingExtensionId = fileType.editor;
-        fileForOpening.editingExtensionPath = findExtensionPathForId(
-          fileType.editor,
-          fileType.extensionExternalPath,
-        );
-      }
-    } else {
-      fileForOpening.viewingExtensionPath = findExtensionPathForId(
-        '@tagspaces/extensions/text-viewer',
-      );
-      /*openedEntry.isFile
-        ? findExtensionPathForId('@tagspaces/extensions/text-viewer')
-        : 'about:blank';*/
-    }
-    return fileForOpening;
-  }
-
-  function findExtensionsForEntry(
-    entry: TS.FileSystemEntry,
-    supportedFileTypes: Array<any>,
-    overrideExtensionId?: string,
-    openInEditMode?: boolean,
-  ): TS.OpenedEntry {
-    return addExtensionsForEntry(
-      {
-        ...entry,
-        viewingExtensionPath: 'about:blank',
-        viewingExtensionId: '',
-        /*lmdt: 0,
-        size: 0,
-        name: '',
-        tags: [],*/
-      },
-      supportedFileTypes,
-      overrideExtensionId,
-      openInEditMode,
-    );
   }
 
   const context = useMemo(() => {

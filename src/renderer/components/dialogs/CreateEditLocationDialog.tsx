@@ -183,6 +183,9 @@ function CreateEditLocationDialog(props: Props) {
   const [workSpaceId, setWorkSpaceId] = useState<string>(
     selectedLocation ? selectedLocation.workSpaceId || '' : '',
   );
+  const [description, setDescription] = useState<string>(
+    selectedLocation?.description || '',
+  );
   // folder watching was removed, the stored flag is only carried over on save
   const watchForChanges = selectedLocation
     ? selectedLocation.watchForChanges
@@ -432,6 +435,7 @@ function CreateEditLocationDialog(props: Props) {
         loc = {
           uuid: selectedLocation ? selectedLocation.uuid : newuuid,
           workSpaceId,
+          description,
           type,
           name,
           path,
@@ -452,6 +456,7 @@ function CreateEditLocationDialog(props: Props) {
         loc = {
           uuid: selectedLocation ? selectedLocation.uuid : newuuid,
           workSpaceId,
+          description,
           type,
           authType,
           name,
@@ -475,6 +480,7 @@ function CreateEditLocationDialog(props: Props) {
         loc = {
           uuid: selectedLocation ? selectedLocation.uuid : newuuid,
           workSpaceId,
+          description,
           type,
           name: storeName,
           path: storePath,
@@ -730,6 +736,36 @@ function CreateEditLocationDialog(props: Props) {
                 }
                 onOpenNewWorkspace={() =>
                   workSpacesContext.openNewWorkspaceDialog()
+                }
+              />
+              <TsTextField
+                name="description"
+                data-tid="locationDescriptionTID"
+                disabled={!Pro}
+                multiline
+                minRows={3}
+                maxRows={10}
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                // without it the context menu offers no Paste
+                updateValue={Pro ? setDescription : undefined}
+                retrieveValue={() => description}
+                // plain Enter adds a line break instead of confirming the dialog
+                onKeyDown={(event) => {
+                  if (
+                    event.key === 'Enter' &&
+                    !event.ctrlKey &&
+                    !event.metaKey
+                  ) {
+                    event.stopPropagation();
+                  }
+                }}
+                label={
+                  <>
+                    {t('core:locationDescription')}
+                    <InfoIcon tooltip={t('core:locationDescriptionHelp')} />
+                    <ProLabel />
+                  </>
                 }
               />
               <FormControlLabel

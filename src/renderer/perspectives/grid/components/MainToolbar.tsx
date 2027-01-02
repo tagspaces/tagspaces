@@ -30,6 +30,7 @@ import {
   PerspectiveSettingsIcon,
   SelectedIcon,
   ShareIcon,
+  OrganizeFilesIcon,
   SortingIcon,
   TagIcon,
   UnSelectedIcon,
@@ -39,6 +40,7 @@ import ZoomComponent from '-/components/ZoomComponent';
 import { useAiGenerationDialogContext } from '-/components/dialogs/hooks/useAiGenerationDialogContext';
 import { useDeleteMultipleEntriesDialogContext } from '-/components/dialogs/hooks/useDeleteMultipleEntriesDialogContext';
 import { useMenuContext } from '-/components/dialogs/hooks/useMenuContext';
+import { useOrganizeFilesDialogContext } from '-/components/dialogs/hooks/useOrganizeFilesDialogContext';
 import { TabNames } from '-/hooks/EntryPropsTabsContextProvider';
 import { useCurrentLocationContext } from '-/hooks/useCurrentLocationContext';
 import { useDirectoryContentContext } from '-/hooks/useDirectoryContentContext';
@@ -80,6 +82,7 @@ function MainToolbar(props: Props) {
   const { showNotification } = useNotificationContext();
   const { haveLocalSetting } = usePerspectiveSettingsContext();
   const { openAiGenerationDialog } = useAiGenerationDialogContext();
+  const { openOrganizeFilesDialog } = useOrganizeFilesDialogContext();
   const { nativeDragModeEnabled, setNativeDragModeEnabled } =
     useSortedDirContext();
 
@@ -258,6 +261,18 @@ function MainToolbar(props: Props) {
           )}
         <Divider flexItem orientation="vertical" sx={{ mx: 0.5, my: 1 }} />
       </Box>
+      {/* outside the selection group: without a selection it takes all files */}
+      {!currentLocation?.isReadOnly && (Pro || !hideProFeatures) && (
+        <TsToolbarButton
+          tooltip={t('core:organizeFilesWithAi')}
+          title={t('core:organize')}
+          aria-label={t('core:organizeFilesWithAi')}
+          data-tid={prefixDataTID + 'PerspectiveOrganizeFilesTID'}
+          onClick={openOrganizeFilesDialog}
+        >
+          <OrganizeFilesIcon />
+        </TsToolbarButton>
+      )}
       <Box sx={{ display: 'flex' }}>
         <ZoomComponent preview={false} />
         <Divider flexItem orientation="vertical" sx={{ mx: 0.5, my: 1 }} />

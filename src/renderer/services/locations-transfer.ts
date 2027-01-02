@@ -88,6 +88,9 @@ export function prepareLocationForExport(
   if (location.maxIndexAge) {
     preparedLocation.maxIndexAge = location.maxIndexAge;
   }
+  if (location.description) {
+    preparedLocation.description = location.description;
+  }
   if (location.autoOpenedFilename) {
     preparedLocation.autoOpenedFilename = location.autoOpenedFilename;
   }

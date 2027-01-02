@@ -27,7 +27,8 @@ export type ChatMode =
   | 'helpful'
   | 'rephrase'
   | 'description'
-  | 'tags';
+  | 'tags'
+  | 'organize';
 
 export type AIProvider = {
   id: string;

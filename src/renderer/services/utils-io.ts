@@ -1489,6 +1489,7 @@ export function toTsLocation(location: CommonLocation): TS.S3Location {
 
   // Add optional fields efficiently - only if they have values
   const optionalFields: Array<keyof CommonLocation> = [
+    'description',
     'workSpaceId',
     'authType',
     'username',

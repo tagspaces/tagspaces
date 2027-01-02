@@ -38,6 +38,7 @@ import { ProTeaserDialogContextProvider } from '-/components/dialogs/hooks/ProTe
 import { ProgressDialogContextProvider } from '-/components/dialogs/hooks/ProgressDialogContextProvider';
 import { ResolveConflictContextProvider } from '-/components/dialogs/hooks/ResolveConflictContextProvider';
 import { SettingsDialogContextProvider } from '-/components/dialogs/hooks/SettingsDialogContextProvider';
+import { OrganizeFilesDialogContextProvider } from '-/components/dialogs/hooks/OrganizeFilesDialogContextProvider';
 import { ThirdPartyLibsDialogContextProvider } from '-/components/dialogs/hooks/ThirdPartyLibsDialogContextProvider';
 import React from 'react';
 
@@ -88,6 +89,7 @@ const providers = [
   LinkDialogContextProvider,
   MobileTeaserDialogContextProvider,
   AiGenerationDialogContextProvider,
+  OrganizeFilesDialogContextProvider,
   ResolveConflictContextProvider,
   DownloadUrlContextProvider,
   MenuContextProvider,

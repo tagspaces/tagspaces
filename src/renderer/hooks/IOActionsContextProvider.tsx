@@ -36,6 +36,7 @@ import {
   getWarningOpeningFilesExternally,
   isRevisionsEnabled,
 } from '-/reducers/settings';
+import { moveFilesMeta } from '-/services/moveMeta';
 import {
   generateImageThumbnail,
   generateThumbnailPromise,
@@ -62,6 +63,7 @@ import {
   type DownloadFolder,
 } from '-/utils/cloudDownload';
 import { base64ToUint8Array } from '-/utils/dom';
+import { getMoveResults } from '-/utils/moveResults';
 import {
   renameColumn,
   toggleColumn,
@@ -86,7 +88,6 @@ import {
   extractTags,
   generateFileName,
   getBackupDir,
-  getBackupFileDir,
   getBackupFileLocation,
   getBackupFolderLocation,
   getBgndFileLocationForDirectory,
@@ -782,120 +783,41 @@ export const IOActionsContextProvider = ({
         extractFileName(path, location.getDirSeparator()),
     ]);
     return moveFilesPromise(moveJobs, location!.uuid, onProgress, false, force)
-      .then(async (moveArray) => {
-        if (moveArray !== undefined && moveArray.length > 0) {
+      .then(async (results) => {
+        const { moved, error } = getMoveResults(moveJobs, results);
+        if (moved.length > 0 || error) {
           setSelectedEntries([]);
-          const moveError = moveArray.find((err) => err instanceof Error);
-          if (!moveError) {
-            showNotification(t('core:filesMovedSuccessful'));
-            const moveMetaJobs = [];
-            moveJobs.map((job) => {
-              // Move revisions
-              location
-                .loadFileMetaDataPromise(job[0])
-                .then((fsEntryMeta: TS.FileSystemEntryMeta) => {
-                  if (fsEntryMeta.id) {
-                    const backupDir = getBackupFileDir(
-                      job[0],
-                      fsEntryMeta.id,
-                      location.getDirSeparator(),
-                    );
-                    const newBackupDir = getBackupFileDir(
-                      job[1],
-                      fsEntryMeta.id,
-                      location.getDirSeparator(),
-                    );
-                    return moveDirectoryPromise(
-                      { path: backupDir },
-                      newBackupDir,
-                    )
-                      .then(() => {
-                        console.log(
-                          'Moving revisions successful from ' +
-                            backupDir +
-                            ' to ' +
-                            newBackupDir,
-                        );
-                        return true;
-                      })
-                      .catch((err) => {
-                        console.log('Moving revisions failed ', err);
-                      });
-                  }
-                })
-                .catch((err) => {
-                  console.log('loadFileMetaDataPromise', err);
-                });
-
-              // move meta
-              moveMetaJobs.push([
-                getMetaFileLocationForFile(job[0], location.getDirSeparator()),
-                getMetaFileLocationForFile(job[1], location.getDirSeparator()),
-              ]);
-              // move thumb
-              moveMetaJobs.push([
-                getThumbFileLocationForFile(
-                  job[0],
-                  location.getDirSeparator(),
-                  false,
-                ),
-                getThumbFileLocationForFile(
-                  job[1],
-                  location.getDirSeparator(),
-                  false,
-                ),
-              ]);
-              // move pdf.txt
-              moveMetaJobs.push([
-                getMetaContentFileLocation(
-                  job[0],
-                  currentLocation?.getDirSeparator(),
-                ),
-                getMetaContentFileLocation(
-                  job[1],
-                  currentLocation?.getDirSeparator(),
-                ),
-              ]);
+          // the sidecar files follow exactly the files which were moved
+          if (moved.length > 0) {
+            if (!error) {
+              showNotification(t('core:filesMovedSuccessful'));
+            }
+            const metaError = await moveFilesMeta(moved, location, {
+              moveFilesPromise,
+              moveDirectoryPromise,
+            });
+            if (metaError) {
+              console.log('Not all metadata was moved ', metaError);
+              showNotification(
+                t('core:movingMetadataFailed') + ': ' + metaError.message,
+                'error',
+                true,
+              );
+            }
+            if (reflect) {
+              try {
+                await reflectMoveFiles(moved);
+              } catch (err) {
+                // the files are moved nevertheless
+                console.log('Reflecting the moved files failed ', err);
+              }
+            }
+            if (!error) {
               return true;
-            });
-            // Most files have no sidecar/thumb/pdf-text. Filter to only
-            // existing ones so we don't fan out thousands of guaranteed-to-fail
-            // IPC invokes — see the symmetric prefilter in copyFiles.
-            const sourceMetaPaths = moveMetaJobs.map((j) => j[0]);
-            const existenceResults = await runConcurrent(
-              sourceMetaPaths,
-              (p) =>
-                location
-                  .checkFileExist(p)
-                  .then((exists) => Boolean(exists))
-                  .catch(() => false),
-              16,
-            );
-            const existingMoveMetaJobs = moveMetaJobs.filter((_, i) => {
-              const r = existenceResults[i];
-              return r && r.status === 'fulfilled' && r.value === true;
-            });
-            return moveFilesPromise(
-              existingMoveMetaJobs,
-              location.uuid,
-              undefined,
-              false,
-              true,
-            )
-              .then(() => {
-                console.log('Moving meta and thumbs successful');
-                return reflect && reflectMoveFiles(moveJobs);
-              })
-              .catch((err) => {
-                console.log('At least one meta or thumb was not moved ', err);
-                return reflect && reflectMoveFiles(moveJobs);
-              });
-          } else {
-            showNotification(
-              t('core:movingFilesFailed') + ' ' + moveError.message,
-            );
-            return false;
+            }
           }
+          showNotification(t('core:movingFilesFailed') + ' ' + error.message);
+          return false;
         } else {
           showNotification(t('core:movingFilesFailed'));
           return false;

@@ -82,6 +82,9 @@ type LocationIndexContextData = {
   indexingProgress: { count: number; folder: string } | undefined;
   getIndex: () => TS.FileSystemEntry[] | undefined;
   getLastIndex: (locationId: string) => Promise<TS.FileSystemEntry[]>;
+  loadLocationIndex: (
+    locationId: string,
+  ) => Promise<TS.FileSystemEntry[] | undefined>;
   cancelDirectoryIndexing: (locationId: string) => void;
   createLocationIndex: (
     location: CommonLocation,
@@ -118,6 +121,7 @@ export const LocationIndexContext = createContext<LocationIndexContextData>({
   indexingProgress: undefined,
   getIndex: () => undefined,
   getLastIndex: undefined,
+  loadLocationIndex: () => Promise.resolve(undefined),
   cancelDirectoryIndexing: undefined,
   createLocationIndex: () => Promise.resolve(false),
   createLocationsIndexes: () => Promise.resolve(false),
@@ -261,6 +265,7 @@ export const LocationIndexContextProvider = ({
           actions
             .filter((a) => a.oldEntryPath && a.entry)
             .map((a) => ({ oldPath: a.oldEntryPath, entry: a.entry })),
+          currentLocation?.path,
         );
         if (next) setIndex(next, currentLocation);
         return;
@@ -338,6 +343,24 @@ export const LocationIndexContextProvider = ({
     return Promise.resolve(index.current !== undefined);
   }
 
+  /**
+   * The index file of any location, without loading it as the current index or
+   * creating it. undefined if there is no usable one.
+   */
+  async function loadLocationIndex(
+    locationId: string,
+  ): Promise<TS.FileSystemEntry[] | undefined> {
+    try {
+      const location = findLocation(locationId);
+      if (!location) return undefined;
+      const locationPath = await getLocationPath(location);
+      return await loadIndexFromDisk(locationPath, location.uuid);
+    } catch (e) {
+      console.log('cannot load the index of ' + locationId, e);
+      return undefined;
+    }
+  }
+
   async function getLastIndex(
     locationId: string,
   ): Promise<TS.FileSystemEntry[]> {
@@ -381,7 +404,12 @@ export const LocationIndexContextProvider = ({
   }
 
   function reflectUpdateEntry(path: string, newEntry: TS.FileSystemEntry) {
-    const next = applyUpdateToIndex(index.current, path, newEntry);
+    const next = applyUpdateToIndex(
+      index.current,
+      path,
+      newEntry,
+      currentLocation?.path,
+    );
     if (next) setIndex(next, currentLocation);
   }
 
@@ -1393,6 +1421,7 @@ export const LocationIndexContextProvider = ({
     setIndex,
     getIndex,
     getLastIndex,
+    loadLocationIndex,
     reflectUpdateSidecarMeta,
     findLinks,
     checkIndexExist,

@@ -17,13 +17,13 @@ const provider = {
 
 test.describe('getThinkOption', () => {
   test('disables thinking for generated content by default', () => {
-    ['tags', 'description', 'summary'].forEach((mode) => {
+    ['tags', 'description', 'summary', 'organize'].forEach((mode) => {
       expect(getThinkOption(provider, mode)).toEqual({ think: false });
     });
   });
 
   test('never sends think: true, models without thinking reject it', () => {
-    ['tags', 'description', 'summary'].forEach((mode) => {
+    ['tags', 'description', 'summary', 'organize'].forEach((mode) => {
       expect(getThinkOption({ ...provider, thinking: true }, mode)).toEqual({});
     });
   });

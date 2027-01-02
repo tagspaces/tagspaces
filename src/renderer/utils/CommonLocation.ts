@@ -63,6 +63,7 @@ export class CommonLocation implements TS.Location {
   newuuid?: string;
   name: string;
   workSpaceId?: string;
+  description?: string;
   type: string; // 0 - local; 1 - S3; 2 - amplify; 3 - webdav
   authType?: string; // none,password,digest,token
   username?: string;
@@ -100,6 +101,7 @@ export class CommonLocation implements TS.Location {
   constructor(location: TS.Location) {
     this.uuid = location.uuid;
     this.workSpaceId = location.workSpaceId;
+    this.description = location.description;
     this.newuuid = location.newuuid;
     this.name = location.name;
     this.type = location.type; // 0 - local; 1 - S3; 2 - amplify; 3 - webdav
@@ -151,6 +153,7 @@ export class CommonLocation implements TS.Location {
     let isEqual =
       this.uuid === location.uuid &&
       this.name === location.name &&
+      this.description === location.description &&
       this.type === location.type && // 0 - local  && 1 - S3  && 2 - amplify  && 3 - webdav
       this.authType === location.authType && // none,password,digest,token
       this.username === location.username &&

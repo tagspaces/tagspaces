@@ -370,3 +370,122 @@ describe('applyMetaToIndex', () => {
     expect(applyMetaToIndex(undefined, '/a.txt', {})).toBeNull();
   });
 });
+
+describe('moves out of and into the location', () => {
+  // [name, path of the location, prefix of the index, moved form, outside]
+  const cases = [
+    ['local', '/u/Downloads', '/u/Downloads/', '/u/Downloads/', '/u/Docs/'],
+    ['trailing slash', '/u/Docs/', '/u/Docs/', '/u/Docs/', '/u/Docs-old/'],
+    ['Windows', 'C:\\Docs', 'C:\\Docs\\', 'C:\\Docs\\', 'C:\\Docs2\\'],
+    ['Windows, other slashes', 'C:/Docs', 'C:\\Docs\\', 'C:\\Docs\\', 'D:\\Docs\\'],
+    ['S3', 'my-folder/', '/my-folder/', 'my-folder/', 'other/'],
+    ['S3 with slash', '/my-folder', '/my-folder/', '/my-folder/', '/my-folder2/'],
+  ];
+  const outsideCases = cases.map(([name, root, inIndex, inside, outside]) => ({
+    name,
+    root,
+    index: [entry(inIndex + 'a.txt'), entry(inIndex + 'b.txt')],
+    inside,
+    outside,
+  }));
+
+  outsideCases.forEach(({ name, root, index, inside, outside }) => {
+    test(`a file moved out is removed: ${name}`, () => {
+      const oldPath = inside + 'a.txt';
+      const moved = entry(outside + 'a.txt');
+      expect(applyUpdateToIndex(index, oldPath, moved, root)).toEqual([
+        index[1],
+      ]);
+      expect(
+        applyBulkUpdateToIndex(index, [{ oldPath, entry: moved }], root),
+      ).toEqual([index[1]]);
+    });
+
+    test(`a file moved back is added: ${name}`, () => {
+      const oldPath = outside + 'a.txt';
+      const back = entry(inside + 'a.txt');
+      const rest = [index[1]];
+      const single = applyUpdateToIndex(rest, oldPath, back, root);
+      expect(single).toHaveLength(2);
+      expect(single[0]).toBe(index[1]);
+      // as for new files, on S3 in the form of the index
+      expect(single).toEqual(applyCreateToIndex(rest, back));
+      expect(
+        applyBulkUpdateToIndex(rest, [{ oldPath, entry: back }], root),
+      ).toEqual(single);
+    });
+
+    test(`a move inside is as without the root: ${name}`, () => {
+      const oldPath = inside + 'a.txt';
+      const moved = entry(inside + 'sub/a.txt');
+      const updates = [{ oldPath, entry: moved }];
+      const expected = applyUpdateToIndex(index, oldPath, moved);
+      expect(expected).toHaveLength(2);
+      expect(applyUpdateToIndex(index, oldPath, moved, root)).toEqual(expected);
+      expect(applyBulkUpdateToIndex(index, updates, root)).toEqual(expected);
+    });
+  });
+
+  ['', '/', undefined].forEach((root) => {
+    test(`everything is inside the root '${root}'`, () => {
+      const index = [entry('/a.txt'), entry('/b.txt')];
+      const moved = entry('dir/a.txt');
+      const expected = [entry('/dir/a.txt'), entry('/b.txt')];
+      expect(applyUpdateToIndex(index, 'a.txt', moved, root)).toEqual(expected);
+      expect(
+        applyBulkUpdateToIndex(index, [{ oldPath: 'a.txt', entry: moved }], root),
+      ).toEqual(expected);
+      expect(applyUpdateToIndex(index, 'x.txt', moved, root)).toBeNull();
+    });
+  });
+
+  // the path of a location can be relative, the entries have the resolved one
+  test('a relative location path removes and adds nothing', () => {
+    const index = [entry('/app/docs/a.txt')];
+    const renamed = entry('/app/docs/b.txt');
+    expect(
+      applyUpdateToIndex(index, '/app/docs/a.txt', renamed, './docs'),
+    ).toEqual([renamed]);
+    expect(
+      applyUpdateToIndex(index, '/app/x.txt', renamed, './docs'),
+    ).toBeNull();
+  });
+
+  // actions which come in quick succession are handled as one batch
+  test('out and back in one batch', () => {
+    const index = [entry('/u/a.txt'), entry('/u/b.txt')];
+    const out = { oldPath: '/u/a.txt', entry: entry('/x/a.txt') };
+    const back = { oldPath: '/x/a.txt', entry: entry('/u/a.txt') };
+    const bulk = (current, ...updates) =>
+      applyBulkUpdateToIndex(current, updates, '/u');
+    expect(bulk(index, out, back)).toEqual([index[1], index[0]]);
+    expect(bulk(index, out, back, out)).toEqual([index[1]]);
+    expect(bulk([index[1]], back, out)).toBeNull();
+    expect(
+      bulk([index[1]], back, {
+        oldPath: '/u/a.txt',
+        entry: entry('/u/c.txt'),
+      }),
+    ).toEqual([index[1], entry('/u/c.txt')]);
+  });
+
+  // saving a file sends an update without the old path
+  test('an update without an old path adds nothing', () => {
+    const index = [entry('/u/a.txt')];
+    const saved = entry('/u/ignored.txt');
+    [undefined, ''].forEach((oldPath) => {
+      expect(applyUpdateToIndex(index, oldPath, saved, '/u')).toBeNull();
+      expect(
+        applyBulkUpdateToIndex(index, [{ oldPath, entry: saved }], '/u'),
+      ).toBeNull();
+    });
+  });
+
+  test('revisions moved into the location are not added', () => {
+    const index = [entry('/u/a.txt')];
+    const revisions = entry('/u/.ts/id1');
+    expect(
+      applyUpdateToIndex(index, '/other/.ts/id1', revisions, '/u'),
+    ).toBeNull();
+  });
+});

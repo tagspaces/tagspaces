@@ -25,6 +25,7 @@ import { useOpenedEntryContext } from '-/hooks/useOpenedEntryContext';
 import { isDesktopMode } from '-/reducers/settings';
 import { suspendContainingBlocks } from '-/utils/cssContainment';
 import useEventListener from '-/utils/useEventListener';
+import { TS } from '-/tagspaces.namespace';
 import { Box } from '@mui/material';
 import { rgbToHex, useTheme } from '@mui/material/styles';
 import { getUuid } from '@tagspaces/tagspaces-common/utils-io';
@@ -44,18 +45,23 @@ interface Props {
   fileViewerContainer: MutableRefObject<HTMLDivElement>;
   handleMessage: (obj: any) => void;
   height?: string;
+  /** Previews this entry instead of the one opened in the main window */
+  entry?: TS.OpenedEntry;
 }
 
 function FileView(props: Props) {
   const { i18n } = useTranslation();
   const theme = useTheme();
   const desktopMode = useSelector(isDesktopMode);
-  const { openedEntry } = useOpenedEntryContext();
-  const { isEditMode } = useFilePropertiesContext();
+  const { openedEntry: mainEntry } = useOpenedEntryContext();
+  const { isEditMode: isMainEditMode } = useFilePropertiesContext();
   const { setFullscreen, isFullscreen, toggleFullScreen } =
     useFullScreenContext();
   const { searchQuery, isSearchMode } = useDirectoryContentContext();
-  const { fileViewer, fileViewerContainer, height, handleMessage } = props;
+  const { fileViewer, fileViewerContainer, height, handleMessage, entry } =
+    props;
+  const openedEntry = entry ?? mainEntry;
+  const isEditMode = !entry && isMainEditMode;
   const eventID = useRef<string>(getUuid());
   // The colors are part of the iframe url. They are held while editing, since
   // a new url reloads the editor and the unsaved changes would be lost.
@@ -66,7 +72,9 @@ function FileView(props: Props) {
   const palette = viewerPalette.current;
 
   useEffect(() => {
-    if (AppConfig.isElectron) {
+    // a preview leaves the listeners alone, removing them would hit the main view
+    const handlesPlayPause = AppConfig.isElectron && !entry;
+    if (handlesPlayPause) {
       window.electronIO.ipcRenderer.on('play-pause', () => {
         // @ts-ignore
         fileViewer?.current?.contentWindow?.togglePlay();
@@ -90,7 +98,7 @@ function FileView(props: Props) {
     }
 
     return () => {
-      if (AppConfig.isElectron && window.electronIO?.ipcRenderer) {
+      if (handlesPlayPause && window.electronIO?.ipcRenderer) {
         window.electronIO.ipcRenderer.removeAllListeners('play-pause');
       }
       if (useFscreen) {
@@ -170,7 +178,7 @@ function FileView(props: Props) {
 
       const event = eventID.current ? '&eventID=' + eventID.current : '';
       const extQuery =
-        searchQuery.textQuery && isSearchMode
+        !entry && searchQuery.textQuery && isSearchMode
           ? '&query=' + encodeURIComponent(searchQuery.textQuery)
           : '';
       const locale = '&locale=' + i18n.language;
@@ -305,6 +313,7 @@ function FileView(props: Props) {
         src={fileOpenerURL}
         sandbox="allow-same-origin allow-scripts allow-modals allow-downloads"
         id={'FileViewer' + eventID.current}
+        data-preview={entry ? true : undefined}
       />
     </Box>
   );

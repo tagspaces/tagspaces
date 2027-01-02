@@ -20,6 +20,11 @@ test.describe('toBase64Image', () => {
     expect(toBase64Image(new Uint8Array([72, 73]))).toBe('SEk=');
   });
 
+  test('encodes an ArrayBuffer, which Capacitor returns for a file', () => {
+    expect(toBase64Image(new Uint8Array([72, 73]).buffer)).toBe('SEk=');
+    expect(toBase64Image(new ArrayBuffer(0))).toBeUndefined();
+  });
+
   test('round-trips arbitrary bytes via atob', () => {
     const bytes = new Uint8Array([0, 1, 2, 127, 128, 200, 254, 255]);
     const decoded = atob(toBase64Image(bytes));

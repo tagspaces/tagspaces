@@ -204,18 +204,26 @@ export function generateThumbnailPromise(
   return generateDefaultThumbnail();
 }
 
+/** @param maxChars no more pages are read when the text is that long */
 export async function extractPDFcontent(
   arrayBuffer: ArrayBuffer,
+  maxChars = Infinity,
 ): Promise<string> {
   let extractedText = '';
   if (arrayBuffer) {
+    let loadingTask: any = null;
     try {
-      const pdfDocument = await getDocument({
+      loadingTask = getDocument({
         data: arrayBuffer,
         wasmUrl: pdfWasmUrl,
         isEvalSupported: false,
-      }).promise;
-      for (let i = 1; i <= pdfDocument.numPages; i++) {
+      });
+      const pdfDocument = await loadingTask.promise;
+      for (
+        let i = 1;
+        i <= pdfDocument.numPages && extractedText.length < maxChars;
+        i++
+      ) {
         const page = await pdfDocument.getPage(i);
         const textContent = await page.getTextContent();
         extractedText +=
@@ -224,6 +232,11 @@ export async function extractPDFcontent(
       extractedText += '\r\n';
     } catch (error) {
       console.log('Error extracting text from PDF:', error);
+    } finally {
+      // releases the worker and the memory used by PDF.js
+      loadingTask
+        ?.destroy()
+        .catch((error) => console.log('Error closing the PDF:', error));
     }
   }
   return extractedText;

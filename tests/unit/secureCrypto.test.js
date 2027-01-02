@@ -49,16 +49,13 @@ describe('secure-crypto', () => {
   });
 
   test('legacy v1 (raw CryptoJS) still decrypts', async () => {
-    // Mirrors the old LocationsTransfer.exportLocations format.
-    const legacyPayload = JSON.stringify({
-      appName: 'TagSpaces',
-      appVersion: '6.0.0',
-      locations: [{ uuid: 'l1', name: 'L1', type: '1' }],
-    });
-    const legacyBlob = CryptoJS.AES.encrypt(
-      legacyPayload,
-      'oldpass',
-    ).toString();
+    // Recorded in the old LocationsTransfer.exportLocations format. Not created
+    // here, as v1 has no authentication: with a random salt the wrong password
+    // sometimes gives a few random characters instead of undefined.
+    const legacyBlob =
+      'U2FsdGVkX18zCLnjOIjGcY9QPXJ/DcIWMOqBICZH9RoY4v+jLckTIEHyRhtNidRw' +
+      'LinVmLHVVVvuQOfF2SXPCYjvXqvGDOsIDMrUt64Bg4ngyCOz+1ZWtosT0vcnmll4' +
+      'Xh/56//abkKOVxwUEpc3+g==';
     const out = await decryptString(legacyBlob, 'oldpass');
     expect(JSON.parse(out).locations[0].uuid).toBe('l1');
     const bad = await decryptString(legacyBlob, 'nope');

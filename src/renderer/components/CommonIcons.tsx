@@ -263,6 +263,7 @@ export const ImportIcon = (props) => (
 );
 
 export { default as SortingIcon } from '@mui/icons-material/SwapVerticalCircleOutlined';
+export { default as OrganizeFilesIcon } from '@mui/icons-material/DriveFileMoveOutlined';
 
 export { default as ShareIcon } from '@mui/icons-material/Share';
 

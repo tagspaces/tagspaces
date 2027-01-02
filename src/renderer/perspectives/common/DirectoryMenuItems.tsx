@@ -14,6 +14,7 @@ import {
   PictureIcon,
   ReloadIcon,
   RenameIcon,
+  OrganizeFilesIcon,
   TagIcon,
 } from '-/components/CommonIcons';
 import { ProLabel } from '-/components/HelperComponents';
@@ -68,6 +69,7 @@ export function getDirectoryMenuItems(
   changeFolderBackground?: () => void,
   uploadFolder?: () => void,
   downloadFolder?: () => void,
+  organizeFiles?: () => void,
 ) {
   const keyBindings = useSelector(getKeyBindingObject);
   const devMode: boolean = useSelector(isDevMode);
@@ -404,6 +406,31 @@ export function getDirectoryMenuItems(
           primary={
             <>
               {t('core:extractTags')}
+              {!Pro && <ProLabel />}
+            </>
+          }
+        />
+      </MenuItem>,
+    );
+  }
+
+  if (organizeFiles && !isReadOnlyMode && (Pro || !hideProFeatures)) {
+    menuItems.push(
+      <MenuItem
+        key="organizeFilesWithAi"
+        data-tid="organizeFilesWithAiTID"
+        onClick={() => {
+          onClose();
+          organizeFiles();
+        }}
+      >
+        <ListItemIcon>
+          <OrganizeFilesIcon />
+        </ListItemIcon>
+        <ListItemText
+          primary={
+            <>
+              {t('core:organizeFilesWithAi')}
               {!Pro && <ProLabel />}
             </>
           }

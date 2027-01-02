@@ -17,134 +17,250 @@
  */
 
 import AppConfig from '-/AppConfig';
+import { NavigateBeforeIcon, NavigateNextIcon } from '-/components/CommonIcons';
 import DraggablePaper from '-/components/DraggablePaper';
 import FileView from '-/components/FileView';
+import TsButton from '-/components/TsButton';
+import TsIconButton from '-/components/TsIconButton';
+import TsDialogActions from '-/components/dialogs/components/TsDialogActions';
 import TsDialogTitle from '-/components/dialogs/components/TsDialogTitle';
 import { useCurrentLocationContext } from '-/hooks/useCurrentLocationContext';
-import { useFilePropertiesContext } from '-/hooks/useFilePropertiesContext';
+import { useDirectoryContentContext } from '-/hooks/useDirectoryContentContext';
 import { useOpenedEntryContext } from '-/hooks/useOpenedEntryContext';
-import { getCurrentTheme, getSupportedFileTypes } from '-/reducers/settings';
-import { findExtensionPathForId } from '-/services/utils-io';
+import { getSupportedFileTypes } from '-/reducers/settings';
+import { addViewer, isFailedRead } from '-/services/fileViewer';
+import { findExtensionPathForId, openURLExternally } from '-/services/utils-io';
 import { TS } from '-/tagspaces.namespace';
-import { Typography } from '@mui/material';
+import { parseTsLink } from '-/utils/tsLink';
+import { Box, CircularProgress, Paper, Typography } from '@mui/material';
 import Dialog from '@mui/material/Dialog';
 import DialogContent from '@mui/material/DialogContent';
 import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { extractContainingDirectoryPath } from '@tagspaces/tagspaces-common/paths';
-import { MutableRefObject, useRef } from 'react';
+import { formatBytes } from '@tagspaces/tagspaces-common/misc';
+import {
+  cleanFrontDirSeparator,
+  extractContainingDirectoryPath,
+  extractFileName,
+} from '@tagspaces/tagspaces-common/paths';
+import { format } from 'date-fns';
+import {
+  MutableRefObject,
+  ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 
 interface Props {
   open: boolean;
   onClose: () => void;
   fsEntry: TS.FileSystemEntry;
+  /** Without both handlers there is no navigation */
+  onPrevious?: () => void;
+  onNext?: () => void;
+  footer?: ReactNode;
 }
 
+interface Preview {
+  key: string;
+  /** Missing if the file cannot be loaded */
+  entry?: TS.OpenedEntry;
+}
+
+/**
+ * Shows any file of a location, independent of the file opened in the main
+ * window. It only reads.
+ */
 function FilePreviewDialog(props: Props) {
-  const { open = false, onClose, fsEntry } = props;
+  const { open = false, onClose, fsEntry, onPrevious, onNext, footer } = props;
+  const { t } = useTranslation();
   const supportedFileTypes = useSelector(getSupportedFileTypes);
   const { findLocation } = useCurrentLocationContext();
+  const { getAllPropertiesPromise } = useDirectoryContentContext();
   const { openedEntry } = useOpenedEntryContext();
-  const { isEditMode } = useFilePropertiesContext();
   const theme = useTheme();
   const smallScreen = useMediaQuery(theme.breakpoints.down('md'));
-  const currentTheme = useSelector(getCurrentTheme);
   const fileViewer: MutableRefObject<HTMLIFrameElement> =
     useRef<HTMLIFrameElement>(null);
   const fileViewerContainer: MutableRefObject<HTMLDivElement> =
     useRef<HTMLDivElement>(null);
+  const [preview, setPreview] = useState<Preview>();
 
-  const openedFile: TS.OpenedEntry =
-    fsEntry && openedEntry
-      ? {
-          ...openedEntry,
-          ...(fsEntry.uuid && { uuid: fsEntry.uuid }),
-          path: fsEntry.path,
-          isFile: fsEntry.isFile,
+  // revision rows may not have a location
+  const locationID = fsEntry?.locationID ?? openedEntry?.locationID;
+  const key = fsEntry && locationID + ':' + fsEntry.path;
+  // the loaded preview may still be the one of the previous file
+  const current = preview?.key === key ? preview : undefined;
+  const entry = current?.entry;
+  const failed = current !== undefined && !entry;
+
+  useEffect(() => {
+    if (!open || !fsEntry) {
+      return undefined;
+    }
+    let cancelled = false;
+    loadEntry()
+      .catch((error) => {
+        console.log('Error previewing ' + fsEntry.path, error);
+        return undefined;
+      })
+      .then((loaded: TS.OpenedEntry) => {
+        if (!cancelled) {
+          setPreview({ key, entry: loaded });
         }
-      : undefined;
+      });
+    return () => {
+      cancelled = true;
+      setPreview(undefined);
+    };
+  }, [open, key]);
 
-  // Choosing the current json viewer as viewer of the meta revision file
-  if (fsEntry?.name?.endsWith(AppConfig.sidecarRevisionExtension)) {
-    const fileType: TS.FileTypes = supportedFileTypes.find(
-      (fileType) => fileType.viewer && fileType.type.toLowerCase() === 'json',
+  async function loadEntry(): Promise<TS.OpenedEntry> {
+    const location = findLocation(locationID);
+    const properties = await getAllPropertiesPromise(fsEntry.path, locationID);
+    if (!properties?.isFile) {
+      return undefined;
+    }
+    const loaded = addViewer(
+      properties,
+      supportedFileTypes,
+      location.getDirSeparator(),
     );
-    if (fileType) {
-      openedEntry.viewingExtensionId = fileType.viewer;
-      openedEntry.viewingExtensionPath = findExtensionPathForId(
-        fileType.viewer,
-        fileType.extensionExternalPath,
+    if (loaded.path.endsWith(AppConfig.sidecarRevisionExtension)) {
+      const jsonType = supportedFileTypes.find(
+        (fileType) => fileType.viewer && fileType.type.toLowerCase() === 'json',
+      );
+      if (jsonType) {
+        loaded.viewingExtensionId = jsonType.viewer;
+        loaded.viewingExtensionPath = findExtensionPathForId(
+          jsonType.viewer,
+          jsonType.extensionExternalPath,
+        );
+      }
+    }
+    if (location.haveObjectStoreSupport() || location.haveWebDavSupport()) {
+      loaded.url = await location.getURLforPathInt(
+        cleanFrontDirSeparator(loaded.path),
       );
     }
+    if (loaded.meta?.thumbPath) {
+      const thumbPath = await location.getThumbPath(
+        loaded.meta.thumbPath,
+        loaded.meta.lastUpdated,
+      );
+      loaded.meta = { ...loaded.meta, thumbPath };
+    }
+    return loaded;
+  }
+
+  function getFileDirectory(): string {
+    const separator = findLocation(locationID)?.getDirSeparator();
+    const fileDirectory = extractContainingDirectoryPath(entry.path, separator);
+    if (AppConfig.isWeb) {
+      const webDir = extractContainingDirectoryPath(
+        // eslint-disable-next-line no-restricted-globals
+        location.href,
+        separator,
+      );
+      return (webDir && webDir !== '/' ? webDir + '/' : '') + fileDirectory;
+    }
+    return fileDirectory;
+  }
+
+  /** Reads the previewed file and passes it to the viewer which asked for it */
+  function sendContent(
+    load: Promise<any>,
+    send: (viewerWindow: any, content: any) => void,
+  ) {
+    const viewerWindow = fileViewer.current?.contentWindow;
+    load
+      .then((content) => {
+        if (isFailedRead(content, entry.size)) {
+          throw new Error('no content');
+        }
+        // the viewer may show another file by now
+        if (fileViewer.current?.contentWindow === viewerWindow) {
+          send(viewerWindow, content);
+        }
+      })
+      .catch((error) => {
+        console.log('Error loading content of ' + entry.path, error);
+        setPreview((p) => (p?.key === key ? { key } : p));
+      });
   }
 
   const handleMessage = (data: any) => {
-    if (!openedFile || !openedFile.path) {
-      return;
-    }
+    const location = findLocation(locationID);
+    const readText = () =>
+      location.loadTextFilePromise(
+        entry.path,
+        data.preview ? data.preview : false,
+      );
+    const removeBOM = (content: string) => content.replace(/^\uFEFF/, '');
+    const setContent = (viewerWindow: any, content: any) =>
+      viewerWindow?.setContent?.(
+        content,
+        getFileDirectory(),
+        true, // read only
+        theme.palette.mode,
+      );
+
     switch (data.command) {
       case 'loadDefaultTextContent':
-        getFileContent(data.preview ? data.preview : false).then((content) => {
-          if (
-            fileViewer &&
-            fileViewer.current &&
-            fileViewer.current.contentWindow &&
-            // @ts-ignore
-            fileViewer?.current?.contentWindow?.setContent
-          ) {
-            let fileDirectory = extractContainingDirectoryPath(openedFile.path);
-            if (AppConfig.isWeb) {
-              const webDir = extractContainingDirectoryPath(
-                // eslint-disable-next-line no-restricted-globals
-                location.href,
-              );
-              fileDirectory =
-                (webDir && webDir !== '/' ? webDir + '/' : '') + fileDirectory;
-            }
-            // @ts-ignore call setContent from iframe
-            fileViewer.current.contentWindow.setContent(
-              content,
-              fileDirectory,
-              !isEditMode,
-              theme.palette.mode,
-            );
-          }
-        });
+        sendContent(readText(), (viewerWindow, content) =>
+          setContent(viewerWindow, removeBOM(content)),
+        );
+        break;
+      case 'loadDefaultBinaryContent':
+        sendContent(
+          location.getFileContentPromise(entry.path, 'arraybuffer'),
+          setContent,
+        );
         break;
       case 'parentLoadTextContent':
-        getFileContent(data.preview ? data.preview : false).then((content) => {
-          fileViewer?.current?.contentWindow?.postMessage(
+        sendContent(readText(), (viewerWindow, content) =>
+          viewerWindow?.postMessage(
             {
               action: 'fileContent',
-              content: content,
-              isEditMode: isEditMode,
+              content: removeBOM(content),
+              isEditMode: false,
             },
             '*',
-          );
-        });
+          ),
+        );
         break;
+      case 'openLinkExternally': {
+        // links to other files and folders would change the main window
+        const link = parseTsLink(
+          data.link,
+          window.location.origin + window.location.pathname,
+        );
+        if (link.kind === 'external') {
+          openURLExternally(link.decodedURI);
+        }
+        break;
+      }
     }
   };
-
-  function getFileContent(preview): Promise<string> {
-    const openLocation = findLocation(openedFile.locationID);
-
-    return openLocation
-      ?.loadTextFilePromise(openedFile.path, preview)
-      .then((content) => {
-        // Check and remove UTF-8 BOM
-        return content.startsWith('\uFEFF') ? content.slice(1) : content;
-      })
-      .catch((err) => {
-        console.log('Error loading text content ' + err);
-        return undefined;
-      });
-  }
 
   if (!fsEntry) {
     return null;
   }
+
+  const fileName =
+    fsEntry.name ||
+    extractFileName(fsEntry.path, findLocation(locationID)?.getDirSeparator());
+  const details = entry
+    ? [
+        formatBytes(entry.size),
+        entry.lmdt ? format(entry.lmdt, 'dd.MM.yyyy HH:mm:ss') : '',
+      ]
+        .filter(Boolean)
+        .join(', ')
+    : '';
 
   return (
     <Dialog
@@ -156,40 +272,94 @@ function FilePreviewDialog(props: Props) {
       maxWidth="md"
       fullScreen={smallScreen}
       aria-labelledby="draggable-dialog-title"
-      PaperComponent={DraggablePaper}
+      // the shortcuts of the main window, which listen on the document, must
+      // not act on its files while the preview is open
+      onKeyDown={(event) => event.stopPropagation()}
+      PaperComponent={smallScreen ? Paper : DraggablePaper}
       slotProps={{
         backdrop: { sx: { backgroundColor: 'transparent' } },
         paper: { sx: { width: '100%', height: '100%' } },
       }}
     >
       <TsDialogTitle
-        dialogTitle="Preview"
+        dialogTitle={fileName}
         closeButtonTestId="closeFilePreviewTID"
         onClose={onClose}
       />
       <DialogContent
         sx={{
+          display: 'flex',
+          flexDirection: 'column',
           overflowY: 'hidden',
           padding: '10px',
           flexGrow: 1,
         }}
         data-tid="filePreviewTID"
       >
-        <Typography
-          variant="body2"
-          gutterBottom
-          sx={{ wordBreak: 'break-all', marginLeft: '15px' }}
+        <Box sx={{ marginLeft: '15px', marginBottom: '5px' }}>
+          <Typography variant="body2">{details}</Typography>
+          <Typography variant="body2" sx={{ wordBreak: 'break-all' }}>
+            {fsEntry.path}
+          </Typography>
+        </Box>
+        <Box
+          sx={{
+            flex: 1,
+            minHeight: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
         >
-          {fsEntry.path}
-        </Typography>
-        <FileView
-          key="FileViewPreviewID"
-          fileViewer={fileViewer}
-          fileViewerContainer={fileViewerContainer}
-          handleMessage={handleMessage}
-          height="calc(100% - 20px)"
-        />
+          {entry ? (
+            <FileView
+              // a new viewer for every file, changing the address of an iframe
+              // would add to the history
+              key={key}
+              entry={entry}
+              fileViewer={fileViewer}
+              fileViewerContainer={fileViewerContainer}
+              handleMessage={handleMessage}
+              height="100%"
+            />
+          ) : failed ? (
+            <Typography data-tid="filePreviewFailedTID">
+              {t('core:filePreviewFailed')}
+            </Typography>
+          ) : (
+            <CircularProgress />
+          )}
+        </Box>
       </DialogContent>
+      <TsDialogActions>
+        {(onPrevious || onNext) && (
+          <>
+            <TsIconButton
+              tooltip={t('core:previous')}
+              aria-label={t('core:previous')}
+              disabled={!onPrevious}
+              onClick={onPrevious}
+              data-tid="previewPreviousTID"
+            >
+              <NavigateBeforeIcon />
+            </TsIconButton>
+            <TsIconButton
+              tooltip={t('core:next')}
+              aria-label={t('core:next')}
+              disabled={!onNext}
+              onClick={onNext}
+              data-tid="previewNextTID"
+            >
+              <NavigateNextIcon />
+            </TsIconButton>
+          </>
+        )}
+        <Box sx={{ flex: 1 }} />
+        {footer}
+        <TsButton onClick={onClose} data-tid="closeFilePreviewActionTID">
+          {t('core:closeButton')}
+        </TsButton>
+      </TsDialogActions>
     </Dialog>
   );
 }

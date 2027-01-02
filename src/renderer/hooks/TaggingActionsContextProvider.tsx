@@ -53,6 +53,7 @@ import {
   loadEntryMeta,
   loadStoredMeta,
 } from '-/utils/storedMeta';
+import { getTaggedPath } from '-/utils/taggedPath';
 import {
   formatDateTime4Tag,
   immutablySwapItems,
@@ -230,7 +231,7 @@ export const TaggingActionsContextProvider = ({
   const tagBackgroundColor: string = useSelector(getTagColor);
   const tagTextColor: string = useSelector(getTagTextColor);
   const tagDelimiter: string = useSelector(getTagDelimiter);
-  const prefixTagContainer: boolean = useSelector(getPrefixTagContainer);
+  const prefixTagContainer: string = useSelector(getPrefixTagContainer);
   //const locations: CommonLocation[] = useSelector(getLocations);
   const saveTagInLocation: boolean = useSelector(getSaveTagInLocation);
   const filenameTagPlacedAtEnd = useSelector(getFileNameTagPlace);
@@ -257,39 +258,14 @@ export const TaggingActionsContextProvider = ({
   }
 
   function addTagsToFilePath(path: string, tags: string[]) {
-    if (tags && tags.length > 0) {
-      const dirSeparator = currentLocation
+    return getTaggedPath(path, tags, {
+      dirSeparator: currentLocation
         ? currentLocation.getDirSeparator()
-        : AppConfig.dirSeparator;
-      const extractedTags: string[] = extractTags(
-        path,
-        tagDelimiter,
-        dirSeparator,
-      );
-      const uniqueTags = tags.filter(
-        (tag) => !extractedTags.some((tagName) => tagName === tag),
-      );
-      const fileName = extractFileName(path, dirSeparator);
-      const containingDirectoryPath = extractContainingDirectoryPath(
-        path,
-        dirSeparator,
-      );
-
-      return (
-        (containingDirectoryPath && containingDirectoryPath !== dirSeparator
-          ? containingDirectoryPath + dirSeparator
-          : '') +
-        generateFileName(
-          fileName,
-          [...extractedTags, ...uniqueTags],
-          tagDelimiter,
-          currentLocation?.getDirSeparator(),
-          prefixTagContainer,
-          filenameTagPlacedAtEnd,
-        )
-      );
-    }
-    return path;
+        : AppConfig.dirSeparator,
+      tagDelimiter,
+      prefixTagContainer,
+      filenameTagPlacedAtEnd,
+    });
   }
 
   function addTags(

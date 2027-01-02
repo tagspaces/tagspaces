@@ -171,6 +171,12 @@ function MainPage() {
     // openLink() with attacker-controlled URLs.
     const trusted = e.origin === window.location.origin || e.origin === 'null';
     if (!trusted) return;
+    // The preview dialog handles the links of its file itself. Opened here,
+    // they would change the folder or the file of the main window.
+    const previews = document.querySelectorAll<HTMLIFrameElement>(
+      'iframe[data-preview]',
+    );
+    if (Array.from(previews).some((p) => p.contentWindow === e.source)) return;
     // Our messages are JSON objects; ignore other strings posted to the
     // window (e.g. the "setImmediate$…" ticks of scheduler polyfills).
     if (typeof e.data === 'string' && e.data.trimStart().startsWith('{')) {

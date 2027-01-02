@@ -9,6 +9,7 @@
 
 import AppConfig from '-/AppConfig';
 import { TS } from '-/tagspaces.namespace';
+import { isPathWithinRoot } from '-/utils/pathScoping';
 import { cleanFrontDirSeparator } from '@tagspaces/tagspaces-common/paths';
 
 /**
@@ -53,6 +54,18 @@ function toIndexEntry(
     ? { ...entry, path: `/${entry.path}` }
     : entry;
 }
+
+/**
+ * Tells if `path` is in the location and `otherPath` is not. The path of a
+ * location can be relative: then none of the entries is in it, so the result is
+ * false and their changes are treated as changes inside of the location.
+ */
+const isOnlyInRoot = (
+  rootPath: string | undefined,
+  path: string,
+  otherPath: string,
+): boolean =>
+  isPathWithinRoot(path, rootPath) && !isPathWithinRoot(otherPath, rootPath);
 
 /**
  * Remove the entry at `path` (exact match). Returns the filtered array,
@@ -122,15 +135,27 @@ export function applyBulkCreateToIndex(
  * Replace the entry matching `oldPath` with `newEntry`. Used for both
  * `update` (same path, new meta) and `move` (new path) actions. Returns
  * the new array, or `null` if no entry matches `oldPath`.
+ *
+ * With `rootPath`, the path of the location, an entry moved out of the location
+ * is removed, and one moved into it (back by an undo) is added.
  */
 export function applyUpdateToIndex(
   current: Index,
   oldPath: string,
   newEntry: TS.FileSystemEntry,
+  rootPath?: string,
 ): TS.FileSystemEntry[] | null {
   if (!current || current.length < 1) return null;
   const key = pathKey(oldPath);
-  if (!current.some((entry) => pathKey(entry.path) === key)) return null;
+  if (!current.some((entry) => pathKey(entry.path) === key)) {
+    // saving a file sends no old path
+    return oldPath && newEntry && isOnlyInRoot(rootPath, newEntry.path, oldPath)
+      ? applyCreateToIndex(current, newEntry)
+      : null;
+  }
+  if (newEntry && isOnlyInRoot(rootPath, oldPath, newEntry.path)) {
+    return applyDeleteToIndex(current, oldPath);
+  }
   return current.map((entry) =>
     pathKey(entry.path) === key ? toIndexEntry(newEntry, entry.path) : entry,
   );
@@ -158,33 +183,48 @@ export function applyMetaToIndex(
  * Bulk variant of applyUpdateToIndex. Same motivation as
  * applyBulkCreateToIndex — a 3500-file move would otherwise re-scan +
  * re-map the index 3500 times. This builds one path→entry replacement map
- * and walks the index once: O(N + M).
+ * and walks the index once: O(N + M). `rootPath` as in applyUpdateToIndex.
  */
 export function applyBulkUpdateToIndex(
   current: Index,
   updates: Array<{ oldPath: string; entry: TS.FileSystemEntry }>,
+  rootPath?: string,
 ): TS.FileSystemEntry[] | null {
   if (!current || current.length < 1) return null;
   if (!updates || updates.length === 0) return null;
   const byOldPath = new Map<string, TS.FileSystemEntry>();
+  // a file can be moved out and back in one batch, so the order counts
+  const movedIn = new Map<string, TS.FileSystemEntry>();
   for (let i = 0; i < updates.length; i += 1) {
     const u = updates[i];
     if (u && u.oldPath && u.entry) {
       byOldPath.set(pathKey(u.oldPath), u.entry);
+      const wasMovedIn = movedIn.delete(pathKey(u.oldPath));
+      if (
+        isOnlyInRoot(rootPath, u.entry.path, u.oldPath) ||
+        (wasMovedIn && isPathWithinRoot(u.entry.path, rootPath))
+      ) {
+        movedIn.set(pathKey(u.entry.path), u.entry);
+      }
     }
   }
   if (byOldPath.size === 0) return null;
   let changed = false;
-  const next: TS.FileSystemEntry[] = new Array(current.length);
+  const next: TS.FileSystemEntry[] = [];
   for (let i = 0; i < current.length; i += 1) {
     const e = current[i];
     const repl = byOldPath.get(pathKey(e.path));
     if (repl) {
-      next[i] = toIndexEntry(repl, e.path);
+      if (!isOnlyInRoot(rootPath, e.path, repl.path)) {
+        next.push(toIndexEntry(repl, e.path));
+      }
       changed = true;
     } else {
-      next[i] = e;
+      next.push(e);
     }
   }
-  return changed ? next : null;
+  return (
+    applyBulkCreateToIndex(next, [...movedIn.values()]) ??
+    (changed ? next : null)
+  );
 }

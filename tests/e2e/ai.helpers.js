@@ -66,10 +66,14 @@ function chatResponse(content) {
  *        made and what it sent last.
  * @param tags    the tag titles the mocked `/api/chat` returns (the renderer
  *        parses the assistant content as JSON and reads `.topics`).
+ * @param getContent optional, `(body) => string` (or a promise of it): the
+ *        answer to a chat request instead of the tags. Without a result the
+ *        server answers with an error.
  */
 export async function armOllamaMock(
   capture = { tags: 0, chat: 0, requests: [], lastChatBody: null },
   tags = ['e2ealpha', 'e2ebeta', 'e2egamma'],
+  getContent = () => JSON.stringify({ topics: tags }),
 ) {
   await global.client.route(OLLAMA_HOST_PATTERN, async (route) => {
     const request = route.request();
@@ -99,11 +103,16 @@ export async function armOllamaMock(
       // Tags mode parses the content as JSON and reads `.topics`. Returning
       // this for the model warm-up call too is harmless (that path ignores
       // the content).
+      const content = await getContent(capture.lastChatBody);
       await route.fulfill({
-        status: 200,
+        status: content === undefined ? 500 : 200,
         contentType: 'application/json',
         headers: CORS_HEADERS,
-        body: JSON.stringify(chatResponse(JSON.stringify({ topics: tags }))),
+        body: JSON.stringify(
+          content === undefined
+            ? { error: 'e2e mock error' }
+            : chatResponse(content),
+        ),
       });
       return;
     }

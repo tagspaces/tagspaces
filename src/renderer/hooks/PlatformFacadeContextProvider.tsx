@@ -38,6 +38,8 @@ import { useDirectoryContentContext } from '-/hooks/useDirectoryContentContext';
 import AppConfig from '-/AppConfig';
 import { CommonLocation } from '-/utils/CommonLocation';
 import { DeleteResult, deleteAll } from '-/utils/deleteEntries';
+import { toError } from '-/utils/toError';
+import { getMoveResults } from '-/utils/moveResults';
 
 interface PlatformParms {
   path: string;
@@ -101,7 +103,7 @@ type PlatformFacadeContextData = {
     onProgress?,
     reflect?,
     force?,
-  ) => Promise<any[]>;
+  ) => Promise<PromiseSettledResult<any>[]>;
   reflectMoveFiles: (moveJobs: Array<Array<string>>) => Promise<boolean>;
   renameDirectoryPromise: (
     param: PlatformParms,
@@ -491,7 +493,7 @@ export const PlatformFacadeContextProvider = ({
     onProgress: any = undefined,
     reflect = true,
     force = false,
-  ): Promise<any[]> {
+  ): Promise<PromiseSettledResult<any>[]> {
     const flatArray = renameJobs.flat();
     ignoreByWatcher(...flatArray);
 
@@ -531,7 +533,8 @@ export const PlatformFacadeContextProvider = ({
           .renameFilePromise(job[0], job[1], onProgress, force)
           .catch((err) => {
             console.log('Error rename file:', err);
-            return err;
+            // the callers only take an Error for a failure, S3 rejects a string
+            return toError(err);
           }),
       COPY_CONCURRENCY,
       (job, _idx, result) => {
@@ -543,14 +546,11 @@ export const PlatformFacadeContextProvider = ({
       controller.signal,
     ).then((settled) => {
       deignoreByWatcher(...flatArray);
-      const ret = settled.map((r) =>
-        r.status === 'fulfilled' ? r.value : r.reason,
-      );
-      const r = ret.filter((v) => v !== undefined);
-      if (reflect && r.length > 0) {
-        reflectMoveFiles(renameJobs);
+      if (reflect) {
+        reflectMoveFiles(getMoveResults(renameJobs, settled).moved);
       }
-      return r;
+      // the callers need the index of the job, so nothing is filtered out
+      return settled;
     });
   }
 

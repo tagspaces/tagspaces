@@ -30,9 +30,14 @@
  */
 // eslint-disable-next-line import/prefer-default-export
 export function toBase64Image(
-  uint8Array: Uint8Array | null | undefined,
+  data: Uint8Array | ArrayBuffer | null | undefined,
 ): string | undefined {
-  if (!uint8Array || uint8Array.length === 0) {
+  if (!data) {
+    return undefined;
+  }
+  // Capacitor returns an ArrayBuffer for the content of a file
+  const uint8Array = data instanceof ArrayBuffer ? new Uint8Array(data) : data;
+  if (uint8Array.length === 0) {
     return undefined;
   }
   try {

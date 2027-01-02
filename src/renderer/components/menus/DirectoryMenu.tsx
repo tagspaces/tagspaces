@@ -53,6 +53,7 @@ import { useProgressDialogContext } from '-/components/dialogs/hooks/useProgress
 import { useNewFileDialogContext } from '-/components/dialogs/hooks/useNewFileDialogContext';
 import { useNewAudioDialogContext } from '-/components/dialogs/hooks/useNewAudioDialogContext';
 import { useProTeaserDialogContext } from '-/components/dialogs/hooks/useProTeaserDialogContext';
+import { useOrganizeFilesDialogContext } from '-/components/dialogs/hooks/useOrganizeFilesDialogContext';
 import { useDeleteMultipleEntriesDialogContext } from '-/components/dialogs/hooks/useDeleteMultipleEntriesDialogContext';
 import { useDownloadContext } from '-/hooks/useDownloadContext';
 import { useFileUploadContext } from '-/hooks/useFileUploadContext';
@@ -107,6 +108,7 @@ function DirectoryMenu(props: Props) {
   const { setReflectActions } = useEditedEntryContext();
   const { openNewAudioDialog } = useNewAudioDialogContext();
   const { openProTeaserDialog } = useProTeaserDialogContext();
+  const { openOrganizeFilesDialog } = useOrganizeFilesDialogContext();
   const { openDeleteMultipleEntriesDialog } =
     useDeleteMultipleEntriesDialogContext();
 
@@ -414,6 +416,7 @@ function DirectoryMenu(props: Props) {
         !AppConfig.isNativeMobile && currentLocation?.haveObjectStoreSupport()
           ? downloadFolder
           : undefined,
+        !perspectiveMode ? openOrganizeFilesDialog : undefined,
       );
 
   return (

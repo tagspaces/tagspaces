@@ -519,27 +519,29 @@ test.describe('TST08 - File folder properties', () => {
     const fileName = 'sample.txt';
     await openFile(fileName);
     await expectFileSizeGt(2);
-    const fLocator = await frameLocator('iframe[referrerpolicy="no-referrer"]');
-    const initContent = await fLocator.locator('body').innerText();
-
     const revisionContent = 'file revision';
     await createRevision(revisionContent);
 
     const revision = await getRevision(1);
     expect(revision).not.toBeUndefined();
 
-    // open revision preview
-    // await clickOn(
-    //   '[data-tid="' + revision.id + '"] [data-tid="viewRevisionTID"]',
-    // );
-
-    // await expectFileContain(
-    //   initContent,
-    //   15000,
-    //   '[data-tid="filePreviewTID"] iframe[referrerpolicy="no-referrer"]',
-    // );
-
-    // await clickOn('[data-tid="closeFilePreviewTID"]');
+    // open revision preview, while the file has unsaved changes
+    await clickOn('[data-tid=fileContainerEditFile]');
+    await writeTextInIframeInput('not_saved_yet');
+    await clickOn(
+      '[data-tid="' + revision.id + '"] [data-tid="viewRevisionTID"]',
+    );
+    const preview =
+      '[data-tid="filePreviewTID"] iframe[referrerpolicy="no-referrer"]';
+    // the editor renders only the visible lines, the marker is in the first one
+    await expectFileContain('etete&5435', 15000, preview);
+    // the revision is shown, not the current file
+    expect(await global.client.getAttribute(preview, 'src')).toContain(
+      encodeURIComponent(revision.file),
+    );
+    await clickOn('[data-tid="closeFilePreviewTID"]');
+    await expectFileContain('not_saved_yet', 5000);
+    await expectElementExist('[data-tid=fileContainerSaveFile]', true, 5000);
 
     //delete revision
     await clickOn(
@@ -550,6 +552,8 @@ test.describe('TST08 - File folder properties', () => {
       false,
       2000,
     );
+    // closing the app would wait for the unsaved changes
+    await clickOn('[data-tid=cancelEditingTID]');
   });
 
   test('TST0831 - Create 2 revisions and delete all revision [web,s3,electron,_pro]', async () => {
@@ -631,5 +635,114 @@ test.describe('TST08 - File folder properties', () => {
     ).toBeHidden();
     // saved, so there is nothing to warn about when the app is closed
     await expectElementExist('[data-tid=fileContainerSaveFile]', false, 8000);
+  });
+
+  const preview =
+    '[data-tid="filePreviewTID"] iframe[referrerpolicy="no-referrer"]';
+  const mainViewer =
+    'iframe[referrerpolicy="no-referrer"]:not([data-preview])';
+  const viewNewestRevision = () =>
+    clickOn('[data-tid=viewRevisionTID] >> nth=0');
+  // the keys have to reach the dialog, not the viewer inside of it
+  const focusPreviewDialog = async () => {
+    await expectElementExist(preview, true, 15000);
+    await global.client.waitForTimeout(1000);
+    await clickOn('[data-tid=filePreviewTID] p >> nth=0');
+  };
+
+  test('TST0835 - Keys pressed in the preview do not reach the main window [web,s3,electron,_pro]', async ({
+    isS3,
+    testDataDir,
+  }) => {
+    const fileName = 'sample.txt';
+    const readStored = () =>
+      isS3
+        ? getS3File(fileName)
+        : fse.readFile(pathLib.join(testDataDir, fileName), 'utf8');
+    await openFile(fileName);
+    await createRevision('file_revision');
+    await clickOn('[data-tid=fileContainerEditFile]');
+    await writeTextInIframeInput('not_saved_yet');
+
+    await viewNewestRevision();
+    await focusPreviewDialog();
+    await global.client.keyboard.press('ControlOrMeta+s');
+    await global.client.waitForTimeout(1500);
+    expect.soft(await readStored()).toContain('file_revision');
+    await global.client.keyboard.press('Escape');
+    await expectElementExist(preview, false, 5000);
+    await expectFileContain('not_saved_yet', 5000);
+    await clickOn('[data-tid=cancelEditingTID]');
+
+    await viewNewestRevision();
+    await focusPreviewDialog();
+    const openedSrc = await global.client.getAttribute(mainViewer, 'src');
+    await global.client.keyboard.press('ArrowDown');
+    await global.client.waitForTimeout(1500);
+    expect
+      .soft(await global.client.getAttribute(mainViewer, 'src'))
+      .toBe(openedSrc);
+    // the buttons are still usable with the keyboard
+    await global.client.keyboard.press('Shift+Tab');
+    await global.client.keyboard.press('Enter');
+    await expectElementExist(preview, false, 5000);
+  });
+
+  test('TST0836 - Preview of a sidecar and a deleted revision, links in the preview [electron,_pro]', async ({
+    testDataDir,
+  }) => {
+    await openFile('sample.txt');
+    await createRevision('file_revision');
+    const revision = await getRevision(0);
+    const backupDir = pathLib.join(
+      testDataDir,
+      '.ts',
+      revision.id.replace(/-0$/, ''),
+    );
+    const deleted = pathLib.join(backupDir, '1000000000001.txt');
+    await fse.writeFile(deleted, 'deleted_revision');
+    await fse.writeJson(pathLib.join(backupDir, '1000000000002.meta'), {
+      description: 'old_description',
+    });
+    // closing and opening the tab loads the revisions again
+    await clickOn('[data-tid=revisionsTabTID]');
+    await clickOn('[data-tid=revisionsTabTID]');
+    const openedSrc = await global.client.getAttribute(mainViewer, 'src');
+    const row = (name) =>
+      `tr:has(th:text-is("${name}")) [data-tid=viewRevisionTID]`;
+    await expectElementExist(row('1000000000001.txt'));
+
+    await fse.remove(deleted);
+    await clickOn(row('1000000000001.txt'));
+    await expectElementExist('[data-tid=filePreviewFailedTID]', true, 8000);
+    await clickOn('[data-tid=closeFilePreviewTID]');
+
+    await viewNewestRevision();
+    await expectFileContain('file_revision', 15000, preview);
+    const frame = await (await global.client.$(preview)).contentFrame();
+    await frame.evaluate(() => {
+      const eventID = new URLSearchParams(location.search).get('eventID');
+      window.parent.postMessage(
+        JSON.stringify({
+          command: 'openLinkExternally',
+          link: 'sample.md',
+          eventID,
+        }),
+        '*',
+      );
+    });
+    await global.client.waitForTimeout(1500);
+    expect(await global.client.getAttribute(mainViewer, 'src')).toBe(openedSrc);
+    await clickOn('[data-tid=closeFilePreviewTID]');
+
+    await clickOn('[data-tid=revisionsTypeTID]');
+    await clickOn('li[data-value=meta]');
+    await clickOn(row('1000000000002.meta'));
+    await expectFileContain('old_description', 15000, preview);
+    expect(await global.client.getAttribute(preview, 'src')).toContain(
+      'json-editor',
+    );
+    await clickOn('[data-tid=closeFilePreviewTID]');
+    expect(await global.client.getAttribute(mainViewer, 'src')).toBe(openedSrc);
   });
 });

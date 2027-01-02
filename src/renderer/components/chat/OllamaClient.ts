@@ -252,7 +252,10 @@ export function getThinkOption(
   mode: ChatMode,
 ): Pick<ChatRequest, 'think'> {
   const isGeneration =
-    mode === 'tags' || mode === 'description' || mode === 'summary';
+    mode === 'tags' ||
+    mode === 'description' ||
+    mode === 'summary' ||
+    mode === 'organize';
   return isGeneration && !provider?.thinking ? { think: false } : {};
 }
 
