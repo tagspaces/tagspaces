@@ -65,6 +65,8 @@
   "ptsGallery": "Tökéletes fotók és képek rendszerezéséhez, a Galéria perspektíva letisztult bemutatási módot tartalmaz. Egyszerűen kattints a lejátszásra egy diavetítés élvezetéhez sorban – vagy váltson teljes képernyőre a zavarmentes, magával ragadó élményért.",
   "ptsStreamTitle": "Stream perspektíva a TagSpaces Pro-ban",
   "ptsStream": "A Stream perspektíva egy mappa fotóit, videóit és más fájljait folyamatos idővonalként, dátum szerint csoportosítva jeleníti meg.",
+  "ptsExtensionsTitle": "További fájltípusok a TagSpaces Pro-val",
+  "ptsExtensions": "A TagSpaces Pro további bővítményeket tartalmaz, amelyek közvetlenül az alkalmazásban nyitják meg ezeket a fájlokat:",
   "ptsAITitle": "Automatizáld a munkafolyamatodat helyi MI-vel",
   "ptsAI": "A TagSpaces Pro csatlakozhat az Ollama-hoz vagy más helyi MI-szolgáltatásokhoz, hozzáférést biztosítva a hatékony automatizálási funkciókhoz:",
   "ptsAISection1": "Tartalom összefoglalása – szöveges, Markdown, HTML és PDF fájlokhoz.",

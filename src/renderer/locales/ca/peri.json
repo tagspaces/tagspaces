@@ -65,6 +65,8 @@
   "ptsGallery": "Perfecte per organitzar fotos i imatges, la Perspectiva Gallery inclou un mode de presentació net. Simplement premeu play per gaudir d'una presentació de diapositives de les vostres imatges en seqüència, o canvieu a pantalla completa per a una experiència immersiva sense distraccions.",
   "ptsStreamTitle": "Perspectiva Stream a TagSpaces Pro",
   "ptsStream": "La Perspectiva Stream mostra les fotos, els vídeos i altres fitxers d'una carpeta com una línia de temps contínua, agrupats per data.",
+  "ptsExtensionsTitle": "Més tipus de fitxer amb TagSpaces Pro",
+  "ptsExtensions": "TagSpaces Pro inclou extensions addicionals que obren aquests fitxers directament a l'aplicació:",
   "ptsAITitle": "Automatitzeu el vostre flux de treball amb AI local",
   "ptsAI": "TagSpaces Pro es pot connectar a Ollama o a altres serveis AI locals, donant-vos accés a potents funcionalitats d'automatització:",
   "ptsAISection1": "Resum de contingut – per a fitxers de text, Markdown, HTML i PDF.",

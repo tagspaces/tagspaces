@@ -959,6 +959,7 @@
   "tagPreview": "Exemple d'étiquette",
   "generateNewLocationId": "Générer un nouvel identifiant pour cet emplacement",
   "abort": "Interrompre",
+  "extensionFileTypes": "Types de fichier pris en charge",
   "coreExtensions": "Extensions standards",
   "thirdPartyExtensions": "Extensions tierces",
   "aiSettingsTab": "IA",

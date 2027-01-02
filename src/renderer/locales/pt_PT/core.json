@@ -959,6 +959,7 @@
   "tagPreview": "Pré-visualização de Etiqueta",
   "generateNewLocationId": "Gera um novo identificador único para esta localização",
   "abort": "Abortar",
+  "extensionFileTypes": "Tipos de ficheiros suportados",
   "coreExtensions": "Extensões Principais",
   "thirdPartyExtensions": "Extensões de Terceiros",
   "aiSettingsTab": "IA",

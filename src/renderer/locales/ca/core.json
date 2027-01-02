@@ -959,6 +959,7 @@
   "tagPreview": "Previsualització de l'etiqueta",
   "generateNewLocationId": "Genera un identificador únic nou per a aquesta ubicació",
   "abort": "Interromp",
+  "extensionFileTypes": "Tipus de fitxer compatibles",
   "coreExtensions": "Extensions bàsiques",
   "thirdPartyExtensions": "Extensions de tercers",
   "aiSettingsTab": "IA",

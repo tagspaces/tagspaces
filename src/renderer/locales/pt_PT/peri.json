@@ -65,6 +65,8 @@
   "ptsGallery": "Perfeita para organizar fotos e imagens, a Perspectiva Galeria inclui um modo de apresentação limpo. Basta carregar em reproduzir para desfrutar de uma apresentação de diapositivos das suas imagens em sequência — ou mudar para ecrã inteiro para uma experiência imersiva sem distrações.",
   "ptsStreamTitle": "Perspectiva Stream no TagSpaces Pro",
   "ptsStream": "A Perspectiva Stream mostra as fotos, os vídeos e outros ficheiros de uma pasta como uma linha temporal contínua, agrupados por data.",
+  "ptsExtensionsTitle": "Mais tipos de ficheiros com o TagSpaces Pro",
+  "ptsExtensions": "O TagSpaces Pro inclui extensões adicionais que abrem estes ficheiros diretamente na aplicação:",
   "ptsAITitle": "Automatize o Seu Fluxo de Trabalho com IA Local",
   "ptsAI": "O TagSpaces Pro pode ligar-se ao Ollama ou outros serviços de IA locais, dando-lhe acesso a funcionalidades de automatização poderosas:",
   "ptsAISection1": "Resumo de conteúdos – para ficheiros de texto, Markdown, HTML e PDF.",

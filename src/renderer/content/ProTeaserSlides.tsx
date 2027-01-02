@@ -26,6 +26,7 @@ import MapImage from '-/assets/images/mapique-perspective.jpg';
 import ProTeaserImage from '-/assets/images/pro-teaser.svg';
 import RevisionsAutosave from '-/assets/images/revisions-autosave.png';
 import EnterpriseImage from '-/assets/images/world-undraw.svg';
+import proExtensions from '-/content/proExtensions.json';
 import { PerspectiveIDs } from '-/perspectives';
 import Links from 'assets/links';
 
@@ -37,8 +38,8 @@ export const slidesNames = [
   PerspectiveIDs.MAPIQUE,
   PerspectiveIDs.GALLERY,
   PerspectiveIDs.STREAM,
+  'extensions',
   'ai',
-  'annotation',
   'revisions',
   // 'search',
   'folderColor',
@@ -46,8 +47,9 @@ export const slidesNames = [
 ];
 
 export function getProTeaserSlides(t) {
-  const slidesEN = [];
-  slidesEN[slidesNames[0]] = {
+  // in the order of slidesNames
+  const slidesEN: Record<string, any> = {};
+  slidesEN.general = {
     title: t('peri:ptsWhyTitle'),
     description: (
       <>
@@ -58,7 +60,7 @@ export function getProTeaserSlides(t) {
     pictureURL: ProTeaserImage,
     pictureHeight: 150,
   };
-  slidesEN[slidesNames[1]] = {
+  slidesEN[PerspectiveIDs.KANBAN] = {
     title: t('peri:ptsKanbanTitle'),
     description: t('peri:ptsKanban'),
     ctaURL: Links.documentationLinks.kanbanPerspective,
@@ -67,7 +69,7 @@ export function getProTeaserSlides(t) {
     pictureShadow: true,
     pictureHeight: 300,
   };
-  slidesEN[slidesNames[2]] = {
+  slidesEN[PerspectiveIDs.FOLDERVIZ] = {
     title: t('peri:ptsFolderVizTitle'),
     description: (
       <>
@@ -87,7 +89,7 @@ export function getProTeaserSlides(t) {
     pictureShadow: true,
     pictureHeight: 350,
   };
-  slidesEN[slidesNames[3]] = {
+  slidesEN[PerspectiveIDs.CALENDAR] = {
     title: t('peri:ptsCalendarTitle'),
     description: (
       <>
@@ -105,7 +107,7 @@ export function getProTeaserSlides(t) {
     pictureShadow: true,
     pictureHeight: 350,
   };
-  slidesEN[slidesNames[4]] = {
+  slidesEN[PerspectiveIDs.MAPIQUE] = {
     title: t('peri:ptsMapiqueTitle'),
     description: (
       <>
@@ -119,7 +121,7 @@ export function getProTeaserSlides(t) {
     pictureShadow: true,
     pictureHeight: 300,
   };
-  slidesEN[slidesNames[5]] = {
+  slidesEN[PerspectiveIDs.GALLERY] = {
     title: t('peri:ptsGalleryTitle'),
     description: t('peri:ptsGallery'),
     ctaURL: Links.documentationLinks.galleryPerspective,
@@ -128,11 +130,26 @@ export function getProTeaserSlides(t) {
     pictureShadow: true,
     pictureHeight: 300,
   };
-  slidesEN[slidesNames[6]] = {
+  slidesEN[PerspectiveIDs.STREAM] = {
     title: t('peri:ptsStreamTitle'),
     description: t('peri:ptsStream'),
   };
-  slidesEN[slidesNames[7]] = {
+  slidesEN.extensions = {
+    title: t('peri:ptsExtensionsTitle'),
+    description: (
+      <>
+        <p>{t('peri:ptsExtensions')}</p>
+        <ul style={{ marginTop: -10 }}>
+          {proExtensions.map((ext) => (
+            <li key={ext.extensionId}>
+              <b>{ext.extensionName}</b> – {ext.description}
+            </li>
+          ))}
+        </ul>
+      </>
+    ),
+  };
+  slidesEN.ai = {
     title: t('peri:ptsAITitle'),
     description: (
       <>
@@ -151,7 +168,7 @@ export function getProTeaserSlides(t) {
     pictureURL: AiToolsImage,
     pictureHeight: 300,
   };
-  slidesEN[slidesNames[8]] = {
+  slidesEN.revisions = {
     title: t('peri:ptsRevisionsTitle'),
     description: (
       <>
@@ -165,7 +182,7 @@ export function getProTeaserSlides(t) {
     pictureShadow: true,
     pictureHeight: 400,
   };
-  slidesEN[slidesNames[9]] = {
+  slidesEN.folderColor = {
     title: t('peri:ptsCustomBackgroundTitle'),
     description: t('peri:ptsCustomBackground'),
     ctaURL: Links.links.productProFolderColor,
@@ -174,7 +191,7 @@ export function getProTeaserSlides(t) {
     pictureShadow: true,
     pictureHeight: 300,
   };
-  slidesEN[slidesNames[10]] = {
+  slidesEN.enterprise = {
     title: 'TagSpaces Pro Web',
     description: t('peri:ptsProWeb'),
     items: [

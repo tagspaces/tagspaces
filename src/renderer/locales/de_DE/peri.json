@@ -65,6 +65,8 @@
   "ptsGallery": "Ideal zum Organisieren von Fotos und Bildern: Die Galerie-Perspektive bietet einen übersichtlichen Präsentationsmodus. Einfach auf ‚Play‘ klicken, um Ihre Bilder als Diashow zu betrachten – oder in den Vollbildmodus wechseln für ein ablenkungsfreies, immersives Erlebnis.",
   "ptsStreamTitle": "Stream-Perspektive in TagSpaces Pro",
   "ptsStream": "Die Stream-Perspektive zeigt die Fotos, Videos und anderen Dateien eines Ordners als fortlaufende Zeitleiste, nach Datum gruppiert.",
+  "ptsExtensionsTitle": "Mehr Dateitypen mit TagSpaces Pro",
+  "ptsExtensions": "TagSpaces Pro enthält zusätzliche Erweiterungen, die diese Dateien direkt in der App öffnen:",
   "ptsAITitle": "Workflow-Automatisierung mit lokaler KI",
   "ptsAI": "TagSpaces Pro verbindet sich mit lokalen KI-Diensten wie Ollama für leistungsstarke Automatisierungen:",
   "ptsAISection1": "Textzusammenfassung – für Text-, Markdown-, HTML- und PDF-Dateien",

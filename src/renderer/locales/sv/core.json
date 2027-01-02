@@ -959,6 +959,7 @@
   "tagPreview": "Taggförhandsvisning",
   "generateNewLocationId": "Genererar nytt unikt ID för den här platsen",
   "abort": "Avbryt",
+  "extensionFileTypes": "Filtyper som stöds",
   "coreExtensions": "Kärntillägg",
   "thirdPartyExtensions": "Tredjepartstillägg",
   "aiSettingsTab": "AI",

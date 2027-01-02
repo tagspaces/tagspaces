@@ -65,6 +65,8 @@
   "ptsGallery": "Perfect for organizing photos and images, the Gallery Perspective includes a clean presentation mode. Simply hit play to enjoy a slideshow of your images in sequence—or switch to full-screen for a distraction-free, immersive experience.",
   "ptsStreamTitle": "Stream Perspective in TagSpaces Pro",
   "ptsStream": "The Stream Perspective shows the photos, videos and other files of a folder as a continuous timeline, grouped by date.",
+  "ptsExtensionsTitle": "More File Types with TagSpaces Pro",
+  "ptsExtensions": "TagSpaces Pro comes with additional extensions, which open these files directly in the app:",
   "ptsAITitle": "Automate Your Workflow with Local AI",
   "ptsAI": "TagSpaces Pro can connect to LM Studio, Ollama or llama.cpp, giving you access to powerful automation features:",
   "ptsAISection1": "Content summarization – for text, Markdown, HTML, and PDF files.",

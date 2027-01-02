@@ -959,6 +959,7 @@
   "tagPreview": "Попередній перегляд мітки",
   "generateNewLocationId": "Генерує новий унікальний ідентифікатор для цього місця",
   "abort": "Перервати",
+  "extensionFileTypes": "Підтримувані типи файлів",
   "coreExtensions": "Основні розширення",
   "thirdPartyExtensions": "Сторонні розширення",
   "aiSettingsTab": "ШІ",

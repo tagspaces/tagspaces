@@ -1,6 +1,8 @@
 import fs from 'fs';
 import path from 'path';
+import { format } from 'prettier';
 import { getExtensions } from '../src/main/extension-utils';
+import { getProTeaserExtensions } from './proTeaserExtensions';
 //import { unZip } from '@tagspaces/tagspaces-common-node/io-node';
 //import { Extensions } from "../src/main/types";
 // const os = require('os');
@@ -29,6 +31,35 @@ getExtensions(directoryPath, [
     console.error('getExtensions error:', err);
     writeExtensions([], []);
   });
+
+writeProTeaserExtensions().catch((err) =>
+  console.error('writeProTeaserExtensions error:', err),
+);
+
+/**
+ * The Lite version shows what the Pro extensions offer, but its builds do not
+ * contain them. So their details are kept in a committed file, which is only
+ * written if they are installed.
+ */
+async function writeProTeaserExtensions() {
+  const proExtensions = await getProTeaserExtensions(directoryPath);
+  if (!proExtensions) {
+    return;
+  }
+  const outputFile = path.join(
+    __dirname,
+    '..',
+    'src',
+    'renderer',
+    'content',
+    'proExtensions.json',
+  );
+  const content = await format(JSON.stringify(proExtensions), {
+    parser: 'json',
+  });
+  await fs.promises.writeFile(outputFile, content, 'utf8');
+  console.log('Successfully generated:' + outputFile);
+}
 
 function writeExtensions(extensions, supportedFileTypes) {
   /*extensions.push({

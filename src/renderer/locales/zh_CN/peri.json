@@ -65,6 +65,8 @@
   "ptsGallery": "图库视角非常适合整理照片和图像，它包含一个简洁的演示模式。只需点击播放按钮，即可按顺序欣赏图片幻灯片；或者切换到全屏模式，享受无干扰的沉浸式体验。",
   "ptsStreamTitle": "TagSpaces Pro 中的 Stream 视图",
   "ptsStream": "Stream 视图将文件夹中的照片、视频和其他文件显示为连续的时间线，并按日期分组。",
+  "ptsExtensionsTitle": "TagSpaces Pro 支持更多文件类型",
+  "ptsExtensions": "TagSpaces Pro 包含更多扩展，可直接在应用程序中打开以下文件：",
   "ptsAITitle": "利用本地 AI 实现工作流程自动化",
   "ptsAI": "TagSpaces Pro 可以连接到 Ollama 或其他本地 AI 服务，让您能够使用强大的自动化功能：",
   "ptsAISection1": "内容摘要 — 适用于文本、Markdown、HTML 和 PDF 文件。",

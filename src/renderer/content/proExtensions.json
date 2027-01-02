@@ -1,0 +1,37 @@
+[
+  {
+    "extensionId": "@tagspacespro/extensions/3d-viewer",
+    "extensionName": "3D Viewer",
+    "extensionTypes": ["viewer"],
+    "description": "A TagSpaces extension allowing you to preview in 3D of STL, GLB, OBJ and 3MF files.",
+    "fileTypes": ["glb", "gltf", "stl", "obj", "3mf"]
+  },
+  {
+    "extensionId": "@tagspacespro/extensions/contact-editor",
+    "extensionName": "Contact Editor",
+    "extensionTypes": ["viewer", "editor"],
+    "description": "A TagSpaces extension allowing to edit files in VCF format.",
+    "fileTypes": ["vcf"]
+  },
+  {
+    "extensionId": "@tagspacespro/extensions/dicom-viewer",
+    "extensionName": "DICOM Viewer",
+    "extensionTypes": ["viewer"],
+    "description": "Shows images in the DICOM format. For viewing purposes only: this is not certified medical software and must not be used for diagnosis or any other medical purpose.",
+    "fileTypes": ["dcm", "dicom", "ima", "dic", "acr"]
+  },
+  {
+    "extensionId": "@tagspacespro/extensions/einvoice-viewer",
+    "extensionName": "eInvoice Viewer",
+    "extensionTypes": ["viewer"],
+    "description": "Shows electronic invoices in the UBL (XRechnung) and CII (ZUGFeRD, Factur-X) formats. For viewing purposes only: this is not certified accounting software, it does not validate invoices, and we accept no liability for the accuracy of the displayed data.",
+    "fileTypes": ["ixml"]
+  },
+  {
+    "extensionId": "@tagspacespro/extensions/font-viewer",
+    "extensionName": "Font Viewer",
+    "extensionTypes": ["viewer"],
+    "description": "A TagSpaces extension allowing to preview font files.",
+    "fileTypes": ["ttf", "woff", "otf"]
+  }
+]

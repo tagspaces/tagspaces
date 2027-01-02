@@ -959,6 +959,7 @@
   "tagPreview": "Etiket Önizlemesi",
   "generateNewLocationId": "Bu konum için yeni benzersiz tanımlayıcı oluşturur",
   "abort": "Durdur",
+  "extensionFileTypes": "Desteklenen dosya türleri",
   "coreExtensions": "Çekirdek Uzantılar",
   "thirdPartyExtensions": "Üçüncü Taraf Uzantılar",
   "aiSettingsTab": "YZ",

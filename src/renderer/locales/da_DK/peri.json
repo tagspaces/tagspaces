@@ -65,6 +65,8 @@
   "ptsGallery": "Perfekt til organisering af fotos og billeder indeholder Galleri-perspektivet en ren præsentationstilstand. Tryk blot på play for at nyde et diasshow af dine billeder i rækkefølge – eller skift til fuldskærm for en fordybende oplevelse.",
   "ptsStreamTitle": "Stream-perspektiv i TagSpaces Pro",
   "ptsStream": "Stream-perspektivet viser fotos, videoer og andre filer i en mappe som en fortløbende tidslinje, grupperet efter dato.",
+  "ptsExtensionsTitle": "Flere filtyper med TagSpaces Pro",
+  "ptsExtensions": "TagSpaces Pro leveres med ekstra udvidelser, som åbner disse filer direkte i appen:",
   "ptsAITitle": "Automatiser dit workflow med lokal AI",
   "ptsAI": "TagSpaces Pro kan oprette forbindelse til Ollama eller andre lokale AI-tjenester, der giver dig adgang til kraftfulde automatiseringsfunktioner:",
   "ptsAISection1": "Indholdsresumé – til tekst-, Markdown-, HTML- og PDF-filer.",

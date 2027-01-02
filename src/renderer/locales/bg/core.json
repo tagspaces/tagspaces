@@ -959,6 +959,7 @@
   "tagPreview": "Преглед на етикет",
   "generateNewLocationId": "Генерира нов уникален идентификатор за това местоположение",
   "abort": "Прекъсни",
+  "extensionFileTypes": "Поддържани типове файлове",
   "coreExtensions": "Основни разширения",
   "thirdPartyExtensions": "Разширения на трети страни",
   "aiSettingsTab": "ИИ",

@@ -21,19 +21,29 @@ import { DeleteIcon, ExpandIcon } from '-/components/CommonIcons';
 import InfoIcon from '-/components/InfoIcon';
 import TsButton from '-/components/TsButton';
 import TsIconButton from '-/components/TsIconButton';
+import ExtensionSettingsRow from '-/components/dialogs/components/ExtensionSettingsRow';
 import { useFileUploadDialogContext } from '-/components/dialogs/hooks/useFileUploadDialogContext';
+import { useProTeaserDialogContext } from '-/components/dialogs/hooks/useProTeaserDialogContext';
+import proExtensions from '-/content/proExtensions.json';
 import { useCurrentLocationContext } from '-/hooks/useCurrentLocationContext';
 import { useExtensionsContext } from '-/hooks/useExtensionsContext';
 import { useIOActionsContext } from '-/hooks/useIOActionsContext';
 import { useNotificationContext } from '-/hooks/useNotificationContext';
+import { Pro } from '-/pro';
 import { actions as AppActions, AppDispatch } from '-/reducers/app';
-import { actions as SettingsActions, isDevMode } from '-/reducers/settings';
+import {
+  actions as SettingsActions,
+  isDevMode,
+  isHideProFeatures,
+} from '-/reducers/settings';
+import {
+  getCoreExtensionRows,
+  getExtensionFolder,
+} from '-/services/extensionsInfo';
 import { getUserDataDir, loadExtensions, unZip } from '-/services/utils-io';
 import { TS } from '-/tagspaces.namespace';
 import { Accordion, AccordionDetails, AccordionSummary } from '@mui/material';
 import Box from '@mui/material/Box';
-import List from '@mui/material/List';
-import ListItem from '@mui/material/ListItem';
 import TsSwitch from '-/components/TsSwitch';
 import Typography from '@mui/material/Typography';
 import { ChangeEvent, useRef } from 'react';
@@ -49,7 +59,15 @@ function SettingsExtensions() {
   const { uploadFilesAPI } = useIOActionsContext();
   const { openFileUploadDialog } = useFileUploadDialogContext();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { openProTeaserDialog } = useProTeaserDialogContext();
   const devMode = useSelector(isDevMode);
+  const hideProFeatures: boolean = useSelector(isHideProFeatures);
+  const coreRows = getCoreExtensionRows(
+    extensions,
+    proExtensions,
+    !!Pro,
+    hideProFeatures,
+  );
   const dispatch: AppDispatch = useDispatch();
 
   function setRemoveExtDialogOpened(ext: TS.Extension) {
@@ -162,17 +180,25 @@ function SettingsExtensions() {
           <InfoIcon tooltip={t('core:coreExtensionsTooltip')} />
         </AccordionSummary>
         <AccordionDetails>
-          <List>
-            {extensions &&
-              extensions
-                .filter((ext) => !ext.extensionExternal)
-                .map((ext) => (
-                  <ListItem key={ext.extensionId} disablePadding>
-                    {ext.extensionName}{' '}
-                    <small style={{ marginLeft: 5 }}>v{ext.version}</small>
-                  </ListItem>
-                ))}
-          </List>
+          {coreRows.map(({ extension, isTeaser }) => (
+            <ExtensionSettingsRow
+              key={extension.extensionId}
+              extension={extension}
+            >
+              {isTeaser && (
+                <TsButton
+                  data-tid={
+                    'extensionTeaser_' +
+                    getExtensionFolder(extension.extensionId)
+                  }
+                  onClick={() => openProTeaserDialog('extensions')}
+                  tooltip={t('core:thisFunctionalityIsAvailableInPro')}
+                >
+                  {t('core:showMeMore')}
+                </TsButton>
+              )}
+            </ExtensionSettingsRow>
+          ))}
         </AccordionDetails>
       </Accordion>
       <Accordion defaultExpanded>
@@ -187,44 +213,40 @@ function SettingsExtensions() {
           <InfoIcon tooltip="Extensions manually installed on top of the current app installation" />
         </AccordionSummary>
         <AccordionDetails>
-          <List>
-            {extensions &&
-              extensions
-                .filter((ext) => ext.extensionExternal)
-                .map((ext) => (
-                  <ListItem key={ext.extensionId} disablePadding>
-                    {ext.extensionName}{' '}
-                    <small style={{ marginLeft: 5 }}>v{ext.version}</small>
-                    <TsSwitch
-                      data-tid="enableExtensionTID"
-                      name="enableExtension"
-                      checked={ext.extensionEnabled}
-                      onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                        const extId = ext.extensionId.endsWith('/build')
-                          ? ext.extensionId.slice(0, -'/build'.length)
-                          : ext.extensionId;
+          {extensions &&
+            extensions
+              .filter((ext) => ext.extensionExternal)
+              .map((ext) => (
+                <ExtensionSettingsRow key={ext.extensionId} extension={ext}>
+                  <TsSwitch
+                    data-tid="enableExtensionTID"
+                    name="enableExtension"
+                    checked={ext.extensionEnabled}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                      const extId = ext.extensionId.endsWith('/build')
+                        ? ext.extensionId.slice(0, -'/build'.length)
+                        : ext.extensionId;
 
-                        if (event.target.checked) {
-                          enableExtension(extId, true);
-                          loadExtensions();
-                        } else {
-                          enableExtension(extId, false);
-                        }
-                      }}
-                    />
-                    <TsIconButton
-                      tooltip={t('core:removeExtension')}
-                      aria-label={t('core:delete')}
-                      onClick={() => {
-                        setRemoveExtDialogOpened(ext);
-                      }}
-                      data-tid="removeExtensionTID"
-                    >
-                      <DeleteIcon color={'action'} />
-                    </TsIconButton>
-                  </ListItem>
-                ))}
-          </List>
+                      if (event.target.checked) {
+                        enableExtension(extId, true);
+                        loadExtensions();
+                      } else {
+                        enableExtension(extId, false);
+                      }
+                    }}
+                  />
+                  <TsIconButton
+                    tooltip={t('core:removeExtension')}
+                    aria-label={t('core:delete')}
+                    onClick={() => {
+                      setRemoveExtDialogOpened(ext);
+                    }}
+                    data-tid="removeExtensionTID"
+                  >
+                    <DeleteIcon color={'action'} />
+                  </TsIconButton>
+                </ExtensionSettingsRow>
+              ))}
           {extensions &&
             extensions.filter((ext) => ext.extensionExternal).length < 1 && (
               <Typography variant="subtitle1">

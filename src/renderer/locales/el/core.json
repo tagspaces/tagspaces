@@ -959,6 +959,7 @@
   "tagPreview": "Προεπισκόπηση Ετικέτας",
   "generateNewLocationId": "Δημιουργία νέου μοναδικού αναγνωριστικού για αυτή την τοποθεσία",
   "abort": "Ακύρωση",
+  "extensionFileTypes": "Υποστηριζόμενοι τύποι αρχείων",
   "coreExtensions": "Βασικές Επεκτάσεις",
   "thirdPartyExtensions": "Επεκτάσεις Τρίτων",
   "aiSettingsTab": "ΤΝ",

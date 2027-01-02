@@ -959,6 +959,7 @@
   "tagPreview": "Xem Trước Thẻ",
   "generateNewLocationId": "Tạo mã định danh duy nhất mới cho vị trí này",
   "abort": "Hủy Bỏ",
+  "extensionFileTypes": "Loại tập tin được hỗ trợ",
   "coreExtensions": "Tiện Ích Mở Rộng Lõi",
   "thirdPartyExtensions": "Tiện Ích Mở Rộng Bên Thứ Ba",
   "aiSettingsTab": "AI",

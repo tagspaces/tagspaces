@@ -81,6 +81,10 @@ export namespace TS {
     extensionEnabled: boolean;
     color?: string;
     version: string;
+    /** From the package.json of the extension, not translated */
+    description?: string;
+    /** All supported ones, not only those it is the default for */
+    fileTypes?: Array<string>;
   }
 
   interface FileTypes {

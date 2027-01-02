@@ -959,6 +959,7 @@
   "tagPreview": "Anteprima etichetta",
   "generateNewLocationId": "Genera un nuovo identificatore univoco per questo percorso",
   "abort": "Interrompi",
+  "extensionFileTypes": "Tipi di file supportati",
   "coreExtensions": "Estensioni principali",
   "thirdPartyExtensions": "Estensioni di terze parti",
   "aiSettingsTab": "IA",

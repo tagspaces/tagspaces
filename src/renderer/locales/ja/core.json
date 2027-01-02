@@ -959,6 +959,7 @@
   "tagPreview": "タグのプレビュー",
   "generateNewLocationId": "このロケーション用の新しい一意の識別子を生成",
   "abort": "中止",
+  "extensionFileTypes": "対応しているファイルの種類",
   "coreExtensions": "コア拡張機能",
   "thirdPartyExtensions": "サードパーティ製拡張機能",
   "aiSettingsTab": "AI",

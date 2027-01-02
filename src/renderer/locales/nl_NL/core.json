@@ -959,6 +959,7 @@
   "tagPreview": "Tagvoorvertoning",
   "generateNewLocationId": "Genereert een nieuwe unieke identifier voor deze locatie",
   "abort": "Afbreken",
+  "extensionFileTypes": "Ondersteunde bestandstypen",
   "coreExtensions": "Kernextensies",
   "thirdPartyExtensions": "Extensies van derden",
   "aiSettingsTab": "AI",

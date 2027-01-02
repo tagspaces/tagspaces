@@ -141,6 +141,7 @@ function processDirs(
           buildFolder,
           enabled,
           isDefault,
+          description,
           ...props
         } = packageJsonObj['tsextension'];
 
@@ -159,6 +160,16 @@ function processDirs(
         // resolves the `main` field of the package's package.json, so we
         // don't append buildFolder here.
         const packageName = packagePath + '/' + dir.name;
+
+        // Third-party manifests are untrusted: the texts end up in the UI
+        const extDescription = [description, packageJsonObj.description].find(
+          (text) => text && typeof text === 'string',
+        );
+        const extFileTypes = Array.isArray(fileTypes)
+          ? fileTypes
+              .map((fileType) => fileType?.ext)
+              .filter((ext) => ext && typeof ext === 'string')
+          : [];
 
         if (fileTypes) {
           fileTypes.forEach((fileType) => {
@@ -202,14 +213,18 @@ function processDirs(
           });
         }
         return {
+          // First, so that a manifest cannot override the values below
+          ...props,
           extensionId: extensionId,
           extensionName: name,
           extensionTypes: types,
-          ...(isExternal && { extensionExternal: true }),
-          extensionEnabled: enabled !== undefined ? enabled : !isExternal,
+          extensionExternal: isExternal || undefined,
+          // only the user enables an external extension
+          extensionEnabled: !isExternal && (enabled ?? true),
           version: version,
+          ...(extDescription && { description: extDescription }),
+          fileTypes: extFileTypes,
           ...(isPerspective && id ? { id, packageName } : {}),
-          ...props,
         };
       }
     } catch (ex) {

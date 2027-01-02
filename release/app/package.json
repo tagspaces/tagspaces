@@ -23,6 +23,6 @@
     "wasm-vips": "0.0.17"
   },
   "optionalDependencies": {
-    "@tagspacespro/extensions": "2.0.24"
+    "@tagspacespro/extensions": "2.0.25"
   }
 }

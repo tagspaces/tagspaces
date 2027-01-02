@@ -959,6 +959,7 @@
   "tagPreview": "标签预览",
   "generateNewLocationId": "为该位置生成新的唯一标识符",
   "abort": "中止",
+  "extensionFileTypes": "支持的文件类型",
   "coreExtensions": "核心扩展",
   "thirdPartyExtensions": "第三方扩展",
   "aiSettingsTab": "AI",

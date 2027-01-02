@@ -959,6 +959,7 @@
   "tagPreview": "Náhled štítku",
   "generateNewLocationId": "Vygeneruje nový jedinečný identifikátor pro toto umístění",
   "abort": "Přerušit",
+  "extensionFileTypes": "Podporované typy souborů",
   "coreExtensions": "Základní rozšíření",
   "thirdPartyExtensions": "Rozšíření třetích stran",
   "aiSettingsTab": "AI",

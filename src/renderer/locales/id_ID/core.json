@@ -959,6 +959,7 @@
   "tagPreview": "Pratinjau Tag",
   "generateNewLocationId": "Buat pengidentifikasi unik baru untuk lokasi ini",
   "abort": "Batalkan",
+  "extensionFileTypes": "Tipe file yang didukung",
   "coreExtensions": "Ekstensi Inti",
   "thirdPartyExtensions": "Ekstensi Pihak Ketiga",
   "aiSettingsTab": "AI",

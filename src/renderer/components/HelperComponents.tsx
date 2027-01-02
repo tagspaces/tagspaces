@@ -36,11 +36,16 @@ export function BetaLabel() {
   );
 }
 
-export function ProLabel() {
+interface ProLabelProps {
+  /** Show it in the Pro version too, to tell what belongs to Pro */
+  showInPro?: boolean;
+}
+
+export function ProLabel({ showInPro = false }: ProLabelProps) {
   const { t } = useTranslation();
   return (
-    !Pro && (
-      <TsTooltip title={t('thisFunctionalityIsAvailableInPro')}>
+    (!Pro || showInPro) && (
+      <TsTooltip title={Pro ? '' : t('thisFunctionalityIsAvailableInPro')}>
         <Typography sx={{ display: 'initial' }}>
           <sup style={{ marginLeft: 5, fontSize: 11 }}>PRO</sup>
         </Typography>

@@ -959,6 +959,7 @@
   "tagPreview": "Stikkordsforhåndsvisning",
   "generateNewLocationId": "Genererer ny unik identifikator for denne lokasjonen",
   "abort": "Avbryt",
+  "extensionFileTypes": "Støttede filtyper",
   "coreExtensions": "Kjerneuthvidelser",
   "thirdPartyExtensions": "Tredjepartsutvidelser",
   "aiSettingsTab": "KI",

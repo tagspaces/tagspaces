@@ -959,6 +959,7 @@
   "tagPreview": "Tag Preview",
   "generateNewLocationId": "Generates new unique identifier for this location",
   "abort": "Abort",
+  "extensionFileTypes": "Supported file types",
   "coreExtensions": "Core Extensions",
   "thirdPartyExtensions": "Third-party Extensions",
   "aiSettingsTab": "AI",

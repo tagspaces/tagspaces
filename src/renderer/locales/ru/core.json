@@ -959,6 +959,7 @@
   "tagPreview": "Предварительный просмотр тега",
   "generateNewLocationId": "Создать новый уникальный идентификатор для этого каталога",
   "abort": "Прервать",
+  "extensionFileTypes": "Поддерживаемые типы файлов",
   "coreExtensions": "Основные расширения",
   "thirdPartyExtensions": "Сторонние расширения",
   "aiSettingsTab": "ИИ",

@@ -959,6 +959,7 @@
   "tagPreview": "Tag Vorschau",
   "generateNewLocationId": "Generiert eine neue eindeutige ID für diesen Speicherort",
   "abort": "Abbrechen",
+  "extensionFileTypes": "Unterstützte Dateitypen",
   "coreExtensions": "Vorinstallierte-Erweiterungen",
   "thirdPartyExtensions": "Drittanbieter-Erweiterungen",
   "aiSettingsTab": "KI",

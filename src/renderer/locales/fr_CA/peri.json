@@ -65,6 +65,8 @@
   "ptsGallery": "Cette vue est idéale pour organiser vos photos et vos images. Vous pouvez les visualiser en miniatures, en diaporama, ou en mode immersif plein-écran.",
   "ptsStreamTitle": "La vue Stream dans TagSpaces Pro",
   "ptsStream": "La vue Stream affiche les photos, vidéos et autres fichiers d'un répertoire sous forme de chronologie continue, groupés par date.",
+  "ptsExtensionsTitle": "Plus de types de fichiers avec TagSpaces Pro",
+  "ptsExtensions": "TagSpaces Pro comprend des extensions supplémentaires qui ouvrent ces fichiers directement dans l'application :",
   "ptsAITitle": "Automatisez des tâches avec une IA en local",
   "ptsAI": "TagSpaces Pro peut se connecter à des gestionnaires d'IA en local comme Ollama et réaliser certaines opérations automatiquement :",
   "ptsAISection1": "Résumé de texte : pour les fichiers texte, Markdown, HTML et PDF.",

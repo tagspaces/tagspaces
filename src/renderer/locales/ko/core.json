@@ -959,6 +959,7 @@
   "tagPreview": "태그 미리보기",
   "generateNewLocationId": "이 위치에 대한 새로운 고유 식별자를 생성합니다.",
   "abort": "중단",
+  "extensionFileTypes": "지원되는 파일 타입",
   "coreExtensions": "핵심 확장 프로그램",
   "thirdPartyExtensions": "타사 확장 프로그램",
   "aiSettingsTab": "AI",

@@ -959,6 +959,7 @@
   "tagPreview": "Mærkeforhåndsvisning",
   "generateNewLocationId": "Genererer et nyt unikt ID for denne placering",
   "abort": "Afbryd",
+  "extensionFileTypes": "Understøttede filtyper",
   "coreExtensions": "Kernudvidelser",
   "thirdPartyExtensions": "Tredjeparts udvidelser",
   "aiSettingsTab": "AI",

@@ -959,6 +959,7 @@
   "tagPreview": "Náhľad značky",
   "generateNewLocationId": "Vygeneruje nový jedinečný identifikátor pre toto miesto",
   "abort": "Zrušiť",
+  "extensionFileTypes": "Podporované typy súborov",
   "coreExtensions": "Základné rozšírenia",
   "thirdPartyExtensions": "Rozšírenia tretích strán",
   "aiSettingsTab": "AI",

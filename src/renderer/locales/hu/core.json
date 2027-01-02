@@ -959,6 +959,7 @@
   "tagPreview": "Címke előnézet",
   "generateNewLocationId": "Új egyedi azonosító generálása ehhez a helyhez",
   "abort": "Megszakítás",
+  "extensionFileTypes": "Támogatott fájltípusok",
   "coreExtensions": "Alap bővítmények",
   "thirdPartyExtensions": "Harmadik féltől származó bővítmények",
   "aiSettingsTab": "MI",

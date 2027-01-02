@@ -65,6 +65,8 @@
   "ptsGallery": "写真や画像の整理に最適なギャラリー表示モードには、すっきりとしたプレゼンテーションモードが含まれています。再生ボタンを押すだけで、画像を順番にスライドショー表示したり、全画面表示に切り替えて没入感のある体験を楽しめます。",
   "ptsStreamTitle": "TagSpaces ProのStream表示モード",
   "ptsStream": "Stream表示モードでは、フォルダー内の写真、動画、その他のファイルを、日付ごとにまとめた連続するタイムラインとして表示します。",
+  "ptsExtensionsTitle": "TagSpaces Proでさらに多くのファイルの種類に対応",
+  "ptsExtensions": "TagSpaces Proには、次のファイルをアプリ内で直接開ける追加の拡張機能が含まれています:",
   "ptsAITitle": "ローカルAIでワークフローを自動化",
   "ptsAI": "TagSpaces Proは、Ollamaやその他のローカルAIサービスに接続でき、強力な自動化機能を利用できます:",
   "ptsAISection1": "コンテンツの要約 – テキスト、Markdown、HTML、PDFファイルに対応。",
