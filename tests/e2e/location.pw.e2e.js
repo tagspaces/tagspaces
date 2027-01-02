@@ -276,6 +276,21 @@ test.describe('TST03 - Testing locations:', () => {
     await expectElementExist('[data-tid=currentDir_empty_folder]', true, 2000);
   });
 
+  test('TST0313 - Opening a folder keeps the rows of the folder tree mounted [web,s3,electron]', async () => {
+    // earlier tests can leave other locations with an opened tree
+    const tree = global.client.locator(
+      `//*[@data-tid="location_${testLocationName}"]/ancestor::div/following-sibling::div[contains(@class, "rc-table")]`,
+    );
+    const row = tree.locator('.rc-table-row', { hasText: 'empty_folder' });
+    await expect(row).toBeVisible({ timeout: 15000 });
+    const rowElement = await row.elementHandle();
+
+    await row.getByText('empty_folder').click();
+    // the tree is rendered again with the opened folder marked
+    await expect(row).toHaveClass(/rc-table-row-current/, { timeout: 15000 });
+    expect(await rowElement.evaluate((el) => el.isConnected)).toBe(true);
+  });
+
   test('TST0328 - Creating location index [web,electron,_pro]', async ({
     isS3,
     isWeb,

@@ -67,6 +67,39 @@ export interface SubFolder extends TS.FileSystemEntry {
   children?: SubFolder[];
 }
 
+/**
+ * A row of the folder tree, which is also a drop target for files.
+ * It has to be defined outside of DirectoryTreeView: a component created during
+ * the rendering is a new one for React, so every row is mounted again.
+ */
+function DirectoryTreeRow(propsRow: any) {
+  const { findLocation } = useCurrentLocationContext();
+  const { location: subFolderLocation, handleFileMoveDrop } = propsRow;
+  if (subFolderLocation) {
+    const loc = findLocation(subFolderLocation.locationID);
+    if (AppConfig.isElectron || loc.type !== locationType.TYPE_CLOUD) {
+      // DnD to S3 location is not permitted in web browser without <input> element
+      return (
+        <TargetFileBox
+          accepts={[NativeTypes.FILE]}
+          directoryPath={subFolderLocation.path}
+          locationId={subFolderLocation.locationID}
+        >
+          <CustomDragLayer />
+          <TargetTableMoveFileBox
+            accepts={[DragItemTypes.FILE]}
+            onDrop={handleFileMoveDrop}
+            {...propsRow}
+          />
+        </TargetFileBox>
+      );
+    }
+  }
+  return <tr {...propsRow} />;
+}
+
+const tableComponents = { body: { row: DirectoryTreeRow } };
+
 const DirectoryTreeView = forwardRef(
   (props: Props, ref: Ref<DirectoryTreeViewRef>) => {
     const theme = useTheme();
@@ -157,33 +190,6 @@ const DirectoryTreeView = forwardRef(
         }
       },
     }));
-
-    const { FILE } = NativeTypes;
-
-    const renderBodyRow = (propsRow: any) => {
-      const subFolderLocation = propsRow.location;
-      if (subFolderLocation) {
-        const loc = findLocation(subFolderLocation.locationID);
-        if (AppConfig.isElectron || loc.type !== locationType.TYPE_CLOUD) {
-          // DnD to S3 location is not permitted in web browser without <input> element
-          return (
-            <TargetFileBox
-              accepts={[FILE]}
-              directoryPath={subFolderLocation.path}
-              locationId={subFolderLocation.locationID}
-            >
-              <CustomDragLayer />
-              <TargetTableMoveFileBox
-                accepts={[DragItemTypes.FILE]}
-                onDrop={handleFileMoveDrop}
-                {...propsRow}
-              />
-            </TargetFileBox>
-          );
-        }
-      }
-      return <tr {...propsRow} />;
-    };
 
     const renderNameColumnAction = (field: string, record: SubFolder) => {
       const children = (
@@ -506,10 +512,7 @@ const DirectoryTreeView = forwardRef(
               marginTop: 0,
               marginBottom: 5,
             }}
-            components={{
-              // header: { cell: this.renderHeaderRow },
-              body: { row: renderBodyRow },
-            }}
+            components={tableComponents}
             showHeader={false}
             // className="table"
             rowKey="path"
