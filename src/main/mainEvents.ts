@@ -44,6 +44,7 @@ import type { FolderUploadOptions } from '../renderer/utils/folderListing';
 import { listFolderForUpload } from './folderListing';
 import { isExistingFile, saveNewFile } from './newFile';
 import { readMacOSTags } from './macUserTags';
+import { getSubFolderInfos } from './subFolders';
 import { isExternalUrlAllowed, isHttpUrl } from './url-utils';
 import os from 'os';
 import registerSecureStorageEvents from './secureStorage';
@@ -674,6 +675,13 @@ export default function loadMainEvents() {
     (_event, folderPath: string, options: FolderUploadOptions) =>
       listFolderForUpload(folderPath, options),
   );
+
+  ipcMain.handle('getSubFolderInfos', (_event, folderPaths: string[]) => {
+    if (!Array.isArray(folderPaths) || !folderPaths.every(isSafePath)) {
+      throw new Error('Invalid folder paths');
+    }
+    return getSubFolderInfos(folderPaths);
+  });
 
   ipcMain.handle(
     'isExistingFile',

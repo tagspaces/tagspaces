@@ -5,10 +5,12 @@ import AppConfig from '../../src/renderer/AppConfig';
 import { expect, test } from './fixtures';
 import {
   addDescription,
+  checkSettings,
   clickOn,
   createFile,
   createLocation,
   createNewDirectory,
+  dropUntilVisible,
   expectElementExist,
   expectMetaFileContain,
   getGridFileSelector,
@@ -67,6 +69,35 @@ test.beforeEach(async ({ isS3, testDataDir }) => {
   // await delay(500);
   // await closeFileProperties();
 });
+
+/** Earlier tests can leave other locations with an opened tree */
+function folderTree(locationName) {
+  return global.client.locator(
+    `//*[@data-tid="location_${locationName}"]/ancestor::div/following-sibling::*[@data-tid="folderTree"]`,
+  );
+}
+
+function folderTreeItem(locationName, folderName) {
+  return folderTree(locationName).locator(
+    `[data-tid=folderTreeItem_${folderName}]`,
+  );
+}
+
+/** Opens a new location with the folders empty and parent/child/grandchild */
+async function openFolderTree(testInfo, moreFolders = []) {
+  const name = 'tree' + testLocationName;
+  const root = testInfo.outputPath('tree');
+  await fse.mkdirp(pathLib.join(root, 'empty'));
+  await fse.mkdirp(pathLib.join(root, 'parent/child/grandchild'));
+  for (const folder of moreFolders) {
+    await fse.mkdirp(pathLib.join(root, folder));
+  }
+  await fse.outputFile(pathLib.join(root, 'file.txt'), 'content');
+  await createPwLocation(root, name);
+  await clickOn('[data-tid=location_' + name + ']');
+  await expect(folderTreeItem(name, 'parent')).toBeVisible({ timeout: 15000 });
+  return { name, root };
+}
 
 test.describe('TST03 - Testing locations:', () => {
   test('TST0301 - Should create a location [web,s3,electron]', async () => {
@@ -277,18 +308,156 @@ test.describe('TST03 - Testing locations:', () => {
   });
 
   test('TST0313 - Opening a folder keeps the rows of the folder tree mounted [web,s3,electron]', async () => {
-    // earlier tests can leave other locations with an opened tree
-    const tree = global.client.locator(
-      `//*[@data-tid="location_${testLocationName}"]/ancestor::div/following-sibling::div[contains(@class, "rc-table")]`,
-    );
-    const row = tree.locator('.rc-table-row', { hasText: 'empty_folder' });
+    const row = folderTreeItem(testLocationName, 'empty_folder');
     await expect(row).toBeVisible({ timeout: 15000 });
     const rowElement = await row.elementHandle();
 
-    await row.getByText('empty_folder').click();
+    await row.click();
     // the tree is rendered again with the opened folder marked
-    await expect(row).toHaveClass(/rc-table-row-current/, { timeout: 15000 });
+    await expect(row).toHaveAttribute('data-selected', '', { timeout: 15000 });
+    await expectElementExist('[data-tid=currentDir_empty_folder]', true, 15000);
     expect(await rowElement.evaluate((el) => el.isConnected)).toBe(true);
+  });
+
+  test('TST0314 - Expanding folders in the folder tree [electron]', async ({}, testInfo) => {
+    const { name, root } = await openFolderTree(testInfo);
+    const parent = folderTreeItem(name, 'parent');
+    const child = folderTreeItem(name, 'child');
+    const empty = folderTreeItem(name, 'empty');
+    const arrow = (item) => item.locator('[data-tid=folderTreeToggle] svg');
+
+    // only the arrow expands, and it does not open the folder
+    await arrow(parent).click();
+    await expect(child).toBeVisible();
+    await expect(parent).not.toHaveAttribute('data-selected', '');
+    await expectElementExist(getGridFileSelector('file.txt'), true, 5000);
+
+    // the expanded subfolders are kept if the parent is collapsed
+    await arrow(child).click();
+    await expect(folderTreeItem(name, 'grandchild')).toBeVisible();
+    await arrow(parent).click();
+    await expect(child).toHaveCount(0);
+    await arrow(parent).click();
+    await expect(folderTreeItem(name, 'grandchild')).toBeVisible();
+
+    // without subfolders there is no arrow, until there are some
+    await expect(arrow(empty)).toHaveCount(0);
+    await expect(arrow(folderTreeItem(name, 'grandchild'))).toHaveCount(0);
+    await fse.mkdirp(pathLib.join(root, 'empty', 'added'));
+    await empty.click();
+    await arrow(empty).click();
+    await expect(folderTreeItem(name, 'added')).toBeVisible();
+  });
+
+  test('TST0315 - Using the folder tree with the keyboard [electron]', async ({}, testInfo) => {
+    const { name } = await openFolderTree(testInfo);
+    const { keyboard } = global.client;
+    const focused = (folderName) =>
+      folderTreeItem(name, folderName).and(
+        global.client.locator('[data-focused]'),
+      );
+    const focusInTree = () =>
+      global.client.evaluate(
+        () => !!document.activeElement.closest('[data-tid=folderTree]'),
+      );
+
+    // after a click the arrow keys are still used for the files
+    await folderTreeItem(name, 'empty').click();
+    await expect(folderTreeItem(name, 'empty')).toHaveAttribute(
+      'data-selected',
+      '',
+    );
+    expect(await focusInTree()).toBe(false);
+
+    await folderTree(name).getByRole('treeitem', { name: 'parent' }).focus();
+    await expect(focused('parent')).toBeVisible();
+    await keyboard.press('ArrowRight');
+    await expect(folderTreeItem(name, 'child')).toBeVisible();
+    await keyboard.press('ArrowDown');
+    await expect(focused('child')).toBeVisible();
+    await keyboard.press('Enter');
+    await expectElementExist('[data-tid=currentDir_child]', true, 5000);
+    await expect(folderTreeItem(name, 'child')).toHaveAttribute(
+      'data-selected',
+      '',
+    );
+    await keyboard.press('ArrowLeft');
+    await expect(focused('parent')).toBeVisible();
+    await keyboard.press('ArrowLeft');
+    await expect(folderTreeItem(name, 'child')).toHaveCount(0);
+  });
+
+  test('TST0316 - Moving a file to a subfolder in the folder tree [electron]', async ({}, testInfo) => {
+    const { name, root } = await openFolderTree(testInfo);
+    await folderTreeItem(name, 'parent')
+      .locator('[data-tid=folderTreeToggle]')
+      .click();
+    const child = folderTreeItem(name, 'child');
+    await expect(child).toBeVisible();
+
+    const confirmButton = global.client.locator('[data-tid=confirmMoveFiles]');
+    await dropUntilVisible(
+      () =>
+        global.client
+          .locator(getGridFileSelector('file.txt'))
+          .dragTo(child, { steps: 10 }),
+      confirmButton,
+    );
+    await confirmButton.click();
+    await expect
+      .poll(() => fse.pathExists(pathLib.join(root, 'parent/child/file.txt')))
+      .toBe(true);
+    expect(await fse.pathExists(pathLib.join(root, 'file.txt'))).toBe(false);
+    expect(await fse.pathExists(pathLib.join(root, 'parent/file.txt'))).toBe(
+      false,
+    );
+  });
+
+  test('TST0317 - Hidden folders in the folder tree depend on the setting [electron]', async ({}, testInfo) => {
+    const { name } = await openFolderTree(testInfo, [
+      '.hidden/inside',
+      'parent/.hidden-child',
+      'empty/.only-hidden',
+    ]);
+    const emptyArrow = folderTreeItem(name, 'empty').locator(
+      '[data-tid=folderTreeToggle] svg',
+    );
+    const setting = '[data-tid=settingsSetShowUnixHiddenEntries]';
+    const hidden = folderTree(name).locator(
+      '[data-tid="folderTreeItem_.hidden"]',
+    );
+    const hiddenChild = folderTree(name).locator(
+      '[data-tid="folderTreeItem_.hidden-child"]',
+    );
+    await folderTreeItem(name, 'parent')
+      .locator('[data-tid=folderTreeToggle]')
+      .click();
+    await expect(folderTreeItem(name, 'child')).toBeVisible();
+    await expect(hidden).toHaveCount(0);
+    await expect(hiddenChild).toHaveCount(0);
+    await expect(emptyArrow).toHaveCount(0);
+
+    // the opened tree is changed at once, and stays expanded
+    await checkSettings(setting, true);
+    await expect(hidden).toBeVisible();
+    await expect(hiddenChild).toBeVisible();
+    await expect(emptyArrow).toHaveCount(1);
+
+    await checkSettings(setting, false);
+    await expect(emptyArrow).toHaveCount(0);
+    await expect(hidden).toHaveCount(0);
+    await expect(hiddenChild).toHaveCount(0);
+    await expect(folderTreeItem(name, 'child')).toBeVisible();
+
+    // also if the tree is opened with the icon of the location
+    const icon = global.client.locator(
+      `[data-tid=location_${name}] .MuiListItemIcon-root`,
+    );
+    await icon.click();
+    await expect(folderTree(name)).toHaveCount(0);
+    await icon.click();
+    await expect(folderTreeItem(name, 'parent')).toBeVisible();
+    await expect(hidden).toHaveCount(0);
   });
 
   test('TST0328 - Creating location index [web,electron,_pro]', async ({

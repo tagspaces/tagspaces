@@ -342,7 +342,7 @@ test.describe('TST11 - Upload folders to S3', () => {
     await createSourceFolder('upl-sel');
     await fse.outputFile(pathLib.join(tmpDir, 'upl-sel-file.txt'), 'selected');
     // the opened location shows its folders in the sidebar
-    const target = '.rc-table-row:has-text("empty_folder")';
+    const target = '[data-tid=folderTreeItem_empty_folder]';
     await expectElementExist(target, true, 10000);
     await openLocalLocation(['upl-sel', 'upl-sel-file.txt']);
 
@@ -401,7 +401,7 @@ test.describe('TST11 - Upload folders to S3', () => {
     ).toHaveCount(0);
     await clickOn('[data-tid=location_' + defaultLocationName + ']');
     // its folders in the sidebar move the other location down
-    await expectElementExist('.rc-table', true, 10000);
+    await expectElementExist('[data-tid=folderTree]', true, 10000);
     const target =
       '[data-tid=location_upl-target] [data-tid=locationTitleElement]';
     await expectElementExist(target, true, 10000);

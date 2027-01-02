@@ -159,6 +159,6 @@ test.describe('TST97 - Custom theme:', () => {
     const location = '[data-tid=location_' + defaultLocationName + ']';
     await clickOn(location);
     await clickOn(location);
-    await expectElementExist('.rc-table', true, 10000);
+    await expectElementExist('[data-tid=folderTree]', true, 10000);
   });
 });

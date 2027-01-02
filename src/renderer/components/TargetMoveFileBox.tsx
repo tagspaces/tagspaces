@@ -20,7 +20,7 @@ import AppConfig from '-/AppConfig';
 import { alpha, useTheme } from '@mui/material/styles';
 import { useDrop } from 'react-dnd';
 import { TS } from '-/tagspaces.namespace';
-import { SubFolder } from '-/components/DirectoryTreeView';
+import { SubFolder } from '-/utils/folderTree';
 
 interface Props {
   accepts: string[];

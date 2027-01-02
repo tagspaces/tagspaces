@@ -19,6 +19,7 @@ import { isResolvedWebViewUrl } from '-/services/capacitor-io-utils';
 import { getFulfilledResults, getMimeType } from '-/services/utils-io';
 import { TS } from '-/tagspaces.namespace';
 import { loadS3MetaFile } from '-/utils/folderLoad';
+import type { SubFolderInfo } from '-/utils/folderTree';
 import { withMetaDefaults } from '-/utils/storedMeta';
 import { getS3HttpIssue } from '-/utils/localNetwork';
 import { encodeLocalPathForUrl } from '-/utils/mediaUrl';
@@ -461,6 +462,22 @@ export class CommonLocation implements TS.Location {
       );
     }
     return Promise.reject(new Error('listDirectoryPromise not implemented!'));
+  };
+
+  /**
+   * Checks which folders have subfolders, in the order of the paths. Only for
+   * local folders on the desktop: with S3 it would take a request per folder.
+   */
+  getSubFolderInfos = (
+    folderPaths: string[],
+  ): Promise<SubFolderInfo[] | undefined> => {
+    if (this.ioAPI || !AppConfig.isElectron) {
+      return Promise.resolve(undefined);
+    }
+    return window.electronIO.ipcRenderer.invoke(
+      'getSubFolderInfos',
+      folderPaths,
+    );
   };
 
   listMetaDirectoryPromise = (param: any): Promise<Array<any>> => {

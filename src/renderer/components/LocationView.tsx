@@ -26,8 +26,8 @@ import {
 import CustomDragLayer from '-/components/CustomDragLayer';
 import DirectoryTreeView, {
   DirectoryTreeViewRef,
-  SubFolder,
 } from '-/components/DirectoryTreeView';
+import { SubFolder } from '-/utils/folderTree';
 import TargetFileBox from '-/components/TargetFileBox';
 import TsTooltip from '-/components/TsTooltip';
 import TsIconButton from '-/components/TsIconButton';
